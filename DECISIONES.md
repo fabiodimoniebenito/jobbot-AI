@@ -237,3 +237,33 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   pero obligaría a rehacer casi todo, y Java ya lo demuestra PerfumeShop; jobbot en Python añade un segundo perfil en
   vez de repetir el mismo.
 - **Revisar si:** se quiere usar Spring AI: mejor como un servicio pequeño aparte que como reescritura.
+
+---
+
+## Fase W0 (base de la web)
+
+### D32. Copia automática de la base antes de cambiar su esquema (dic-2026)
+- **Decisión:** al abrir una base con datos y versión antigua, jobbot la copia a `data/copias/jobbot_v<versión>_<fecha>.db`
+  (`VACUUM INTO`) antes de aplicar los pasos nuevos de `db.MIGRACIONES`. Una base nueva no se copia.
+- **Por qué:** `jobbot.db` es la única copia de las ofertas del usuario (D5) y los pasos de esquema no se pueden deshacer
+  con SQLite. `VACUUM INTO` hace una copia coherente aunque haya WAL y no necesita herramientas externas.
+- **Coste:** una copia por cada cambio de esquema (unos MB); se pueden borrar a mano cuando se compruebe que todo va bien.
+
+### D33. Ofertas antiguas sin fuente ni ubicación (dic-2026)
+- **Decisión:** el esquema v3 añade `fuente`, ubicación, salario, `encaje_rapido`, `cv_id`… como columnas opcionales.
+  Las ofertas anteriores quedan con `NULL` ("desconocido"); no se rellenan adivinando.
+- **Por qué:** inventar la fuente o la ubicación de datos viejos ensuciaría el radar; las que hagan falta se
+  geocodificarán por ciudad (D28) cuando la web las muestre.
+
+### D34. Acciones de `review` como servicios, con confirmación en la propia llamada (dic-2026)
+- **Decisión:** `services/acciones.py` (`guardar_carta`, `descartar`, `enviada_a_mano`, `enviar`) sin `input()`; `review`
+  y la futura API las llaman igual. `enviar` exige `confirmar=True` (literal) además de borrador preparado y email.
+- **Por qué:** la web no puede depender de una consola interactiva; y un envío por defecto, o con un valor "verdadero"
+  cualquiera, rompería D2. Así la API tendrá que pedir la confirmación explícita al usuario.
+
+### D35. El CV maestro vive también en la tabla `cvs` (dic-2026)
+- **Decisión:** al arrancar los comandos, `sincronizar_maestro()` copia `cv_base.json` a la fila `origen = 'maestro'`
+  (confirmado y por defecto si no hay otro). `cv_base.json` sigue siendo la fuente de verdad del maestro (`sync-cv`).
+  Cada borrador guarda `cv_id`.
+- **Por qué:** prepara D29 (varios CVs) sin romper la CLI, que sigue leyendo el archivo; y deja constancia de con qué CV
+  se preparó cada candidatura.

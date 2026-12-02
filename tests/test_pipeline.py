@@ -164,3 +164,20 @@ def test_titulo_excluido_no_llama_al_modelo(modelo):
     assert modelo.puntuar == 1  # solo la de Java
     camarero = next(x for x in storage.ofertas() if x["puesto"].startswith("Camarero"))
     assert camarero["estado"] == "descartada" and "camarer" in camarero["detalle"]
+
+
+def test_guarda_fuente_y_cv(modelo):
+    from jobbot.domain.cv import CV
+    from jobbot.infra import cvs
+
+    cv_id = cvs.sincronizar_maestro(CV)
+    alerta = '<a href="https://www.linkedin.com/comm/jobs/view/5/">Backend Developer</a><p>Acme · Madrid</p>'
+    modelo.ofertas = [{"empresa": "Acme", "puesto": "Backend Developer", "url": "", "puntuacion": 80}]
+    pipeline.process_text("correo", "alerta", extract_job_cards(alerta), origen="gmail")
+    [x] = storage.ofertas()
+    assert (x["fuente"], x["id_externo"], x["analizada"]) == ("gmail", "5", 1)
+
+    modelo.ofertas = [{"empresa": "Beta", "puesto": "Java", "url": "", "puntuacion": 80}]
+    pipeline.process_text(DESCRIPCION, "add", preparar=True)
+    [p] = storage.pendientes()
+    assert p["fuente"] == "manual" and p["cv_id"] == cv_id

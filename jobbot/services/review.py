@@ -1,10 +1,9 @@
-"""Revisión humana: nada se envía sin que lo confirmes aquí."""
+"""Revisión humana en consola: nada se envía sin que lo confirmes aquí. Las acciones viven en services/acciones.py."""
 import os
 import sys
-from pathlib import Path
 
-from jobbot.infra.gmail import send_mail
-from jobbot.infra.storage import log, pendientes
+from jobbot.infra.storage import pendientes
+from jobbot.services import acciones
 
 
 def review():
@@ -13,10 +12,9 @@ def review():
         print("No hay borradores pendientes.")
         return
     for p in pending:
-        # si retocaste carta.txt a mano, esa es la versión que cuenta
-        carta_file = Path(p["pdf"]).parent / "carta.txt"
-        if carta_file.exists():
-            p["carta"] = carta_file.read_text(encoding="utf-8").strip()
+        ident = p["huella"]
+        p["carta"] = acciones.carta_actual(p)
+        carta_file = acciones.ruta_carta(p)
         print("\n" + "=" * 70)
         print(f'{p["puesto"]} @ {p["empresa"]}   |   encaje: {p["puntuacion"]}/100')
         print(f'Motivo: {p["motivo"]}')
@@ -32,22 +30,21 @@ def review():
                 if sys.platform == "win32":
                     os.startfile(carta_file)
                 input("Edita y guarda carta.txt, luego pulsa Enter para recargarla...")
-                p["carta"] = carta_file.read_text(encoding="utf-8").strip()
+                p["carta"] = acciones.guardar_carta(ident, acciones.carta_actual(p))["carta"]
                 print(f'\n{p["carta"]}')
             elif c == "s":
                 if not p["email_contacto"]:
                     print("Esta oferta no tiene email: aplícala tú con el enlace y el PDF, luego pulsa [m].")
                     continue
                 if input(f'Confirmar envío a {p["email_contacto"]} (escribe "si"): ').strip().lower() == "si":
-                    send_mail(p)
-                    log("enviada", p)
+                    acciones.enviar(ident, confirmar=True)
                     print("Enviada.")
                     break
             elif c == "n":
-                log("descartada por mí", p)
+                acciones.descartar(ident)
                 break
             elif c == "m":
-                log("enviada a mano", p)
+                acciones.enviada_a_mano(ident)
                 break
             elif c == "":  # sigue pendiente en la base
                 break
