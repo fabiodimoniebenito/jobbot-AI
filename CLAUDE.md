@@ -91,8 +91,11 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   Hay que importar `jobbot` desde la raíz del proyecto (carga `.env` al importar `config`).
 
 ## Workflows
+<<<<<<< HEAD
 - **Registrar en `DECISIONES.md` toda decisión de diseño importante** (qué, por qué —recursos, tiempo, escalabilidad,
   coste—, qué se descartó y qué cuesta), en el mismo cambio que la implementa. Las nuevas van al final con su número.
+=======
+>>>>>>> 96070ef3feaeb0f14e5b8baf95bfde1b702302f9
 - No subir nunca archivos al repositorio por tu cuenta sin antes preguntar.
 - No crear pull request.
 - No tocar archivos sql sin consentimiento y preguntar siempre antes de tocar nada que pueda poner en riesgo los datos.
