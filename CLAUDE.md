@@ -68,3 +68,10 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   en vez de usar `py -c "..."`.
 - Para probar sin gastar API: `hard_reject`, `resolve_url`, `extract_job_links` y `render_cv` no usan red (`py -m pytest`).
   Hay que importar `jobbot` desde la raíz del proyecto (carga `.env` al importar `config`).
+
+## Workflows
+- No subir nunca archivos al repositorio por tu cuenta sin antes preguntar.
+- No crear pull request.
+- No tocar archivos sql sin consentimiento y preguntar siempre antes de tocar nada que pueda poner en riesgo los datos.
+
+  
