@@ -1,4 +1,4 @@
-"""Persistencia: JSON, registro CSV y ofertas.html."""
+"""Persistencia: ofertas y huellas en SQLite (infra/db.py), historial en registro.csv y ofertas.html."""
 import csv
 import datetime as dt
 import json
@@ -6,16 +6,19 @@ from pathlib import Path
 from urllib.parse import quote, quote_plus
 from xml.sax.saxutils import escape
 
-from jobbot.config import LOG_FILE, OFFERS_FILE, OFFERS_HTML, OUT_DIR
+from jobbot.config import LOG_FILE, OFFERS_HTML, OUT_DIR
+from jobbot.domain.links import job_id
+from jobbot.domain.text import huella
+from jobbot.infra import db
+
+_TEXTO = ("empresa", "puesto", "ubicacion", "url", "motivo", "detalle", "carpeta")
+_BORRADOR = ("seniority", "anios_requeridos", "info", "descripcion", "pdf", "carta", "email_contacto", "idioma", "huecos", "avisos",
+             "perfil_cierre", "competencias", "adyacentes")
+_LISTAS = ("huecos", "avisos", "competencias", "adyacentes")
 
 
 def load_json(path: Path, default):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
-
-
-def save_json(path: Path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def log(estado: str, o: dict, detalle: str = ""):
@@ -30,22 +33,88 @@ def log(estado: str, o: dict, detalle: str = ""):
     record_offer(estado, o, detalle)
 
 
+def fila_oferta(estado: str, o: dict, detalle: str) -> dict:
+    """Oferta del pipeline/review -> columnas de la tabla. Lo que no venga queda en None y no pisa lo guardado."""
+    f = {c: (o.get(c) or "") for c in _TEXTO}
+    f["detalle"] = detalle
+    f["carpeta"] = Path(o["pdf"]).parent.name if o.get("pdf") else ""
+    f.update(huella=o.get("huella") or huella(o), fecha=o.get("fecha") or dt.date.today().isoformat(),
+             estado=estado, job_id=job_id(o.get("url")),
+             puntuacion=int(o["puntuacion"]) if o.get("puntuacion") not in (None, "") else None)
+    alias = {"competencias": "competencias_destacadas", "adyacentes": "competencias_adyacentes_destacadas"}
+    for c in _BORRADOR:
+        v = o.get(c, o.get(alias.get(c, c)))
+        f[c] = json.dumps(v, ensure_ascii=False) if c in _LISTAS and v is not None else v
+    return f
+
+
+def upsert_oferta(con, f: dict):
+    """Inserta o actualiza. Fecha de alta se conserva; un campo vacío no borra lo que ya había."""
+    cols = list(f)
+    keep = [c for c in cols if c not in ("huella", "fecha", "estado")]
+    sets = ", ".join(f"{c} = COALESCE(NULLIF(excluded.{c}, ''), ofertas.{c})" for c in keep)
+    con.execute(
+        f"INSERT INTO ofertas ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))}) "
+        f"ON CONFLICT(huella) DO UPDATE SET estado = excluded.estado, {sets}, "
+        f"actualizada = datetime('now', 'localtime')",
+        [f[c] for c in cols])
+    con.execute("INSERT OR IGNORE INTO vistas (huella) VALUES (?)", (f["huella"],))
+
+
 def record_offer(estado: str, o: dict, detalle: str = ""):
     """Guarda TODAS las ofertas vistas (también las descartadas) y regenera ofertas.html."""
-    key = f'{o.get("empresa")}|{o.get("puesto")}|{o.get("url")}'.lower()
-    offers = {x["key"]: x for x in load_json(OFFERS_FILE, [])}
-    prev = offers.get(key, {})
-    offers[key] = {
-        "key": key, "fecha": prev.get("fecha") or dt.date.today().isoformat(),
-        "empresa": o.get("empresa") or "", "puesto": o.get("puesto") or "",
-        "ubicacion": o.get("ubicacion") or "", "url": o.get("url") or "",
-        "puntuacion": int(o.get("puntuacion") or 0), "motivo": o.get("motivo") or prev.get("motivo", ""),
-        "estado": estado, "detalle": detalle or prev.get("detalle", ""),
-        "carpeta": Path(o["pdf"]).parent.name if o.get("pdf") else prev.get("carpeta", ""),
-    }
-    data = sorted(offers.values(), key=lambda x: (x["fecha"], x["puntuacion"]), reverse=True)
-    save_json(OFFERS_FILE, data)
-    render_offers_html(data)
+    with db.transaccion() as con:
+        upsert_oferta(con, fila_oferta(estado, o, detalle))
+    render_offers_html()
+
+
+def ya_vista(o: dict) -> bool:
+    """Por huella o, si es de LinkedIn, por número de oferta (la misma oferta llega con empresas distintas)."""
+    jid = job_id(o.get("url"))
+    with db.lectura() as con:
+        return bool(con.execute("SELECT 1 FROM vistas WHERE huella = ?", (huella(o),)).fetchone()
+                    or (jid and con.execute("SELECT 1 FROM ofertas WHERE job_id = ?", (jid,)).fetchone()))
+
+
+def _dict(r) -> dict:
+    d = dict(r)
+    for c in _LISTAS:
+        d[c] = json.loads(d[c]) if d.get(c) else []
+    for c in _TEXTO:
+        d[c] = d.get(c) or ""
+    return d
+
+
+def buscar(prefijo: str) -> dict:
+    """Oferta por el principio de su huella (lo que enseñan `list` y ofertas.html)."""
+    prefijo = (prefijo or "").strip().lower()
+    if len(prefijo) < 4 or not prefijo.isalnum():
+        raise ValueError("El identificador son los 8 caracteres que enseñan list y ofertas.html.")
+    with db.lectura() as con:
+        rows = con.execute("SELECT * FROM ofertas WHERE huella LIKE ?", (prefijo + "%",)).fetchall()
+    if len(rows) != 1:
+        raise ValueError(f"{'Ninguna' if not rows else 'Más de una'} oferta empieza por {prefijo}.")
+    return _dict(rows[0])
+
+
+def ofertas() -> list[dict]:
+    with db.lectura() as con:
+        rows = con.execute("SELECT * FROM ofertas ORDER BY fecha DESC, puntuacion DESC").fetchall()
+    return [_dict(r) for r in rows]
+
+
+def por_estado(estado: str) -> list[dict]:
+    with db.lectura() as con:
+        rows = con.execute("SELECT * FROM ofertas WHERE estado = ? ORDER BY puntuacion DESC", (estado,)).fetchall()
+    return [_dict(r) for r in rows]
+
+
+def pendientes() -> list[dict]:
+    """Borradores esperando review: estado pendiente y con PDF generado."""
+    with db.lectura() as con:
+        rows = con.execute("SELECT * FROM ofertas WHERE estado = 'pendiente' AND pdf IS NOT NULL "
+                           "ORDER BY fecha, rowid").fetchall()
+    return [_dict(r) for r in rows]
 
 
 def _borrador(carpeta: str) -> tuple[str, str]:
@@ -68,9 +137,9 @@ def _borrador(carpeta: str) -> tuple[str, str]:
     return links, (f'<tr class="det"><td></td><td colspan="5">{bloques}</td></tr>' if bloques else "")
 
 
-def render_offers_html(data: list[dict]):
+def render_offers_html(data: list[dict] | None = None):
     rows = []
-    for x in data:
+    for x in ofertas() if data is None else data:
         url = x["url"] if x["url"].startswith(("http://", "https://")) else ""
         if url:
             link = f'<a href="{escape(url, {chr(34): "&quot;"})}" target="_blank" rel="noopener noreferrer">Abrir oferta</a>'
@@ -79,11 +148,14 @@ def render_offers_html(data: list[dict]):
             link = f'<a href="https://www.google.com/search?q={q}" target="_blank" rel="noopener noreferrer">Buscar oferta</a> <small>(sin enlace)</small>'
         descartada = x["estado"].startswith("descartada")
         extra = f' <small>({escape(x["detalle"])})</small>' if x["detalle"] else ""
+        if x.get("info") == "baja":
+            extra += ' <small class="baja">info baja</small>'
+        ident = escape((x.get("huella") or "")[:8])
         docs, detalle_row = _borrador(x.get("carpeta", ""))
         rows.append(
             f'<tr class="{"off" if descartada else ""}"><td>{escape(x["fecha"])}</td>'
-            f'<td class="sc">{x["puntuacion"]}</td><td><b>{escape(x["puesto"])}</b><br>{escape(x["empresa"])}'
-            f'<br><small>{escape(x["ubicacion"])}</small></td><td>{escape(x["estado"])}{extra}</td>'
+            f'<td class="sc">{x["puntuacion"] or 0}</td><td><b>{escape(x["puesto"])}</b><br>{escape(x["empresa"])}'
+            f'<br><small>{escape(x["ubicacion"])}</small></td><td>{escape(x["estado"])}{extra}<br><small class="id">{ident}</small></td>'
             f'<td>{link}{docs}</td><td><small>{escape(x["motivo"])}</small></td></tr>{detalle_row}')
     OFFERS_HTML.write_text(
         '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Ofertas</title><style>'
@@ -91,6 +163,7 @@ def render_offers_html(data: list[dict]):
         'th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}'
         'th{background:#1f3a5f;color:#fff}tr.off{color:#888}td.sc{font-weight:bold;font-size:16px}'
         'tr.det td{border-bottom:2px solid #ccc;padding-top:0}details{margin:4px 0}summary{cursor:pointer;color:#1f3a5f}'
+        '.baja{color:#a15c00}.id{color:#999;font-family:monospace}'
         'pre{white-space:pre-wrap;font:14px system-ui,sans-serif;background:#f6f8fa;padding:10px;max-width:800px}'
         '</style></head><body><h1>Ofertas vistas</h1><table><tr><th>Fecha</th><th>Punt.</th><th>Oferta</th>'
         '<th>Estado</th><th>Enlace</th><th>Motivo de la puntuación</th></tr>' + "".join(rows) +

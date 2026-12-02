@@ -73,12 +73,15 @@ tecnologías que no tienes), se usa la del maestro.
 
 | Comando | Qué hace | Cuándo usarlo |
 |---|---|---|
-| `py jobbot.py scan` | Lee los correos **sin leer** de la etiqueta, puntúa las ofertas y prepara CV y carta de las que pasan el filtro. Marca el correo como leído solo si se procesó bien. | Cada día, o automatizado. |
+| `py jobbot.py scan` | Lee los correos **sin leer** de la etiqueta y puntúa las ofertas. Las que encajan quedan **aptas** (todavía sin carta). Marca el correo como leído solo si se procesó bien. | Cada día, o automatizado. |
+| `py jobbot.py preparar <id>` | Genera el CV (PDF) y la carta de una oferta apta. Puedes poner varios ids, o `--todas`. | Cuando decides a qué ofertas aplicar. |
 | `py jobbot.py scan --todos` | Igual, pero incluye correos ya leídos. Las ofertas ya vistas se saltan. | Primera vez, o si quieres reprocesar. |
 | `py jobbot.py add "<url>"` | Procesa una oferta desde una web. LinkedIn suele bloquear la lectura. | Ofertas de webs que sí se dejan leer. |
 | `py jobbot.py add ruta\oferta.txt` | Procesa una oferta desde un archivo de texto. | Cuando copias la descripción completa (mejor resultado). |
 | `py jobbot.py add "texto de la oferta"` | Procesa el texto pegado entre comillas. | Ofertas sueltas rápidas. |
+| `py jobbot.py completar <id> ruta\oferta.txt` | Para una oferta que quedó en "falta descripción": la vuelve a puntuar con la descripción completa y, si pasa, prepara CV y carta. El `<id>` son los 8 caracteres que salen en `list` y en `ofertas.html`. | Ofertas de LinkedIn que te interesen. |
 | `py jobbot.py list` | Muestra los borradores pendientes y las rutas de registro y de `ofertas.html`. | Ver qué tienes pendiente. |
+| `py jobbot.py migrar` | Pasa tus datos antiguos (`ofertas.json`, `pendientes.json`, `vistas.json`) a `data/jobbot.db`. Hace antes una copia y no borra los JSON. | **Una vez**, al actualizar a la versión con SQLite. |
 | `py jobbot.py review` | **Interactivo.** Te enseña cada borrador y tú decides (ver sección 6). Es el único comando que puede enviar correos. | Cuando quieras aplicar. |
 | `py jobbot.py sync-cv` | Muestra qué cambiaría en `cv_base.json` al leer el PDF maestro. No escribe. | Tras editar el PDF maestro. |
 | `py jobbot.py sync-cv --aplicar` | Escribe `cv_base.json` desde el PDF maestro (copia antes `cv_base.json.bak`). | Tras revisar el diff. |
@@ -109,22 +112,25 @@ Todo lo generado está en `data/` (ignorado por git):
 |---|---|
 | `data/ofertas.html` | **Todas** las ofertas vistas, con puntuación, estado, enlace y motivo. Ábrelo en el navegador. En las que tienen borrador verás también "CV (PDF)" y "Carta (.txt)", y los desplegables "Ver carta de presentación" y "Ver CV adaptado" para leerlos sin salir de la página. Si editas `carta.txt`, ejecuta `py jobbot.py list` para refrescarla. |
 | `data/salidas/<fecha>_<empresa>_<puesto>/` | `CV_Fabio_Dimonie.pdf` y `carta.txt` de cada borrador. |
-| `data/pendientes.json` | Borradores esperando `review`. |
-| `data/vistas.json` | Ofertas ya procesadas (para no repetirlas). |
+| `data/jobbot.db` | Base de datos: todas las ofertas, sus borradores y las ya procesadas (para no repetirlas). |
 | `data/registro.csv` | Historial (fecha, empresa, puesto, puntuación, enlace, estado). |
-| `data/ofertas.json` | Los mismos datos que `ofertas.html`, en JSON. |
 
 ## 8. Cómo decide jobbot
 1. El modelo extrae cada oferta y le da una puntuación 0-100 (nivel 45 %, stack 25 %, ubicación 15 %, idioma 15 %).
 2. Un filtro en Python descarta las senior/lead y las que piden 3 o más años de experiencia.
 3. Si la puntuación es menor que `MIN_SCORE`, se descarta (queda registrada con su motivo).
-4. Si pasa, se genera el CV (formato del PDF maestro) y la carta con **solo hechos de tu CV**; lo que no tienes va a
+3a. Los puestos que no son de lo tuyo (camarero, dependiente, cajero…) se descartan por el título sin gastar modelo.
+3b. Si la oferta no trae descripción (solo título, empresa y ubicación, lo normal en LinkedIn), queda en **"falta
+   descripción"** y no se escribe carta: sería genérica y costaría dinero. Copia la descripción en un `.txt` y usa
+   `completar`.
+4. Si pasa, queda **apta**. Con `py jobbot.py preparar <id>` se genera el CV (formato del PDF maestro) y la carta con **solo hechos de tu CV**; lo que no tienes va a
    "huecos" y nunca aparece en la carta.
 
 ## 9. Buenas prácticas
-- No ejecutes dos comandos a la vez (por ejemplo `scan` y `review`): escriben los mismos archivos y se pisan.
-- Las alertas de LinkedIn llegan truncadas: muchas ofertas se puntúan solo con el título. Para las que te interesen,
-  copia la descripción completa en un `.txt` y usa `add`.
+- Las alertas de LinkedIn llegan truncadas: sus ofertas quedan en "falta descripción" con una puntuación que sale solo
+  del título. Para las que te interesen, copia la descripción en un `.txt` y usa `py jobbot.py completar <id> oferta.txt`.
+- Si en `review` ves el aviso "La empresa … no aparece en la tarjeta del correo", comprueba la empresa en el enlace
+  antes de enviar.
 - Revisa siempre la carta y los avisos antes de enviar, sobre todo con modelos locales.
 - Automatizar el `scan`: Programador de tareas de Windows, tarea diaria con `py jobbot.py scan` en la carpeta del proyecto.
   `review` hazlo tú cuando quieras.

@@ -6,9 +6,10 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `F
 
 ## Comandos (Windows; usar `py`, `python` puede no estar en el PATH)
 - `py -m pip install -r requirements.txt`
-- `py jobbot.py scan [--todos]`, `add <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]` (también `py -m jobbot ...`)
+- `py jobbot.py scan [--todos]`, `preparar <id>… | --todas`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]` (también `py -m jobbot ...`)
 - Tests (sin red ni API): `py -m pip install -r requirements-dev.txt` y `py -m pytest`. Usan `cv_base.example.json`.
-- Salida generada en `data/`: `ofertas.html/json`, `pendientes.json`, `vistas.json`, `registro.csv`, `salidas/`
+- Salida generada en `data/`: `jobbot.db` (SQLite), `ofertas.html`, `registro.csv`, `salidas/`. Los JSON antiguos
+  (`ofertas.json`, `pendientes.json`, `vistas.json`) solo los lee `migrar`.
 
 ## Reglas que no se negocian
 - **Nunca enviar correos ni ejecutar `review`/`send_mail` por iniciativa propia.** `review` es interactivo y envía en
@@ -31,40 +32,69 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - `config.py`: rutas (`data/`), variables de entorno, `MODEL`, `SCORE_MODEL`, `MIN_SCORE`, `LLM_PROVIDER`. `CV_FILE`
   permite apuntar a otro CV (los tests usan el de ejemplo).
 - `domain/`: `cv.py` (`CV`, `adjacent_skills`, `main_skills`, `cv_for_tailor`, `valid_skills`, `valid_adjacent`),
-  `filters.py` (`hard_reject`), `links.py` (`job_id`, `extract_job_links`, `resolve_url`), `text.py` (`html_to_text`, `slug`).
+  `filters.py` (`hard_reject`, `titulo_excluido`, `nivel_info`, `empresa_en_texto`), `links.py` (`job_id`, `extract_job_links`,
+  `extract_job_cards`), `text.py` (`html_to_text`, `slug`, `huella`).
 - `llm/`: `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_TAILOR`) y `client.py`
   (`claude_json()` sobre `_llm_text()`, que elige Anthropic u Ollama).
 - `infra/`: `gmail.py` (`scan_gmail(procesar, todos)` recibe el callback; `send_mail`), `web.py` (`fetch_page`),
-  `storage.py` (JSON, `log`, `record_offer`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright).
-- `services/`: `pipeline.py` (`process_text`) y `review.py` (`review`).
+  `db.py` (conexión SQLite, esquema, `transaccion()` con `BEGIN IMMEDIATE`), `migracion.py` (`migrar`, `falta_migrar`),
+  `storage.py` (`log`, `record_offer`, `ya_vista`, `ofertas`, `pendientes`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright).
+- `services/`: `pipeline.py` (`process_text`, `procesar_oferta`, `preparar`, `completar`) y `review.py` (`review`).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
 - `cli.py`: argparse. `jobbot.py` en la raíz es solo un wrapper.
 - **Prompts**: `SYSTEM_SCORE` puntúa; `SYSTEM_TAILOR` devuelve perfil, competencias y carta.
 - **Modelos**: `SCORE_MODEL` (Haiku por defecto) puntúa; `MODEL`/`CLAUDE_MODEL` (Sonnet) hace carta y CV. Con
   `LLM_PROVIDER=ollama` son modelos de Ollama. `claude_json()` extrae el JSON con una regex y falla si se corta por tokens.
-- **Pipeline**: `process_text()` → puntúa → por oferta: resuelve enlace (`resolve_url`) → dedup por número de
-  oferta de LinkedIn y por hash → `hard_reject()` → umbral `MIN_SCORE` → adapta y genera PDF/carta → `pendientes.json`.
+- **Pipeline**: `process_text(texto, fuente, tarjetas)`. Con tarjetas (alerta de LinkedIn): por tarjeta, dedup por
+  número de oferta y prefiltro por título (`titulo_excluido`) **antes** de llamar al modelo → puntúa solo esa tarjeta → enlace = el de la tarjeta → aviso si la empresa
+  no está en la tarjeta. Sin tarjetas (`add`, otros portales): puntúa el texto entero → dedup por número y por huella. Luego
+  `procesar_oferta()`: `hard_reject()` → umbral `MIN_SCORE` → descripción (web, o el texto si era una sola oferta) →
+  `nivel_info()`: si es `baja`, estado `falta descripción` y **sin llamar al modelo de redacción** → si es `alta`: con
+  `preparar=False` (`scan`) queda `apta`; con `preparar=True` (`add`, `completar`, comando `preparar`) `_adaptar()` genera
+  PDF/carta → oferta `pendiente` (con carta, huecos y adaptación del CV). El modelo de redacción ve la descripción
+  recortada a `MAX_DESC_CARTA` y el CV sin datos de contacto (`cv_for_tailor`). Cada oferta se guarda al
+  terminarla; si falla a medias, se reintenta. `completar()` repuntúa una oferta guardada con la descripción pegada,
+  conservando su huella, empresa, puesto y enlace.
 - **Filtro duro**: `hard_reject()` usa `seniority` y `anios_requeridos` que devuelve el modelo, y una regex sobre el
   título. `MAX_YEARS = 2`. No hay regex de respaldo para años (daba falsos positivos, p. ej. "50+ años" de la empresa).
-- **Enlaces**: `extract_job_links()` saca los enlaces de oferta de LinkedIn del HTML del correo; `resolve_url()` los
-  empareja por parecido de título. No fiarse del enlace que devuelve el modelo.
-- **Registro**: `log()` escribe `registro.csv` y llama a `record_offer()`, que mantiene `ofertas.json` y regenera
+- **Tarjetas y enlaces**: `extract_job_cards()` corta el HTML del correo desde el primer enlace de cada oferta hasta el de la
+  siguiente (fallo nº 1: el modelo mezclaba empresas al ver todas juntas). No fiarse del enlace que devuelve el modelo.
+- **Esquema**: `db.MIGRACIONES` es una lista de pasos; `user_version` dice cuántos se aplicaron. Para cambiar el esquema
+  se añade un paso al final, nunca se edita uno existente.
+- **Base**: tabla `ofertas` (clave `huella` = sha1 de empresa|puesto|url, `domain.text.huella`; los pendientes son
+  `estado = 'pendiente'` con `pdf`) y tabla `vistas`. `upsert_oferta()` conserva la fecha de alta y no pisa un campo
+  con un valor vacío.
+- **Registro**: `log()` escribe `registro.csv` y llama a `record_offer()`, que guarda en la base y regenera
   `ofertas.html`. Todas las ofertas vistas (también las descartadas) pasan por ahí.
-- **Scan**: `scan_gmail()` usa `BODY.PEEK[]` y marca `\Seen` solo si `process_text` no falló.
+- **Scan**: `scan_gmail()` descarga todos los correos (UID + `BODY.PEEK[]`) y cierra la conexión antes de procesar
+  (Gmail la corta si el modelo tarda); al final reconecta y marca `\Seen` solo los que `process_text` no falló.
+  Una oferta sin empresa no genera carta: queda en `falta descripción` y `completar` rellena la empresa.
 - **Review**: relee `carta.txt` de la carpeta del borrador; lo que ves es lo que se envía.
 
 ## Convenciones y trampas
 - Código y comentarios en español; nombres de datos en español (`puesto`, `empresa`, `puntuacion`, `motivo`).
 - Comentarios breves, solo cuando explican un porqué. Mantener el estilo y respetar el sentido de las dependencias entre capas.
-- **No ejecutar dos procesos que escriban `pendientes.json`/`ofertas.json` a la vez** (un `scan` largo pisó una limpieza
-  manual). No hay bloqueo de archivos. Esperar a que `scan` termine antes de editar los JSON.
+- **No editar `data/jobbot.db` a mano** ni borrar filas sin preguntar: es la única copia de los datos. Las transacciones
+  evitan que dos procesos se pisen, pero una limpieza manual se hace con `scan` parado y tras copiar la base.
+- Los tests nunca tocan la base real: parchean `db.DB_FILE` con una ruta temporal.
 - El CV solo puede variar por oferta en el orden de competencias y en `perfil_cierre` (última frase del perfil, validada por
-  `compose_perfil()`). Ninguno de los dos **se guarda**: si se regenera un PDF de `data/salidas/`, queda el perfil del maestro.
+  `compose_perfil()`). Los dos se guardan en la base (`perfil_cierre`, `competencias`, `adyacentes`); falta el comando
+  para rehacer el PDF con ellos.
 - No tocar a mano el texto del CV en `cv_base.json`: edita el PDF maestro y ejecuta `sync-cv`.
-- Las alertas de LinkedIn llegan truncadas; muchas ofertas se puntúan solo con el título. Las puntuaciones de esas
-  ofertas son poco fiables.
+- Las alertas de LinkedIn llegan truncadas; sus ofertas quedan en `falta descripción` (`info = 'baja'`) y su puntuación
+  sale solo del título: es poco fiable hasta que se usa `completar`.
 - PowerShell y comillas: para scripts de Python con f-strings o comillas anidadas, escribirlos en un archivo y ejecutarlo
   en vez de usar `py -c "..."`.
-- Para probar sin gastar API: `hard_reject`, `resolve_url`, `extract_job_links` y `render_cv` no usan red (`py -m pytest`).
+- Para probar sin gastar API: `hard_reject`, `extract_job_cards`, `extract_job_links` y `render_cv` no usan red; el pipeline se prueba con el modelo
+  simulado (`tests/test_pipeline.py`) (`py -m pytest`).
   Hay que importar `jobbot` desde la raíz del proyecto (carga `.env` al importar `config`).
+
+## Workflows
+- **Registrar en `DECISIONES.md` toda decisión de diseño importante** (qué, por qué —recursos, tiempo, escalabilidad,
+  coste—, qué se descartó y qué cuesta), en el mismo cambio que la implementa. Las nuevas van al final con su número.
+- No subir nunca archivos al repositorio por tu cuenta sin antes preguntar.
+- No crear pull request.
+- No tocar archivos sql sin consentimiento y preguntar siempre antes de tocar nada que pueda poner en riesgo los datos.
+
+  

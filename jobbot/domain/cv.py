@@ -31,8 +31,10 @@ def valid_skills(destacadas: list[str]) -> list[str]:
 
 
 def cv_for_tailor() -> dict:
-    """CV para el LLM: solo adyacentes verificadas por el usuario."""
-    cv = dict(CV)
+    """CV para el LLM: solo adyacentes verificadas y sin lo que la carta no usa (contacto, perfil duplicado):
+    menos texto de entrada = respuesta más rápida con modelos locales."""
+    cv = {k: v for k, v in CV.items() if k not in ("perfil_base", "datos")}
+    cv["nombre"] = CV.get("datos", {}).get("nombre", "")
     cv["competencias_adyacentes"] = [{"nombre": n, "nivel": lvl} for n, lvl in adjacent_skills().values()]
     return cv
 

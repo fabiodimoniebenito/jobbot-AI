@@ -13,6 +13,9 @@ def _llm_text(system: str, user: str, max_tokens: int, model: str) -> str:
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "options": {"num_ctx": OLLAMA_NUM_CTX, "num_predict": max_tokens, "temperature": 0.3},
         })
+        if r.status_code == 404:  # Ollama responde 404 si el modelo no está descargado
+            raise ValueError(f"Ollama no tiene el modelo '{model}' ({r.text.strip()[:200]}). "
+                             f"Descárgalo con: ollama pull {model}  (o revisa SCORE_MODEL/CLAUDE_MODEL en .env)")
         r.raise_for_status()
         d = r.json()
         if d.get("done_reason") == "length":

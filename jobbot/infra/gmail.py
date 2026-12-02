@@ -8,7 +8,7 @@ from email.message import EmailMessage
 from pathlib import Path
 
 from jobbot.domain.cv import CV
-from jobbot.domain.links import extract_job_links
+from jobbot.domain.links import extract_job_cards
 from jobbot.domain.text import html_to_text
 
 
@@ -17,43 +17,84 @@ def decode(s):
     return "".join(p.decode(c or "utf-8", "ignore") if isinstance(p, bytes) else p for p, c in parts)
 
 
-def scan_gmail(procesar, todos: bool = False):
-    """`procesar(texto, fuente, links)` se llama por correo; solo se marca leído si no falla."""
-    user, pw = os.environ["GMAIL_USER"], os.environ["GMAIL_APP_PASSWORD"]
+def _credenciales() -> tuple[str, str]:
+    user, pw = os.getenv("GMAIL_USER"), os.getenv("GMAIL_APP_PASSWORD")
+    if not (user and pw):
+        sys.exit("Faltan GMAIL_USER o GMAIL_APP_PASSWORD. Copia .env.example a .env en la carpeta del proyecto "
+                 "y rellénalo (ver MANUAL.md, sección 3).")
+    return user, pw
+
+
+def _conectar() -> tuple[imaplib.IMAP4_SSL, str]:
+    user, pw = _credenciales()
     label = os.getenv("ALERT_LABEL", "ofertas")
     imap = imaplib.IMAP4_SSL("imap.gmail.com")
     imap.login(user, pw)
     typ, _ = imap.select(f'"{label}"')
     if typ != "OK":
         sys.exit(f'No existe la etiqueta de Gmail "{label}". Créala y haz que tus alertas entren en ella.')
-    _, data = imap.search(None, "ALL" if todos else "UNSEEN")
-    ids = data[0].split()
-    print(f"{len(ids)} correo(s) {'en' if todos else 'sin leer en'} '{label}'")
-    for num in ids:
-        _, md = imap.fetch(num, "(BODY.PEEK[])")  # PEEK: no lo marca como leído hasta que salga bien
-        msg = email.message_from_bytes(md[0][1])
-        body = ""
-        links: list[dict] = []
-        for part in msg.walk():
-            ct = part.get_content_type()
-            if ct in ("text/plain", "text/html") and not part.get_filename():
-                raw = part.get_payload(decode=True) or b""
-                txt = raw.decode(part.get_content_charset() or "utf-8", "ignore")
-                if ct == "text/html":
-                    links += extract_job_links(txt)
-                    txt = html_to_text(txt)
-                if ct == "text/html" or not body:
-                    body = txt
-        try:
-            procesar(f"Asunto: {decode(msg['Subject'])}\n\n{body}", decode(msg["Subject"])[:50], links)
-            imap.store(num, "+FLAGS", "\\Seen")
-        except Exception as ex:  # un correo malo no debe parar el resto
-            print(f"  ! error procesando un correo: {ex}")
+    return imap, label
+
+
+def _leer(raw: bytes) -> tuple[str, str, list[dict]]:
+    """Correo -> (texto, asunto, tarjetas de LinkedIn)."""
+    msg = email.message_from_bytes(raw)
+    body = ""
+    tarjetas: list[dict] = []
+    for part in msg.walk():
+        ct = part.get_content_type()
+        if ct in ("text/plain", "text/html") and not part.get_filename():
+            data = part.get_payload(decode=True) or b""
+            txt = data.decode(part.get_content_charset() or "utf-8", "ignore")
+            if ct == "text/html":
+                tarjetas += extract_job_cards(txt)
+                txt = html_to_text(txt)
+            if ct == "text/html" or not body:
+                body = txt
+    asunto = decode(msg["Subject"])
+    return f"Asunto: {asunto}\n\n{body}", asunto, tarjetas
+
+
+def _marcar_leidos(uids: list[bytes]):
+    """Conexión nueva: Gmail corta la anterior si el modelo tarda (WinError 10054/10060)."""
+    try:
+        imap, _ = _conectar()
+        for uid in uids:
+            imap.uid("STORE", uid, "+FLAGS", "\\Seen")
+        imap.logout()
+    except (imaplib.IMAP4.error, OSError) as ex:
+        print(f"  ! no pude marcar {len(uids)} correo(s) como leídos ({ex}). En el próximo scan se saltan "
+              "las ofertas ya vistas sin llamar al modelo.")
+
+
+def scan_gmail(procesar, todos: bool = False):
+    """`procesar(texto, fuente, tarjetas)` se llama por correo; solo se marca leído si no falla.
+    Primero descarga todo y cierra la conexión: procesar con un modelo local puede tardar minutos por correo."""
+    imap, label = _conectar()
+    _, data = imap.uid("SEARCH", None, "ALL" if todos else "UNSEEN")  # UID: estable entre conexiones
+    uids = data[0].split()
+    print(f"{len(uids)} correo(s) {'en' if todos else 'sin leer en'} '{label}'")
+    correos = []
+    for uid in uids:
+        _, md = imap.uid("FETCH", uid, "(BODY.PEEK[])")  # PEEK: no lo marca como leído hasta que salga bien
+        correos.append((uid, *_leer(md[0][1])))
     imap.logout()
+
+    ok: list[bytes] = []
+    try:
+        for uid, texto, asunto, tarjetas in correos:
+            try:
+                procesar(texto, asunto[:50], tarjetas)
+                ok.append(uid)
+            except Exception as ex:  # un correo malo no debe parar el resto
+                print(f"  ! error procesando un correo: {ex}")
+    finally:  # también si se corta con Ctrl+C: lo ya procesado queda leído
+        if ok:
+            _marcar_leidos(ok)
 
 
 def send_mail(p: dict):
-    user, pw = os.environ["GMAIL_USER"], os.environ["GMAIL_APP_PASSWORD"]
+    user, pw = _credenciales()
     en = p.get("idioma") == "en"
     subject = (f'Application – {p["puesto"]} – ' if en else f'Candidatura {p["puesto"]} – ') + CV["datos"]["nombre"]
     msg = EmailMessage()

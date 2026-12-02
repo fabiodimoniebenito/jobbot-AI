@@ -3,17 +3,15 @@ import os
 import sys
 from pathlib import Path
 
-from jobbot.config import PENDING_FILE
 from jobbot.infra.gmail import send_mail
-from jobbot.infra.storage import load_json, log, save_json
+from jobbot.infra.storage import log, pendientes
 
 
 def review():
-    pending = load_json(PENDING_FILE, [])
+    pending = pendientes()
     if not pending:
         print("No hay borradores pendientes.")
         return
-    rest = []
     for p in pending:
         # si retocaste carta.txt a mano, esa es la versión que cuenta
         carta_file = Path(p["pdf"]).parent / "carta.txt"
@@ -51,7 +49,5 @@ def review():
             elif c == "m":
                 log("enviada a mano", p)
                 break
-            elif c == "":
-                rest.append(p)
+            elif c == "":  # sigue pendiente en la base
                 break
-    save_json(PENDING_FILE, rest)

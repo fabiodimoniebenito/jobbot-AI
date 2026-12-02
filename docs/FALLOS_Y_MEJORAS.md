@@ -3,7 +3,12 @@
 Estado a 21-nov-2026, tras el primer `scan` completo de la etiqueta `ofertas` (68 correos, ~250 ofertas).
 Orden: de mayor a menor impacto.
 
-## 1. Ofertas duplicadas con empresa errónea (alto)
+## 1. ~~Ofertas duplicadas con empresa errónea~~ (prevención hecha, dic-2026)
+**Resuelto para ofertas nuevas.** `extract_job_cards()` corta el correo en una tarjeta por oferta y el modelo puntúa una
+tarjeta por llamada; el enlace es siempre el de la tarjeta y, si la empresa del modelo no aparece en ella, la oferta
+lleva un aviso. **Pendiente**: los duplicados que ya estaban guardados (Mirakl). Comprobar con alertas reales que las
+tarjetas cortan bien (si LinkedIn cambia el formato del correo, revisar `extract_job_cards`).
+
 **Qué pasa.** El modelo barato mezcla empresas y enlaces cuando una alerta trae varias ofertas. Resultado: la misma
 oferta aparece dos veces con empresas distintas y el mismo enlace. Con borrador generado hay 8 grupos:
 Santander/PrimeIT (4492162702), Plexus ×2, GRUPO NS/Hays, TECDATA/Hays (×2), SOLUZIO/Sopra Steria, METRICA/Revolut,
@@ -19,7 +24,11 @@ volver a generarlos hasta que se implemente la extracción por tarjeta.
 **Hecho ya.** `resolve_url()` corrige el enlace por título para ofertas nuevas, pero con títulos idénticos no distingue
 empresa. Los datos antiguos no se corrigieron.
 
-## 2. Descripciones truncadas → puntuaciones y cartas poco fiables (alto)
+## 2. Descripciones truncadas → puntuaciones y cartas poco fiables (alto; en parte resuelto, dic-2026)
+**Hecho.** Campo `info` (`baja`/`alta`, `nivel_info()`, umbral `INFO_MIN_PALABRAS`). Con info baja la oferta queda en
+`falta descripción` sin gastar el modelo de redacción, y `completar <id> <descripción>` la repuntúa y prepara el
+borrador. **Pendiente**: leer InfoJobs/Indeed u otras fuentes con descripción completa.
+
 **Qué pasa.** LinkedIn manda el correo con título, empresa y ubicación, sin requisitos. `fetch_page` no puede leer
 LinkedIn. Casi todas las cartas se basan solo en el título ("la oferta no incluye requisitos", dicen los avisos) y son
 genéricas. Puntuaciones como 85 no significan encaje real.
@@ -30,7 +39,9 @@ genéricas. Puntuaciones como 85 no significan encaje real.
 - Añadir `py jobbot.py add --id <pendiente>` que reutilice el borrador y reciba la descripción pegada.
 - Valorar leer InfoJobs/Indeed (más abiertos) o recibir las alertas en otro formato.
 
-## 3. Sin bloqueo de archivos: los procesos se pisan (medio-alto)
+## 3. ~~Sin bloqueo de archivos: los procesos se pisan~~ (resuelto, dic-2026)
+**Resuelto.** Los datos están en SQLite (`data/jobbot.db`) y cada oferta se guarda en su propia transacción.
+
 **Qué pasa.** `scan` carga `pendientes.json` al empezar cada correo y lo guarda al terminar. Una limpieza manual hecha
 mientras corría el `scan` fue deshecha: los borradores borrados volvieron, con la carpeta ya eliminada (rutas rotas).
 **Propuesta.** Archivo de bloqueo (`.lock`) al empezar `scan`/`review`/`add` y salir con aviso si ya existe; o mover los
@@ -52,7 +63,9 @@ de una en una las ofertas de correos largos. Subir `max_tokens` según el nº de
 "requerimos", "experiencia de N años"). Cambiar `staff`/`principal` por `staff engineer|principal engineer|tech lead|
 team lead`. Registrar `anios_requeridos` en `ofertas.json` para auditar.
 
-## 6. La adaptación del CV no se guarda (medio)
+## 6. La adaptación del CV no se guarda (medio; en parte resuelto, dic-2026)
+**Hecho.** `perfil_cierre`, `competencias` y `adyacentes` se guardan en la base. **Falta** el comando `regenerar <id>`.
+
 **Qué pasa.** `perfil_cierre` y las competencias destacadas no se persisten. Al regenerar un PDF (se hizo con 4
 borradores restaurados) se pierde la adaptación y sale el perfil base.
 **Propuesta.** Guardar en `pendientes.json` los campos `perfil_cierre`, `competencias_destacadas` y
@@ -91,7 +104,7 @@ fuera de Madrid penaliza; remoto España/UE no. Configurable en `.env`.
 
 ## 13. Higiene del proyecto (bajo)
 - `salidas/` conserva carpetas de borradores ya borrados o duplicados (hay más carpetas que pendientes). Añadir un
-  comando de limpieza que borre las que no estén en `pendientes.json`.
+  comando de limpieza que borre las que no tengan oferta en la base.
 - ~~`.env.example` contiene un correo real~~: resuelto. Además `cv_base.json` (datos reales) pasó a `.gitignore` y hay
   un `cv_base.example.json` ficticio para publicar.
 - Las claves van en texto plano en `.env`: usar el Administrador de credenciales de Windows (`keyring`) si el proyecto

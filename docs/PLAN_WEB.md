@@ -1,0 +1,226 @@
+# Plan de la web de jobbot
+
+Estado: 2-dic-2026 (v2). Decisiones tomadas: frontend **Angular (SPA)**, backend **FastAPI**, primera versión para uso
+propio pero preparada para otros usuarios, despliegue en **PaaS**. La v2 añade tres ideas:
+
+1. **Radar con mapa:** las ofertas aparecen solas en un mapa, por zonas, como en Jobzen; no hace falta pasar por el correo.
+2. **Cualquier CV:** se puede adaptar un CV que suba el usuario, no solo el maestro.
+3. **Gmail es una herramienta más:** una de varias fuentes de ofertas, opcional.
+
+El porqué de cada decisión está en [`DECISIONES.md`](../DECISIONES.md) (D18 en adelante).
+
+---
+
+## 1. Estudio de Jobzen (2-dic-2026)
+
+Revisado desde fuera: landing `jobzen.com/es` y onboarding de `app.jobzen.com`, sin crear cuenta.
+Lo técnico sale de los scripts, las peticiones de red y las cookies de la página; no es documentación oficial.
+
+### Producto
+- **Tres herramientas + buscador:** CVBoost (CV con plantilla y puntuación ATS "antes/después", 38 % → 96 % en su
+  ejemplo), Candiboost (candidaturas espontáneas a quien decide, enviadas por la plataforma), Mock Interview
+  (7 preguntas de la oferta, nota /100 y respuesta ideal) y un buscador de ofertas gratuito.
+- **Precios (landing):** CVBoost 2,95 € 3 días y luego 19,90 €/mes; Candiboost desde 20 €/mes; entrevistas desde
+  10 €/mes; buscador gratis.
+- **Mercado:** 8 idiomas; testimonios casi todos franceses. El dominio de analítica (`meilleursjobs.com`) apunta a que es
+  un producto de un grupo francés de portales de empleo.
+
+### Recorrido (UX)
+1. **"¿Por dónde quieres empezar?"**: el usuario elige su atasco (CV, mercado oculto, entrevistas). Cada camino tiene su
+   onboarding (`/onboarding/cvboost`, `/onboarding/candiboost`, `/onboarding/interview`).
+2. **Cuenta anónima al entrar** (`/api/auth/anonymous-signup`): se puede probar sin registrarse; la cuenta real y la
+   tarjeta llegan "en el último paso". Menos fricción = más conversión.
+3. **Candiboost:** puesto + ciudad sobre un mapa → "Buscar empresas" → crea una *campaña* (`/api/campaigns`,
+   `campaignId` en la URL) → planes y enlace de pago.
+4. Muy visual: mapa con contadores (329 en portales frente a 1.317 "mercado oculto"), CV de ejemplo, puntuación ATS.
+
+### Tecnología observada
+| Capa | Qué usan | Pista |
+|---|---|---|
+| Landing | HTML a medida, sin framework | sin rastro de Next/Nuxt/Astro/Webflow; recursos en `/landing/` |
+| App | **Nuxt (Vue 3)** con SSR | `/_nuxt/`, `__NUXT__`, `__VUE__` |
+| Estilos y UI | **Tailwind** + componentes headless tipo shadcn-vue, iconos Lucide (Iconify), fuente Satoshi | clases `bg-sidebar`, `primary-foreground`, `data-state` |
+| i18n | `@nuxtjs/i18n` (Intlify) | `__INTLIFY__`, cookie `i18n_redirected` |
+| Backend del front | Rutas `/api/*` del propio Nuxt (BFF): auth, campañas, planes, *feature flags*, analítica; hasta las teselas del mapa pasan por `/api/map-tile` | peticiones de red |
+| Autenticación y datos | **Supabase** (auth con PKCE; muy probablemente su Postgres) | cookies `sb-…-auth-token` |
+| Mapa | Leaflet + teselas OpenMapTiles/OpenStreetMap | `.leaflet-container` |
+| Alojamiento | **Vercel** | `/_vercel/image` |
+| Errores | Sentry | `__SENTRY__`, `SENTRY_RELEASE` |
+| Producto y experimentos | PostHog (UE), *feature flags* propios, encuestas | `posthog`, `/api/feature-flags/assignment` |
+| Marketing | Google Tag Manager con dominio propio, Google Ads | `xyz.meilleursjobs.com` |
+| Soporte | Chatwoot autoalojado | `chatwoot.meilleursjobs.com` |
+| Pagos | enlaces de pago (por el nombre, probablemente Stripe Payment Links; no verificado) | `/api/subscriptions/payment-links` |
+
+### Qué copiamos y qué no
+- **Sí:** el **mapa como pantalla principal** (radar), elegir camino al empezar; probar sin registrarse (en local, ni siquiera hay cuenta); BFF (el navegador solo
+  habla con nuestra `/api`, nunca con el modelo ni con Gmail); puntuación visible y explicada; i18n desde el principio
+  (ES + EN, porque el objetivo es Irlanda y Suiza); Tailwind + componentes headless; Sentry cuando haya usuarios.
+- **No:** envío automático de candidaturas (D2), emails de terceros (D4), analítica de marketing y seguimiento en la
+  versión local (los datos del usuario no salen de su equipo), SSR (no hay SEO que ganar en un panel privado).
+
+---
+
+## 2. Producto: cómo se usa
+
+```
+            ┌──────────── Fuentes de ofertas ────────────┐
+            │ Radar (Adzuna)  · Gmail (alertas, opcional) │
+            │ Pegar URL/texto · más fuentes después       │
+            └──────────────────────┬──────────────────────┘
+                                   ▼
+        Ofertas (una sola tabla): ubicación, fuente, encaje rápido, estado
+                                   ▼
+   Radar (mapa)  ·  Lista  ·  Ficha de oferta  ─►  Analizar (modelo)  ─►  Preparar con [CV elegido]
+                                                                                ▼
+                                                     Carta + CV en PDF ─► Enviar / enviada a mano
+```
+
+### 2.1 Radar
+- El usuario crea **búsquedas** ("Backend junior · Madrid · 30 km", "Java · Zúrich", "Remoto · España"). Cada búsqueda
+  trae ofertas de las fuentes activas y las pinta en el mapa.
+- **Mapa:** marcadores agrupados por zona (al acercar se separan), color según el encaje (verde/ámbar/gris), filtro por
+  búsqueda, estado, puntuación y fecha. Un clic abre la ficha en un panel lateral sin salir del mapa.
+- **Remoto:** las ofertas sin lugar fijo no van al mapa; aparecen en una franja "Remoto" junto a él.
+- **Contadores** por zona y por búsqueda (como el "329 / 1.317" de Jobzen, pero con ofertas reales nuestras).
+- **Actualizar:** botón "Buscar nuevas" y, si el usuario quiere, una vez al día.
+
+### 2.2 Encaje en dos niveles (para que el radar sea gratis y rápido)
+1. **Encaje rápido, en Python, para todas:** competencias del CV que aparecen en el título y el resumen, nivel
+   (`senior`, años), exclusiones por título y distancia. Instantáneo y sin coste: es lo que colorea el mapa.
+2. **Análisis con el modelo, solo cuando lo pides** (botón "Analizar" en la ficha, o "Analizar las 10 mejores"): la
+   puntuación y el motivo de hoy. Después, "Preparar" genera carta y PDF como el comando `preparar`.
+
+Así un radar con cientos de ofertas no supone cientos de llamadas al modelo (D25).
+
+### 2.3 Fuentes
+| Fuente | Qué aporta | Condiciones |
+|---|---|---|
+| **Adzuna API** (primera) | Ofertas con **coordenadas**, empresa, salario y enlace; España, Suiza, Reino Unido y más países | Clave gratuita del propio usuario; uso de búsqueda personal permitido; cada anuncio mostrado lleva la marca "Adzuna" enlazada |
+| **Gmail** (alertas) | Lo que ya hace `scan`: alertas de LinkedIn, InfoJobs, Indeed… | Opcional; contraseña de aplicación |
+| **Pegar URL o texto** | Cualquier oferta suelta | — |
+| Más adelante | Jooble (cubriría Irlanda), páginas de empleo de empresas | Por estudiar |
+
+- **Sin scraping** de LinkedIn, InfoJobs o Indeed: va contra sus condiciones (D27).
+- **Irlanda:** Adzuna no la cubre; queda como hueco conocido hasta añadir otra fuente.
+- Cada fuente es un "conector" con la misma forma (`buscar(busqueda) -> ofertas`), para añadir más sin tocar el resto.
+
+### 2.4 Ubicación de las ofertas
+- Adzuna ya trae latitud y longitud.
+- Para el resto (Gmail, pegadas): se geocodifica **la ciudad**, no la dirección, y se guarda en una tabla `geocache`.
+  Como las ciudades se repiten, se hacen muy pocas consultas. Servicio: Nominatim, respetando su política (máximo
+  1 petición por segundo, sin consultas masivas ni autocompletar); cambiable por otro proveedor desde la configuración.
+- **Capas del mapa:** proveedor de teselas configurable. Los servidores de teselas de OpenStreetMap no admiten uso
+  intensivo de aplicaciones; para la instancia alojada se usará un proveedor con plan gratuito (por elegir y verificar sus
+  condiciones al implementarlo), y siempre con la atribución de OpenStreetMap.
+
+### 2.5 CVs
+- **Varios CVs:** el usuario puede tener varios (el maestro, uno en inglés para Irlanda/Suiza, uno orientado a
+  frontend…). En cada oferta elige cuál adaptar; cada búsqueda del radar puede tener su CV por defecto, que es el que se
+  usa para el encaje rápido.
+- **Subir un CV:**
+  1. Se extrae el texto (PDF con texto, DOCX o texto pegado). Si el PDF es una imagen, como el CV maestro impreso con
+     "Microsoft Print to PDF", se usa OCR o un modelo con visión.
+  2. El modelo lo convierte al formato de `cv_base.json`.
+  3. **El usuario lo revisa en un formulario y lo confirma** antes de guardarlo. Nada entra en un CV sin su visto bueno.
+- **Adaptación rápida (estilo CVBoost):** "pega tu CV y una oferta" → CV adaptado, carta y huecos, sin guardar nada en el
+  radar. Sirve para probar jobbot sin configurar nada.
+- **Mismas reglas anti-invención** para cualquier CV: los hechos salen solo del CV elegido; el modelo solo reordena, elige
+  y redacta la carta; lo que falta va a "huecos".
+- **Formato del PDF:** las plantillas de jobbot (ATS), no el diseño original del CV subido. Más plantillas, después.
+
+---
+
+## 3. Arquitectura
+
+```
+Navegador (Angular SPA, Leaflet)
+        │  HTTPS, mismo origen
+        ▼
+FastAPI  ──  /api/*  (JSON, OpenAPI)        ──►  services/  (radar, análisis, preparar, cvs, review…)
+         ──  /       (build de Angular)                │
+         ──  tareas en segundo plano                   ├─► infra/ fuentes/ (adzuna, gmail), geocodificación,
+                                                       │          SQLite, PDF, OCR
+                                                       └─► llm/   (Ollama / Anthropic / …)
+```
+
+- **Una sola app y un solo contenedor:** FastAPI sirve la API y los archivos compilados de Angular (D18).
+- **La web es otra puerta**, como la CLI: `web/` → `services/` → `infra`/`llm` → `domain`.
+- **Cliente Angular generado desde OpenAPI** (D19).
+- **Tareas largas** (radar, scan de Gmail, análisis, preparar, leer un CV) en un hilo del servidor con tabla `tareas` (D20).
+
+### Datos (pasos nuevos de `db.MIGRACIONES`)
+| Tabla | Cambio |
+|---|---|
+| `ofertas` | + `fuente`, `id_externo`, `lat`, `lon`, `ciudad`, `pais`, `remoto`, `salario_min`, `salario_max`, `publicada`, `encaje_rapido`, `analizada` (bool), `cv_id` (con qué CV se preparó), `busqueda_id` |
+| `busquedas` | nueva: nombre, palabras clave, lugar, radio, país, fuentes, `cv_id` por defecto, activa, última ejecución |
+| `cvs` | nueva: nombre, idioma, JSON (mismo formato que `cv_base.json`), origen (maestro / subido / formulario), confirmado |
+| `geocache` | nueva: texto de lugar normalizado → lat, lon |
+| `tareas` | nueva: tipo, estado, progreso, mensajes, resultado |
+| `ajustes` | nueva: configuración; secretos cifrados (`JOBBOT_SECRET`) |
+
+`cv_base.json` pasa a ser **un CV más** (el maestro), importado a la tabla `cvs`; la CLI lo sigue usando como hasta ahora.
+
+### API
+| Método y ruta | Hace |
+|---|---|
+| `GET /api/ofertas?bbox=&estado=&q=&min=&busqueda=&fuente=` | Lista o mapa (con `bbox`, solo las de la zona visible) |
+| `GET /api/ofertas/{id}` | Ficha |
+| `POST /api/ofertas` | Añadir oferta (URL o texto) |
+| `POST /api/ofertas/{id}/analizar` | Puntuación con el modelo (tarea) |
+| `POST /api/ofertas/{id}/descripcion` | `completar` |
+| `POST /api/ofertas/{id}/preparar` `{cv_id}` | Carta y PDF con el CV elegido (tarea) |
+| `PUT /api/ofertas/{id}/carta` · `POST …/estado` · `POST …/enviar` (con confirmación) · `GET …/cv.pdf` | Como `review` |
+| `GET/POST/PUT/DELETE /api/busquedas` · `POST /api/busquedas/{id}/ejecutar` | Radar |
+| `GET /api/radar/resumen?bbox=` | Contadores por zona para el mapa |
+| `GET/POST /api/cvs` · `POST /api/cvs/importar` (archivo) · `PUT /api/cvs/{id}` · `POST /api/cvs/{id}/confirmar` | CVs |
+| `POST /api/adaptar-rapido` `{cv (texto o archivo), oferta}` | Adaptación rápida sin guardar |
+| `POST /api/fuentes/gmail/scan` | El `scan` de siempre, como herramienta |
+| `GET /api/tareas/{id}` | Progreso |
+| `GET/PUT /api/ajustes` | Modelo, umbral, exclusiones, claves (Adzuna, modelo), Gmail, proveedor del mapa |
+
+### Pantallas (Angular)
+1. **Radar** (pantalla principal): mapa + franja de remotas + lista sincronizada con el mapa; selector de búsqueda;
+   panel lateral con la ficha.
+2. **Ficha de oferta:** encaje rápido y, si se ha analizado, puntuación y motivo; requisitos cubiertos y huecos;
+   descripción; elegir CV; carta editable; vista del PDF; Analizar / Preparar / Enviar / Enviada a mano / Descartar.
+3. **Mis CVs:** lista, subir, revisar y confirmar, editar, marcar el CV por defecto.
+4. **Adaptación rápida:** pegar CV + oferta → resultado.
+5. **Herramientas:** Gmail (scan), pegar oferta, importar ofertas antiguas.
+6. **Primeros pasos** y **Ajustes**.
+
+---
+
+## 4. Despliegue (PaaS)
+
+Datos de noviembre-diciembre 2026; los planes gratuitos cambian, comprobar antes de contratar.
+
+| Opción | Para qué | Por qué |
+|---|---|---|
+| **Railway, plan Hobby** | Tu instancia real | 5 $/mes con 5 $ de uso incluidos; volumen persistente para `jobbot.db` y los PDF |
+| **Render, gratis** | Demo pública del portfolio | Gratis, pero se duerme tras 15 min sin tráfico y su disco es efímero: vale para una demo con datos ficticios que se recargan al arrancar |
+| Fly.io | Descartado por ahora | Sin plan gratuito para cuentas nuevas |
+
+- **Contenedor:** Dockerfile en dos fases (Node compila Angular → imagen de Python con Chromium para el PDF). Datos en
+  `/data` (volumen).
+- **Modelo en la nube:** sin GPU, Ollama es demasiado lento; la instancia desplegada usa una API con la clave del usuario.
+- **Seguridad mínima:** login, HTTPS, límite de intentos, secretos cifrados, copia diaria de `jobbot.db`.
+- **Modo demo** (`JOBBOT_DEMO=1`): CV de ejemplo, ofertas inventadas repartidas por un mapa, sin Gmail ni envío,
+  respuestas del modelo pregrabadas.
+- **Licencias de datos:** en la instancia de cada usuario, la clave de Adzuna es suya (uso personal). Un servicio
+  alojado para terceros con una clave compartida es uso comercial y necesita acuerdo con Adzuna (D26).
+
+---
+
+## 5. Fases
+
+| Fase | Contenido | Listo cuando |
+|---|---|---|
+| **W0** | Refactor de `review` en servicios; tablas `tareas`, `cvs` (importa `cv_base.json`), columnas de ubicación y fuente | La CLI funciona igual y los servicios se llaman sin consola |
+| **W1** | API FastAPI base (ofertas, ficha, acciones, tareas) + **conector Adzuna**, `busquedas`, encaje rápido y `geocache` | Una búsqueda trae ofertas con coordenadas a la base |
+| **W2** | Angular: **Radar** (mapa, agrupación, remotas, lista) y **Ficha** con Analizar/Preparar | Usas el radar en vez de `scan` + `review` |
+| **W3** | **CVs:** subir (texto, PDF, OCR/visión), revisar y confirmar, varios CVs, elegir CV al preparar, adaptación rápida | Preparas una oferta con un CV que no es el maestro |
+| **W4** | Herramientas (Gmail como fuente), Primeros pasos, Ajustes, i18n ES/EN | Alguien sin tocar `.env` lo configura desde el navegador |
+| **W5** | Docker, login, modo demo; demo en Render y tu instancia en Railway | Enlace de demo en el README y en tu CV |
+| **W6** | Multiusuario e instalador para Windows, solo si hay interés | — |
+
+Cada fase deja algo usable y se apunta en `DECISIONES.md` lo que se decida por el camino.

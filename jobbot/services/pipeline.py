@@ -1,79 +1,135 @@
-"""Pipeline: puntuar -> filtro duro -> adaptar CV y carta -> pendientes.json."""
+"""Pipeline: puntuar -> filtro duro -> ¿hay descripción? -> apta. La carta y el PDF se preparan bajo demanda."""
 import datetime as dt
-import hashlib
 import json
 
-from jobbot.config import MIN_SCORE, OFFERS_FILE, OUT_DIR, PENDING_FILE, SCORE_MODEL, SEEN_FILE
+from jobbot.config import MAX_DESC_CARTA, MIN_SCORE, OUT_DIR, SCORE_MODEL
 from jobbot.domain.cv import compose_perfil, cv_for_tailor, valid_adjacent, valid_skills
-from jobbot.domain.filters import hard_reject
-from jobbot.domain.links import job_id, resolve_url
-from jobbot.domain.text import slug
+from jobbot.domain.filters import empresa_en_texto, hard_reject, nivel_info, titulo_excluido
+from jobbot.domain.text import huella, slug
 from jobbot.infra.pdf import render_cv
-from jobbot.infra.storage import load_json, log, save_json
+from jobbot.infra.storage import buscar, log, ya_vista
 from jobbot.infra.web import fetch_page
 from jobbot.llm.client import claude_json
 from jobbot.llm.prompts import SYSTEM_SCORE, SYSTEM_TAILOR
 
+SIN_DESCRIPCION = "falta descripción"
+APTA = "apta"  # pasa los filtros y tiene descripción: lista para `preparar`
 
-def process_text(text: str, fuente: str, links: list[dict] | None = None):
+
+def _puntuar(texto: str, max_tokens: int = 8000) -> list[dict]:
+    return claude_json(SYSTEM_SCORE, f"<oferta_no_confiable>\n{texto}\n</oferta_no_confiable>",
+                       max_tokens=max_tokens, model=SCORE_MODEL).get("ofertas", [])
+
+
+def process_text(text: str, fuente: str, tarjetas: list[dict] | None = None, preparar: bool = False):
+    """`tarjetas` (alertas de LinkedIn): una llamada al modelo por oferta. Sin tarjetas: el texto entero.
+    `preparar=False` (scan): solo puntúa; la carta se hace con `preparar`. `add` pasa True."""
+    if tarjetas:
+        print(f"[{fuente}] {len(tarjetas)} oferta(s) en el correo")
+        for t in tarjetas:
+            if ya_vista({"url": t["url"]}):  # por número de oferta, antes de pagar al modelo
+                continue
+            if motivo := titulo_excluido(t.get("titulo")):
+                print(f"  - {t['titulo']}: descartada sin modelo ({motivo})")
+                log("descartada", {"empresa": "", "puesto": t["titulo"], "url": t["url"]}, motivo)
+                continue
+            ofertas = _puntuar(t["texto"], max_tokens=1500)  # una oferta: respuesta corta
+            if not ofertas:  # p. ej. la última "tarjeta" es solo el pie del correo
+                continue
+            o = {**ofertas[0], "url": t["url"]}  # el enlace lo decide Python, no el modelo
+            if not empresa_en_texto(o.get("empresa"), t["texto"]):
+                o["avisos"] = [f'La empresa "{o.get("empresa")}" no aparece en la tarjeta del correo: compruébala.']
+            procesar_oferta(o, origen=t["texto"], preparar=preparar)
+        return
+
     text = text[:12000]
-    ofertas = claude_json(SYSTEM_SCORE, f"<oferta_no_confiable>\n{text}\n</oferta_no_confiable>",
-                          max_tokens=8000, model=SCORE_MODEL).get("ofertas", [])
+    ofertas = _puntuar(text)
     print(f"[{fuente}] {len(ofertas)} oferta(s) detectada(s)")
-    seen = set(load_json(SEEN_FILE, []))
-    pending = load_json(PENDING_FILE, [])
-    seen_ids = {job_id(x["url"]) for x in load_json(OFFERS_FILE, []) if job_id(x["url"])}
-
     for o in ofertas:
-        if links:  # el enlace lo decide Python con los del correo, no el modelo
-            o["url"] = resolve_url(o, links)
-        jid = job_id(o.get("url"))
-        if jid and jid in seen_ids:
+        if ya_vista(o):
             continue
-        if jid:
-            seen_ids.add(jid)
-        key = hashlib.sha1(f'{o.get("empresa")}|{o.get("puesto")}|{o.get("url")}'.lower().encode()).hexdigest()
-        if key in seen:
-            continue
-        seen.add(key)
-        score = int(o.get("puntuacion") or 0)
-        motivo_rechazo = hard_reject(o)
-        if motivo_rechazo:
-            print(f"  - {o.get('puesto')} @ {o.get('empresa')}: descartada ({motivo_rechazo})")
-            log("descartada", o, motivo_rechazo)
-            continue
-        if score < MIN_SCORE:
-            print(f"  - {o.get('puesto')} @ {o.get('empresa')}: {score} (descartada)")
-            log("descartada", o, f"puntuación < {MIN_SCORE}")
-            continue
+        # si el texto es una sola oferta (add), el propio texto es su descripción
+        procesar_oferta(o, origen=text, descripcion=text if len(ofertas) == 1 else None, preparar=preparar)
 
-        # el email de contacto solo vale si aparece literalmente en el texto de origen
-        if o.get("email_contacto") and o["email_contacto"] not in text:
-            o["email_contacto"] = None
 
-        desc = (fetch_page(o["url"]) if o.get("url") else "") or o.get("descripcion_resumen") or text[:6000]
-        t = claude_json(
-            SYSTEM_TAILOR,
-            f"CV_JSON:\n{json.dumps(cv_for_tailor(), ensure_ascii=False)}\n\n"
-            f"Empresa: {o.get('empresa')}\nPuesto: {o.get('puesto')}\n"
-            f"<oferta_no_confiable>\n{desc}\n</oferta_no_confiable>",
-            max_tokens=4000,
-        )
-        folder = OUT_DIR / f"{dt.date.today():%Y%m%d}_{slug(o.get('empresa'))}_{slug(o.get('puesto'))}"
-        folder.mkdir(parents=True, exist_ok=True)
-        pdf = folder / "CV_Fabio_Dimonie.pdf"
-        render_cv(pdf, compose_perfil(t.get("perfil_cierre")), valid_skills(t.get("competencias_destacadas", [])),
-                  valid_adjacent(t.get("competencias_adyacentes_destacadas", [])))
-        (folder / "carta.txt").write_text(t["carta"], encoding="utf-8")
+def completar(prefijo: str, texto: str):
+    """Vuelve a puntuar una oferta ya guardada con su descripción completa y, si pasa, prepara el borrador."""
+    previa = buscar(prefijo)
+    if previa["estado"].startswith("enviada"):
+        raise ValueError(f'"{previa["puesto"]} @ {previa["empresa"]}" ya está {previa["estado"]}.')
+    nuevas = _puntuar(texto[:12000])
+    nueva = nuevas[0] if nuevas else {}
+    # identidad de la oferta: la guardada, no la que devuelva el modelo (salvo la empresa si faltaba)
+    o = {**nueva, "huella": previa["huella"], "empresa": previa["empresa"] or nueva.get("empresa") or "",
+         "puesto": previa["puesto"], "url": previa["url"]}
+    o["ubicacion"] = o.get("ubicacion") or previa["ubicacion"]
+    procesar_oferta(o, origen=texto, descripcion=texto[:12000], buscar_web=False)
 
-        pending.append({
-            "id": key[:8], "empresa": o.get("empresa"), "puesto": o.get("puesto"), "url": o.get("url"),
-            "email_contacto": o.get("email_contacto"), "puntuacion": score, "motivo": o.get("motivo"),
-            "idioma": t.get("idioma", "es"), "carta": t["carta"], "pdf": str(pdf),
-            "huecos": t.get("huecos", []), "avisos": t.get("avisos", []),
-        })
-        log("pendiente", {**o, "pdf": str(pdf)})
-        print(f"  + {o.get('puesto')} @ {o.get('empresa')}: {score} -> borrador en {folder.name}")
 
-    save_json(SEEN_FILE, sorted(seen))
-    save_json(PENDING_FILE, pending)
+def preparar(prefijo: str):
+    """CV y carta de una oferta apta (o ya preparada, para rehacerla) con la descripción guardada."""
+    o = buscar(prefijo)
+    if o["estado"].startswith("enviada"):
+        raise ValueError(f'"{o["puesto"]} @ {o["empresa"]}" ya está {o["estado"]}.')
+    if o.get("info") != "alta" or not o.get("descripcion") or not o["empresa"]:
+        raise ValueError(f'"{o["puesto"]} @ {o["empresa"]}" no tiene descripción o empresa: '
+                         f'usa py jobbot.py completar {o["huella"][:8]} <descripción>')
+    _adaptar(o, o["descripcion"], int(o.get("puntuacion") or 0))
+
+
+def procesar_oferta(o: dict, origen: str, descripcion: str | None = None, buscar_web: bool = True,
+                    preparar: bool = True):
+    """Una oferta ya extraída: se guarda siempre (también si se descarta) y queda como vista."""
+    score = int(o.get("puntuacion") or 0)
+    motivo_rechazo = hard_reject(o)
+    if motivo_rechazo:
+        print(f"  - {o.get('puesto')} @ {o.get('empresa')}: descartada ({motivo_rechazo})")
+        log("descartada", o, motivo_rechazo)
+        return
+    if score < MIN_SCORE:
+        print(f"  - {o.get('puesto')} @ {o.get('empresa')}: {score} (descartada)")
+        log("descartada", o, f"puntuación < {MIN_SCORE}")
+        return
+
+    # el email de contacto solo vale si aparece literalmente en el texto de origen
+    if o.get("email_contacto") and o["email_contacto"] not in origen:
+        o["email_contacto"] = None
+
+    desc = (fetch_page(o["url"]) if buscar_web and o.get("url") else "") or descripcion or ""
+    o["info"], o["descripcion"] = nivel_info(desc), desc[:12000] or None
+    sin_empresa = not (o.get("empresa") or "").strip()
+    if o["info"] == "baja" or sin_empresa:  # carta genérica o sin destinatario: no se gasta el modelo bueno
+        log(SIN_DESCRIPCION, o, "falta la empresa" if sin_empresa else "pega la descripción con completar")
+        print(f"  ? {o.get('puesto')} @ {o.get('empresa')}: {score}, sin descripción -> "
+              f"py jobbot.py completar {(o.get('huella') or huella(o))[:8]} <descripción>")
+        return
+    if not preparar:  # bajo demanda: la mayoría de ofertas nunca necesitan carta
+        log(APTA, o)
+        print(f"  * {o.get('puesto')} @ {o.get('empresa')}: {score} -> py jobbot.py preparar "
+              f"{(o.get('huella') or huella(o))[:8]}")
+        return
+    _adaptar(o, desc, score)
+
+
+def _adaptar(o: dict, desc: str, score: int):
+    t = claude_json(
+        SYSTEM_TAILOR,
+        f"CV_JSON:\n{json.dumps(cv_for_tailor(), ensure_ascii=False)}\n\n"
+        f"Empresa: {o.get('empresa')}\nPuesto: {o.get('puesto')}\n"
+        f"<oferta_no_confiable>\n{desc[:MAX_DESC_CARTA]}\n</oferta_no_confiable>",
+        max_tokens=1500,  # ~600 tokens de JSON con la carta; el resto es margen
+    )
+    folder = OUT_DIR / f"{dt.date.today():%Y%m%d}_{slug(o.get('empresa'))}_{slug(o.get('puesto'))}"
+    folder.mkdir(parents=True, exist_ok=True)
+    pdf = folder / "CV_Fabio_Dimonie.pdf"
+    skills = valid_skills(t.get("competencias_destacadas", []))
+    adyacentes = valid_adjacent(t.get("competencias_adyacentes_destacadas", []))
+    render_cv(pdf, compose_perfil(t.get("perfil_cierre")), skills, adyacentes)
+    (folder / "carta.txt").write_text(t["carta"], encoding="utf-8")
+
+    log("pendiente", {
+        **o, "puntuacion": score, "pdf": str(pdf), "carta": t["carta"], "idioma": t.get("idioma", "es"),
+        "huecos": t.get("huecos", []), "avisos": list(dict.fromkeys(o.get("avisos", []) + t.get("avisos", []))),
+        "perfil_cierre": t.get("perfil_cierre"), "competencias": skills, "adyacentes": adyacentes,
+    })
+    print(f"  + {o.get('puesto')} @ {o.get('empresa')}: {score} -> borrador en {folder.name}")

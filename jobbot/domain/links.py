@@ -1,5 +1,7 @@
-"""Enlaces de ofertas de LinkedIn."""
+"""Enlaces y tarjetas de ofertas de LinkedIn."""
 import re
+
+from jobbot.domain.text import html_to_text
 
 _LI_JOB_RE = re.compile(r"linkedin\.com/(?:comm/)?jobs/view/(\d+)")
 
@@ -23,22 +25,22 @@ def extract_job_links(html: str) -> list[dict]:
     return list(found.values())
 
 
-def resolve_url(o: dict, links: list[dict]) -> str:
-    """Enlace real de una oferta: el que casa con su título en el correo; si no, solo uno que exista en él."""
-    import difflib
-    norm = lambda s: re.sub(r"[^a-z0-9]+", " ", (s or "").lower()).strip()
-    puesto = norm(o.get("puesto"))
-    best, score = None, 0.0
-    for l in links:
-        t = norm(l["title"])
-        if not t or not puesto:
-            continue
-        r = difflib.SequenceMatcher(None, puesto, t).ratio()
-        if t.startswith(puesto) or puesto.startswith(t):
-            r = max(r, 0.9)
-        if r > score:
-            best, score = l, r
-    if best and score >= 0.6:
-        return best["url"]
-    jid = job_id(o.get("url"))
-    return next((l["url"] for l in links if l["id"] == jid), "") if jid else ""
+def extract_job_cards(html: str, max_chars: int = 800) -> list[dict]:
+    """Una tarjeta por oferta de LinkedIn: el texto desde su primer enlace hasta el de la siguiente oferta.
+    El modelo ve una sola oferta por llamada y no puede mezclar empresas y enlaces (fallo nº 1)."""
+    inicios: list[tuple[int, str]] = []
+    for m in re.finditer(r'(?is)<a\b[^>]*href="([^"]+)"', html):
+        jid = job_id(m.group(1))
+        if jid and jid not in {j for _, j in inicios}:
+            inicios.append((m.start(), jid))
+    enlaces = {l["id"]: l for l in extract_job_links(html)}
+    tarjetas = []
+    for i, (pos, jid) in enumerate(inicios):
+        fin = inicios[i + 1][0] if i + 1 < len(inicios) else len(html)
+        trozo = html[pos:fin]
+        texto = re.sub(r"\s*\(https?://[^)\s]*\)", "", html_to_text(trozo))  # URLs: solo ruido
+        # título = texto del primer enlace a la oferta que no sea solo el logo
+        anclas = re.findall(r'(?is)<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>', trozo)
+        titulo = next((t for h, a in anclas if job_id(h) == jid and (t := " ".join(re.sub(r"<[^>]+>", " ", a).split()))), "")
+        tarjetas.append({**enlaces[jid], "titulo": titulo, "texto": texto[:max_chars].strip()})
+    return tarjetas

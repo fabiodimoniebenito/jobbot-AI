@@ -1,3 +1,4 @@
+import hashlib
 import re
 
 
@@ -15,3 +16,8 @@ def html_to_text(html: str) -> str:
 
 def slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", (s or "x").lower()).strip("-")[:40] or "x"
+
+
+def huella(o: dict) -> str:
+    """Identificador estable de una oferta. Es el mismo hash que usaban vistas.json y pendientes.json."""
+    return hashlib.sha1(f'{o.get("empresa")}|{o.get("puesto")}|{o.get("url")}'.lower().encode()).hexdigest()

@@ -1,11 +1,14 @@
 """
 jobbot: pipeline semiautomático de candidaturas.
 
-  scan   -> lee alertas de empleo de Gmail (etiqueta), puntúa, adapta CV y carta, genera PDF
-  add    -> lo mismo para una oferta suelta (URL, archivo de texto o texto pegado)
+  scan   -> lee alertas de empleo de Gmail (etiqueta) y puntúa; las que encajan quedan "aptas"
+  preparar -> genera CV (PDF) y carta de las ofertas aptas que elijas
+  add    -> una oferta suelta (URL, archivo de texto o texto pegado): puntúa y, si encaja, prepara CV y carta
+  completar -> pega la descripción de una oferta que llegó sin requisitos y prepara su borrador
   review -> te enseña cada borrador y TÚ decides si se envía (nunca envía solo)
   list   -> muestra pendientes y registro
   sync-cv -> actualiza cv_base.json desde el PDF del CV maestro
+  migrar -> pasa los datos antiguos (JSON) a data/jobbot.db; una sola vez
 
 Nada se envía sin tu aprobación explícita en `review`.
 """
@@ -13,13 +16,24 @@ import argparse
 import sys
 from pathlib import Path
 
-from jobbot.config import CV_FILE, LOG_FILE, MASTER_CV, OFFERS_FILE, OFFERS_HTML, PENDING_FILE
+from jobbot.config import CV_FILE, DB_FILE, LOG_FILE, MASTER_CV, OFFERS_HTML
 from jobbot.infra.gmail import scan_gmail
 from jobbot.infra.master_cv import sync_cv
-from jobbot.infra.storage import load_json, render_offers_html
+from jobbot.infra.migracion import MigracionError, falta_migrar, migrar
+from jobbot.infra.storage import pendientes, por_estado, render_offers_html
 from jobbot.infra.web import fetch_page
-from jobbot.services.pipeline import process_text
+from jobbot.services.pipeline import APTA, SIN_DESCRIPCION, completar, preparar, process_text
 from jobbot.services.review import review
+
+
+def _leer(f: str) -> str:
+    """URL, ruta a un .txt o el texto tal cual."""
+    if f.startswith("http"):
+        text = fetch_page(f) or sys.exit("No pude leer esa web (suelen bloquearlo). Pega el texto de la oferta en un .txt.")
+        return f"URL: {f}\n\n{text}"
+    if Path(f).exists():
+        return Path(f).read_text(encoding="utf-8")
+    return f
 
 
 def main():
@@ -29,24 +43,42 @@ def main():
     sc.add_argument("--todos", action="store_true", help="procesa también los correos ya leídos de la etiqueta")
     a = sub.add_parser("add")
     a.add_argument("fuente", help="URL, ruta a un .txt, o el texto de la oferta entre comillas")
+    pr = sub.add_parser("preparar", help="CV y carta de ofertas aptas (ids de list) o de todas con --todas")
+    pr.add_argument("ids", nargs="*", help="los 8 caracteres que enseñan list y ofertas.html")
+    pr.add_argument("--todas", action="store_true", help="todas las aptas, de mayor a menor puntuación")
+    co = sub.add_parser("completar", help="descripción completa para una oferta en 'falta descripción'")
+    co.add_argument("id", help="los 8 caracteres que enseñan list y ofertas.html")
+    co.add_argument("fuente", help="URL, ruta a un .txt, o el texto de la oferta entre comillas")
     sub.add_parser("review")
     sy = sub.add_parser("sync-cv", help="actualiza cv_base.json desde el PDF del CV maestro (sin --aplicar solo muestra el diff)")
     sy.add_argument("--aplicar", action="store_true")
     sub.add_parser("list")
+    mi = sub.add_parser("migrar", help="pasa ofertas.json, pendientes.json y vistas.json a data/jobbot.db (no los borra)")
+    mi.add_argument("--forzar", action="store_true", help="vacía la base y vuelve a migrar (antes la copia)")
     args = ap.parse_args()
+
+    if args.cmd in ("scan", "add", "preparar", "completar", "review", "list") and falta_migrar():
+        sys.exit("Hay datos en el formato antiguo (JSON) y la base está vacía. Ejecuta antes: py jobbot.py migrar")
 
     if args.cmd == "scan":
         scan_gmail(process_text, args.todos)
     elif args.cmd == "add":
-        f = args.fuente
-        if f.startswith("http"):
-            text = fetch_page(f) or sys.exit("No pude leer esa web (suelen bloquearlo). Pega el texto de la oferta en un .txt.")
-            text = f"URL: {f}\n\n{text}"
-        elif Path(f).exists():
-            text = Path(f).read_text(encoding="utf-8")
-        else:
-            text = f
-        process_text(text, "add")
+        process_text(_leer(args.fuente), "add", preparar=True)
+    elif args.cmd == "preparar":
+        ids = [x["huella"] for x in por_estado(APTA)] if args.todas else args.ids
+        if not ids:
+            sys.exit("Indica ids (py jobbot.py list) o usa --todas.")
+        for i, ident in enumerate(ids, 1):
+            print(f"[{i}/{len(ids)}]")
+            try:
+                preparar(ident)
+            except ValueError as ex:
+                print(f"  ! {ex}")
+    elif args.cmd == "completar":
+        try:
+            completar(args.id, _leer(args.fuente))
+        except ValueError as ex:
+            sys.exit(str(ex))
     elif args.cmd == "sync-cv":
         diff = sync_cv(MASTER_CV, CV_FILE, args.aplicar)
         print(diff or "cv_base.json ya coincide con el CV maestro.")
@@ -55,7 +87,16 @@ def main():
     elif args.cmd == "review":
         review()
     elif args.cmd == "list":
-        for p in load_json(PENDING_FILE, []):
-            print(f'{p["id"]}  {p["puntuacion"]:>3}  {p["puesto"]} @ {p["empresa"]}')
-        render_offers_html(load_json(OFFERS_FILE, []))  # refleja ediciones de carta.txt
-        print(f'\nRegistro: {LOG_FILE}\nOfertas con enlace y puntuación: {OFFERS_HTML}')
+        for titulo, filas in (("Borradores para review", pendientes()),
+                              ("Aptas (py jobbot.py preparar <id> | --todas)", por_estado(APTA)),
+                              ("Sin descripción (py jobbot.py completar <id> <descripción>)", por_estado(SIN_DESCRIPCION))):
+            print(f"{titulo}: {len(filas)}")
+            for p in filas:
+                print(f'  {p["huella"][:8]}  {p["puntuacion"] or 0:>3}  {p["puesto"]} @ {p["empresa"]}')
+        render_offers_html()  # refleja ediciones de carta.txt
+        print(f'\nBase: {DB_FILE}\nRegistro: {LOG_FILE}\nOfertas con enlace y puntuación: {OFFERS_HTML}')
+    elif args.cmd == "migrar":
+        try:
+            print(migrar(args.forzar))
+        except MigracionError as ex:
+            sys.exit(str(ex))

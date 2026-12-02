@@ -1,0 +1,219 @@
+# Decisiones de diseño
+
+Registro de las decisiones importantes de jobbot y su porqué. Cada entrada: qué se decidió, por qué, qué se descartó y
+qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como sustituida y se enlaza la nueva.
+
+---
+
+## Producto
+
+### D1. Local-first, gratis y sin servidor central (nov-2026)
+- **Decisión:** cada usuario ejecuta jobbot en su equipo, con Ollama o con su propia clave de API.
+- **Por qué:** coste cero para el autor y para el usuario; los datos personales (CV, correo) no salen del equipo; no hay
+  que operar un servidor ni cumplir obligaciones de un servicio alojado.
+- **Descartado:** SaaS multiusuario desde el principio (cuentas, base compartida, OAuth de Gmail verificado por Google).
+- **Coste:** instalar es más difícil para usuarios no técnicos. Se compensará con panel web e instalador (ver plan).
+
+### D2. Nada se envía sin aprobación explícita (nov-2026)
+- **Decisión:** jobbot prepara; la persona aprueba cada envío (`review`, y en el futuro un botón).
+- **Por qué:** una carta equivocada enviada en tu nombre cuesta más que el tiempo ahorrado; además, automatizar el envío
+  en LinkedIn/InfoJobs va contra sus normas.
+- **Coste:** no es "un clic y cientos de candidaturas" como Jobzen. Es intencionado.
+
+### D3. El CV no inventa nada (nov-2026)
+- **Decisión:** todo hecho sale de `cv_base.json`; Python valida lo que propone el modelo (`valid_skills`,
+  `valid_adjacent`, `compose_perfil`) y lo que falta va a `huecos`.
+- **Por qué:** un CV con mentiras se descubre en la entrevista; los modelos tienden a "rellenar".
+- **Coste:** cartas algo menos vistosas; hay que mantener `competencias_adyacentes` a mano.
+
+### D4. Candidaturas espontáneas sin raspar emails de terceros (dic-2026)
+- **Decisión (planificada):** solo emails de empleo publicados por la empresa o que aporte el usuario; límite diario.
+- **Por qué:** recopilar emails personales de reclutadores es tratar datos personales (RGPD) y los envíos masivos queman
+  la reputación del Gmail del usuario.
+
+---
+
+## Datos
+
+### D5. SQLite en vez de JSON (dic-2026)
+- **Decisión:** `data/jobbot.db` con `sqlite3` (biblioteca estándar), WAL y una transacción `BEGIN IMMEDIATE` por oferta.
+- **Por qué:** los JSON se cargaban y reescribían enteros: dos procesos a la vez se pisaban (fallo 3). SQLite da
+  atomicidad y bloqueo sin instalar ni operar nada, y es un solo archivo fácil de copiar.
+- **Descartado:** Postgres (servidor que instalar; innecesario para un usuario). Se reconsidera solo si hay versión
+  multiusuario alojada.
+- **Escalabilidad:** sobra para miles de ofertas por usuario. Transacciones cortas para no bloquear: nunca se mantiene
+  el bloqueo de escritura mientras se llama al modelo.
+
+### D6. Migración no destructiva (dic-2026)
+- **Decisión:** `migrar` copia antes los JSON, solo los lee, informa del recuento y se niega a repetir sin `--forzar`
+  (que además copia la base). `scan` y compañía no arrancan si hay JSON sin migrar.
+- **Por qué:** son los únicos datos del usuario; un `scan` sobre una base vacía volvería a procesar y pagar todo.
+
+### D7. Esquema versionado por pasos (dic-2026)
+- **Decisión:** `db.MIGRACIONES` es una lista; `PRAGMA user_version` dice cuántos pasos se aplicaron. Se añaden pasos
+  al final, nunca se editan. Se aplican dentro de un bloqueo y releyendo la versión.
+- **Por qué:** las bases de los usuarios se actualizan solas sin perder filas, también si dos procesos arrancan a la vez.
+- **Descartado:** Alembic/ORM (dependencia y complejidad para un esquema de dos tablas).
+
+### D8. Identidad de oferta = huella sha1(empresa|puesto|url) (dic-2026)
+- **Decisión:** clave primaria `huella`, la misma que ya usaban `vistas.json` y `pendientes.json`. Para LinkedIn,
+  además, el número de oferta (`job_id`) evita repetir la misma oferta con otra empresa.
+- **Por qué:** compatibilidad con los datos antiguos y deduplicación sin depender del modelo.
+- **Coste:** si cambia el texto de empresa/puesto, cambia la huella; por eso `completar` y `preparar` conservan la
+  huella guardada.
+
+### D9. Un campo vacío no pisa lo guardado (dic-2026)
+- **Decisión:** `upsert_oferta` usa `COALESCE(NULLIF(nuevo, ''), viejo)`; la fecha de alta se conserva.
+- **Por qué:** `review` cambiaba el estado con datos parciales y borraba la ubicación (fallo real).
+
+---
+
+## Extracción y coste del modelo
+
+### D10. Una tarjeta por oferta en las alertas de LinkedIn (dic-2026)
+- **Decisión:** Python corta el HTML en una tarjeta por oferta (`extract_job_cards`) y el modelo puntúa una tarjeta por
+  llamada; el enlace lo pone Python; aviso si la empresa del modelo no está en la tarjeta.
+- **Por qué:** con el correo entero el modelo barato mezclaba empresas y enlaces (fallo 1).
+- **Coste:** más llamadas, pero cortas (~800 caracteres). Se compensa con D11 y D14.
+- **Descartado:** emparejar enlaces por parecido de título (`resolve_url`): fallaba con títulos repetidos.
+
+### D11. Deduplicar antes de llamar al modelo (dic-2026)
+- **Decisión:** por número de oferta de LinkedIn, antes de puntuar.
+- **Por qué:** las mismas ofertas llegan en varios correos; cada repetición era una llamada pagada o minutos de Ollama.
+
+### D12. Sin descripción no hay carta (dic-2026)
+- **Decisión:** `nivel_info` (≥ 120 palabras = `alta`). Con información baja, o sin empresa, la oferta queda en
+  `falta descripción` y no se llama al modelo de redacción; `completar` añade la descripción.
+- **Por qué:** con solo el título la carta es genérica y gastaba el modelo caro (fallo 2).
+- **Descartado:** pedir al modelo que juzgue si hay información suficiente (otra llamada, menos fiable que contar).
+
+### D13. Prefiltro por título sin modelo (dic-2026)
+- **Decisión:** `titulo_excluido` descarta por raíces de palabra (camarer, dependient, cajer…) antes de puntuar. Lista
+  en `config.EXCLUIR_TITULOS`, sustituible con la variable de entorno `EXCLUIR_TITULOS`. También dentro de `hard_reject`.
+- **Por qué:** en un `scan` real ~1 de cada 4 ofertas era hostelería o comercio; puntuarlas no aporta nada y cuesta.
+- **Cuidado:** raíces con límite de palabra al inicio; se evitaron "monitor" (Monitoring Engineer) y "store".
+- **Descartado:** filtrar por asunto del correo: los correos de "solicitud enviada" de LinkedIn traen recomendaciones
+  útiles (de uno salió un borrador de METRICA).
+
+### D14. Adaptación bajo demanda (dic-2026)
+- **Decisión:** `scan` solo puntúa y clasifica; las que encajan y tienen descripción quedan `apta`. El CV y la carta se
+  generan con `preparar <id>` / `--todas`. `add` y `completar` sí preparan (son acciones explícitas sobre una oferta).
+- **Por qué (tiempo y recursos):** redactar es la llamada cara (modelo grande, entrada larga) y la mayoría de ofertas
+  nunca se envían. Con Ollama, además, `scan` usa un solo modelo y no alterna 7b/14b en memoria por cada oferta
+  (cargar un modelo cuesta segundos o más si no cabe en la GPU). Encaja con el futuro panel web: botón "Preparar".
+- **Coste:** un paso más para el usuario.
+
+### D15. Menos texto de entrada al modelo de redacción (dic-2026)
+- **Decisión:** la descripción se recorta a `MAX_DESC_CARTA` (3.500 caracteres; antes hasta 12.000); el CV va sin datos
+  de contacto ni `perfil_base` duplicado; respuesta limitada a 1.500 tokens (antes 4.000); `OLLAMA_NUM_CTX` por defecto
+  6.144 (antes 8.192). La descripción completa se sigue guardando en la base.
+- **Por qué:** en un modelo local el tiempo y la memoria crecen con los tokens de entrada; la descripción era la mayor
+  parte. Una ventana más pequeña ocupa menos memoria de GPU y es más probable que el modelo no se desborde a CPU.
+- **Coste:** en ofertas muy largas el modelo no ve la cola (suele ser beneficios y texto legal).
+- **Pendiente de medir:** tiempo por oferta antes/después en el equipo del autor (`ollama ps` para ver GPU/CPU).
+
+---
+
+## Integraciones
+
+### D16. Gmail por IMAP en dos fases y con UID (dic-2026)
+- **Decisión:** `scan` descarga todos los correos (`BODY.PEEK[]`), cierra la conexión, procesa y al final reconecta
+  para marcar `\Seen` solo los que salieron bien (también con Ctrl+C). UIDs en vez de números de secuencia.
+- **Por qué:** Gmail cortaba la conexión inactiva mientras Ollama trabajaba (WinError 10054/10060) y tumbaba el scan.
+  Los UID no cambian entre conexiones.
+- **Coste:** todos los correos sin leer en memoria a la vez (unos MB; aceptable).
+
+### D17. IMAP con contraseña de aplicación, no OAuth (nov-2026, revisable)
+- **Decisión:** de momento, contraseña de aplicación de Google.
+- **Por qué:** `gmail.readonly` es un permiso restringido; una app pública con OAuth necesita verificación de Google y,
+  si los datos pasan por un servidor, una evaluación de seguridad anual. Para uso local no compensa.
+- **Coste:** paso difícil para usuarios no técnicos → asistente guiado en el panel y modo sin correo (pegar ofertas).
+
+---
+
+## Web (plan en [`docs/PLAN_WEB.md`](docs/PLAN_WEB.md))
+
+### D18. Angular (SPA) + FastAPI en un solo contenedor (dic-2026)
+- **Decisión:** el front es Angular y lo sirve el propio FastAPI como archivos estáticos; la API vive en `/api`.
+- **Por qué:** Angular ya lo conoce el autor (PerfumeShop); un solo origen evita CORS y da un único despliegue y una URL.
+  El navegador nunca habla con el modelo ni con Gmail (patrón BFF, como Jobzen).
+- **Descartado:** Jinja2 + HTMX (más rápido de hacer, menos vistoso para el portfolio); SSR tipo Nuxt/Next (un panel
+  privado no gana nada con SEO).
+- **Coste:** dos toolchains (Node y Python) y el doble de código de interfaz.
+
+### D19. Cliente de Angular generado desde OpenAPI (dic-2026)
+- **Decisión:** los tipos y servicios del front se generan del esquema OpenAPI de FastAPI.
+- **Por qué:** una sola fuente de verdad (Pydantic); un cambio de API rompe la compilación, no la app en producción.
+
+### D20. Tareas largas en un hilo del servidor, sin cola externa (dic-2026)
+- **Decisión:** `scan` y `preparar` se ejecutan en segundo plano dentro del proceso, con una tabla `tareas` que el front
+  consulta.
+- **Por qué (recursos):** un usuario por instancia; Celery/Redis añaden servicios que pagar y vigilar. SQLite ya
+  serializa escrituras.
+- **Revisar si:** hay varios usuarios por instancia o varios procesos de servidor.
+
+### D21. Hosting: Railway para la instancia propia, Render gratis para la demo (dic-2026)
+- **Decisión:** instancia real en Railway Hobby con volumen persistente; demo pública en Render gratis con datos
+  ficticios que se recargan al arrancar (`JOBBOT_DEMO=1`).
+- **Por qué:** Render gratis se duerme a los 15 min y no tiene disco persistente: sirve para una demo, no para tus datos.
+  Railway Hobby (5 $/mes con 5 $ de uso incluidos) admite volumen para SQLite. Fly.io ya no tiene plan gratuito para
+  cuentas nuevas.
+- **Coste:** ~5 $/mes si se despliega la instancia propia; la demo, 0 €.
+- **Revisar:** precios y límites antes de contratar (cambian a menudo).
+
+### D22. Preparado para multiusuario, sin construirlo aún (dic-2026)
+- **Decisión:** v1 de un usuario; el esquema añadirá `usuario_id` con un paso de migración y la configuración pasa a la
+  base con secretos cifrados (`JOBBOT_SECRET`).
+- **Por qué:** el objetivo es que otros lo usen, pero un SaaS (cuentas, OAuth de Gmail verificado, RGPD, cobros) es otro
+  proyecto; mejor no pagar esa complejidad antes de tener usuarios.
+
+### D23. Sin analítica ni seguimiento en la versión local (dic-2026)
+- **Decisión:** nada de PostHog/GTM en local; en la instancia alojada, como mucho Sentry para errores.
+- **Por qué:** coherente con D1: los datos del usuario no salen de su equipo. Jobzen sí los usa porque es un SaaS de pago.
+
+### D24. El radar es la pantalla principal; Gmail pasa a ser una fuente opcional (dic-2026)
+- **Decisión:** las ofertas entran por **fuentes** (Adzuna, Gmail, pegar URL/texto…) a una sola tabla y se ven en un
+  mapa. `scan` de Gmail sigue existiendo, pero como herramienta.
+- **Por qué:** depender del correo obliga a configurar Gmail (paso difícil, D17) y las alertas de LinkedIn llegan sin
+  descripción (D12). Un radar con fuentes que traen ubicación y descripción es más útil y se entiende de un vistazo.
+- **Sustituye en parte a:** el flujo central "alertas de Gmail → scan" de las primeras versiones.
+
+### D25. Encaje en dos niveles: rápido en Python para todas, modelo solo a demanda (dic-2026)
+- **Decisión:** cada oferta recibe un `encaje_rapido` calculado en Python (competencias del CV en título y resumen,
+  nivel, exclusiones, distancia) que colorea el mapa. El modelo solo puntúa cuando el usuario pulsa "Analizar" (o
+  "Analizar las N mejores"), y redacta con "Preparar".
+- **Por qué (coste y tiempo):** un radar trae cientos de ofertas; puntuarlas todas con el modelo serían cientos de
+  llamadas (dinero con API, horas con Ollama). Es la misma idea que D14, un nivel antes.
+- **Coste:** el encaje rápido es grueso (no entiende sinónimos); por eso solo ordena y colorea, no descarta salvo las
+  exclusiones claras.
+
+### D26. Adzuna como primera fuente del radar, con la clave del propio usuario (dic-2026)
+- **Decisión:** conector oficial de la API de Adzuna; cada usuario registra su clave gratuita; cada anuncio mostrado lleva
+  la marca "Adzuna" enlazada, como piden sus condiciones.
+- **Por qué:** API oficial y gratuita para búsqueda personal; devuelve coordenadas de cada oferta (justo lo que necesita
+  el mapa); cubre España, Suiza y Reino Unido.
+- **Descartado (de momento):** Jooble (descripciones recortadas y límites de uso de la clave por confirmar); InfoJobs
+  (sin API pública verificada).
+- **Coste/limitaciones:** no cubre Irlanda; el plan gratuito es para evaluar y sus límites pueden cambiar. Un servicio
+  alojado para terceros con una clave compartida sería uso comercial y requiere acuerdo con Adzuna.
+
+### D27. Sin scraping de portales de empleo (dic-2026)
+- **Decisión:** solo APIs oficiales, correos del propio usuario y lo que el usuario pega.
+- **Por qué:** LinkedIn, InfoJobs e Indeed lo prohíben en sus condiciones; los scrapers se rompen con cada cambio de la
+  web y exponen al usuario a bloqueos de su cuenta.
+
+### D28. Ubicación: coordenadas de la fuente o geocodificación por ciudad con caché (dic-2026)
+- **Decisión:** usar las coordenadas que trae la fuente; si no hay, geocodificar solo la ciudad con Nominatim (≤ 1
+  petición/s, sin consultas masivas) y guardarla en `geocache`. Teselas del mapa de un proveedor configurable, con
+  atribución de OpenStreetMap.
+- **Por qué:** las ciudades se repiten, así que con caché se hacen muy pocas consultas y se respeta la política de uso de
+  OpenStreetMap, que no admite uso intensivo de sus servidores de geocodificación ni de teselas.
+- **Coste:** precisión de ciudad, no de dirección (suficiente para un radar). Las ofertas en remoto van aparte.
+
+### D29. Varios CVs, con confirmación humana al importarlos (dic-2026)
+- **Decisión:** tabla `cvs` (el maestro es uno más). Se puede subir cualquier CV: se extrae el texto (OCR o modelo con
+  visión si es una imagen), el modelo lo estructura y **el usuario lo revisa y confirma** antes de usarlo. En cada oferta
+  se elige el CV; hay adaptación rápida sin guardar ("pega CV + oferta").
+- **Por qué:** se buscan puestos distintos y en varios idiomas; un solo CV maestro no sirve para todo. La confirmación
+  mantiene D3: el modelo puede equivocarse al leer un CV, y un CV con datos mal leídos sería un CV con mentiras.
+- **Coste:** el PDF sale con las plantillas de jobbot, no con el diseño original del CV subido.

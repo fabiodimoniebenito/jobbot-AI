@@ -1,6 +1,6 @@
 from jobbot.domain.cv import CV, adjacent_skills, cv_for_tailor, main_skills, valid_adjacent, valid_skills
-from jobbot.domain.filters import hard_reject
-from jobbot.domain.links import extract_job_links, job_id, resolve_url
+from jobbot.domain.filters import empresa_en_texto, hard_reject, nivel_info, titulo_excluido
+from jobbot.domain.links import extract_job_cards, extract_job_links, job_id
 from jobbot.domain.text import html_to_text, slug
 
 
@@ -40,10 +40,46 @@ def test_extract_job_links_y_job_id():
     assert job_id("https://x.com") is None
 
 
-def test_resolve_url_por_parecido_de_titulo():
-    links = extract_job_links(HTML)
-    assert resolve_url({"puesto": "Java Developer"}, links).endswith("/123456/")
-    assert resolve_url({"puesto": "Cocinero", "url": ""}, links) == ""
+# alerta con dos ofertas: logo y título enlazan a la misma oferta; la empresa va fuera del enlace
+ALERTA = ('<p>Tus ofertas</p>'
+          '<a href="https://www.linkedin.com/comm/jobs/view/111/?trk=a"><img src="logo"></a>'
+          '<a href="https://www.linkedin.com/comm/jobs/view/111/?trk=b">Backend Developer</a>'
+          '<p>Santander · Madrid (Híbrido)</p>'
+          '<a href="https://www.linkedin.com/comm/jobs/view/222/"><img src="logo"></a>'
+          '<a href="https://www.linkedin.com/comm/jobs/view/222/">Backend Developer</a>'
+          '<p>PrimeIT · Remoto</p><a href="https://www.linkedin.com/comm/unsubscribe?x=1">Darse de baja</a>')
+
+
+def test_tarjetas_una_empresa_por_oferta():
+    t = extract_job_cards(ALERTA)
+    assert [(c["id"], c["url"]) for c in t] == [("111", "https://www.linkedin.com/jobs/view/111/"),
+                                              ("222", "https://www.linkedin.com/jobs/view/222/")]
+    assert "Santander" in t[0]["texto"] and "PrimeIT" not in t[0]["texto"]
+    assert "PrimeIT" in t[1]["texto"] and "Santander" not in t[1]["texto"]
+    assert "Tus ofertas" not in t[0]["texto"] and "http" not in t[0]["texto"]
+    assert [c["titulo"] for c in t] == ["Backend Developer", "Backend Developer"]  # no el logo
+    assert extract_job_cards("<p>sin ofertas</p>") == []
+
+
+def test_titulo_excluido():
+    assert titulo_excluido("Camarero/a 20H")
+    assert titulo_excluido("Dependienta/e de tienda 20h")
+    assert titulo_excluido("Preparador/a Hot Dog 32 horas")
+    for ok in ("Junior Java Developer", "Monitoring Engineer", "Backend Engineer", "Técnico de Soporte IT", None):
+        assert titulo_excluido(ok) is None
+    assert hard_reject({"puesto": "Cocinero/a"}) == "puesto excluido (cociner)"
+
+
+def test_empresa_en_texto():
+    assert empresa_en_texto("Banco Santander S.A.", "Backend Developer Santander · Madrid")
+    assert not empresa_en_texto("PrimeIT", "Backend Developer Santander · Madrid")
+    assert not empresa_en_texto("", "lo que sea") and not empresa_en_texto(None, "x")
+
+
+def test_nivel_info():
+    assert nivel_info("Backend Developer Santander · Madrid") == "baja"
+    assert nivel_info(None) == "baja"
+    assert nivel_info("requisito " * 150) == "alta"
 
 
 def test_html_to_text_y_slug():

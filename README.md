@@ -1,6 +1,6 @@
 # jobbot: candidaturas semiautomáticas
 
-Guía paso a paso y comandos: [`MANUAL.md`](MANUAL.md).
+Guía paso a paso y comandos: [`MANUAL.md`](MANUAL.md). Decisiones de diseño y su porqué: [`DECISIONES.md`](DECISIONES.md). Plan de la web: [`docs/PLAN_WEB.md`](docs/PLAN_WEB.md).
 
 Lee alertas de empleo de Gmail, puntúa cada oferta, descarta las que no encajan por nivel, prepara un CV (PDF) y
 una carta adaptados **sin inventar nada**, y te deja revisarlo todo antes de enviar.
@@ -47,16 +47,23 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
 
 | Comando | Qué hace |
 |---|---|
-| `py jobbot.py scan` | Procesa los correos **sin leer** de la etiqueta y prepara borradores. |
+| `py jobbot.py scan` | Procesa los correos **sin leer** de la etiqueta: puntúa y clasifica. Las que encajan quedan **aptas** (sin carta todavía). |
+| `py jobbot.py preparar <id> [<id>…]` / `--todas` | Genera CV (PDF) y carta de las ofertas aptas que elijas. |
 | `py jobbot.py scan --todos` | Procesa también los ya leídos. Las ofertas ya vistas se saltan. |
-| `py jobbot.py add "<url \| .txt \| texto>"` | Procesa una oferta suelta. Con el texto completo la carta sale mejor. |
+| `py jobbot.py add "<url \| .txt \| texto>"` | Procesa una oferta suelta y, si encaja, prepara CV y carta. Con el texto completo la carta sale mejor. |
+| `py jobbot.py completar <id> "<url \| .txt \| texto>"` | Para una oferta en "falta descripción": la vuelve a puntuar con la descripción completa y, si pasa, prepara CV y carta. `<id>`: los 8 caracteres que enseñan `list` y `ofertas.html`. |
 | `py jobbot.py review` | Revisa borradores: `[e]` editar carta, `[s]` enviar, `[n]` descartar, `[m]` enviada a mano, Enter para luego. |
 | `py jobbot.py list` | Pendientes y ruta de `ofertas.html`. |
+| `py jobbot.py migrar [--forzar]` | Una sola vez: pasa los JSON antiguos a `data/jobbot.db` (ver abajo). |
 
 `scan` marca un correo como leído **solo si se procesó bien**; si falla, se reintenta en el siguiente `scan`.
 
 ## Cómo decide
 
+0. **Tarjetas** (alertas de LinkedIn): Python corta el correo en una "tarjeta" por oferta (`extract_job_cards`: el texto
+   desde el primer enlace de una oferta hasta el de la siguiente) y le pasa al modelo **una tarjeta por llamada**. Las
+   ofertas ya vistas (por número de LinkedIn) se saltan antes de llamar al modelo. Correos sin enlaces de LinkedIn
+   (InfoJobs, Indeed…) y `add` se puntúan con el texto entero, como antes.
 1. **Extracción y puntuación** (`SCORE_MODEL`, por defecto Haiku, barato). Devuelve por oferta: empresa, puesto,
    ubicación, enlace, `seniority`, `anios_requeridos`, puntuación 0-100 y motivo. Pesos: nivel 45 %, stack 25 %,
    ubicación/remoto 15 %, idioma 15 %.
@@ -66,7 +73,15 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
 3. **Stack flexible**: una tecnología distinta pero afín solo penaliza un poco. Solo un stack totalmente ajeno
    (SAP, iOS nativo…) puntúa bajo. Se aceptan ofertas de la UE y remotas.
 4. **Umbral**: puntuación < `MIN_SCORE` → descartada (pero queda registrada con su enlace y motivo).
-5. **Adaptación** (`CLAUDE_MODEL`, por defecto Sonnet con Anthropic): propone la última frase del perfil (el resto
+4b. **¿Hay descripción?** (`nivel_info`): si el texto disponible de la oferta (su web, o el texto pegado con `add`) tiene
+   menos de `INFO_MIN_PALABRAS` (120) palabras, la información es **baja**: la oferta queda en "falta descripción" y
+   **no se gasta el modelo de redacción** en una carta genérica. Pega la descripción con `completar`.
+4c. **Prefiltro sin modelo**: antes de puntuar, los títulos de puestos ajenos (camarero, dependienta, cajero…) se
+   descartan en Python (`titulo_excluido`, lista en `EXCLUIR_TITULOS`, sustituible desde `.env`).
+4d. **Bajo demanda**: `scan` deja las que pasan todo en estado **apta**; la carta se hace con `preparar`. Así el modelo
+   caro solo trabaja en las ofertas que eliges (ver `DECISIONES.md`, D14 y D15).
+5. **Adaptación** (`CLAUDE_MODEL`, por defecto Sonnet con Anthropic; con `preparar`, `add` o `completar`). Recibe la
+   descripción recortada a `MAX_DESC_CARTA` (3.500) caracteres: propone la última frase del perfil (el resto
    es fijo, del CV maestro), elige hasta 8 competencias del CV para ponerlas primero (y hasta 4 adyacentes) y redacta la
    carta (130-170 palabras, trato neutro en español: "la empresa/el equipo", sin "ustedes/vosotros"). La frase del perfil
    se valida en Python y, si no cumple, se usa la del maestro.
@@ -79,34 +94,43 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
   completo. Salen en el PDF como "Conocimientos básicos / en aprendizaje", nunca como experiencia.
 - Los logros con `COMPLETAR` o `VERIFICAR` se omiten del CV.
 
-### Enlaces de LinkedIn
-Python extrae los enlaces de oferta del HTML del correo (`extract_job_links`) y los empareja con cada oferta por
-parecido de título (`resolve_url`), en vez de fiarse del enlace que devuelve el modelo. Las ofertas ya vistas se
-reconocen por su número de oferta de LinkedIn.
+### Enlaces y empresas de LinkedIn
+El enlace de cada oferta es el de su tarjeta, nunca el que devuelve el modelo. Si la empresa que devuelve el modelo no
+aparece en la tarjeta (`empresa_en_texto`), la oferta lleva un aviso para que la compruebes en `review`. Las ofertas ya
+vistas se reconocen por su número de oferta de LinkedIn.
 
 ## Dónde queda cada cosa
 
 | Archivo | Contenido |
 |---|---|
-| `data/ofertas.html` / `data/ofertas.json` | **Todas** las ofertas vistas: puntuación, estado, enlace, motivo. Incluye descartadas. Para las que tienen borrador, enlaces al CV y la carta y desplegables para leerlos ahí mismo. Se regenera sola (y con `list`). |
+| `data/jobbot.db` | Base SQLite: todas las ofertas (con su borrador y la adaptación del CV) y las huellas de las ya vistas. |
+| `data/ofertas.html` | **Todas** las ofertas vistas: puntuación, estado, enlace, motivo. Incluye descartadas. Para las que tienen borrador, enlaces al CV y la carta y desplegables para leerlos ahí mismo. Se regenera sola (y con `list`). |
 | `data/salidas/<fecha>_<empresa>_<puesto>/` | `CV_Fabio_Dimonie.pdf` y `carta.txt`. Retoca `carta.txt`: `review` lee siempre ese archivo. |
-| `data/pendientes.json` | Borradores esperando `review`. |
-| `data/vistas.json` | Huellas de ofertas ya procesadas (evita repetirlas). |
 | `data/registro.csv` | Historial: fecha, empresa, puesto, puntuación, enlace, estado. |
 | `cv_base.json` | Perfil y CV maestro. |
 
 Todos los archivos generados están en `.gitignore`.
 
 ## Límites conocidos
-- LinkedIn bloquea la lectura de sus páginas y sus alertas llegan truncadas: muchas ofertas se puntúan solo con el
-  título. Para las que te interesen, copia la descripción completa en un `.txt` y usa `add`.
+- LinkedIn bloquea la lectura de sus páginas y sus alertas llegan truncadas: casi todas sus ofertas quedan en
+  "falta descripción" y su puntuación sale solo del título. Para las que te interesen, copia la descripción en un `.txt`
+  y usa `completar <id> oferta.txt`.
 - Solo se envía por email si la oferta trae email de contacto; con LinkedIn casi nunca. Entonces aplicas tú con el
   enlace y el PDF, y pulsas `[m]`.
-- No ejecutes dos comandos a la vez (p. ej. `scan` y `review`): escriben los mismos JSON y se pisan.
 - Revisa SIEMPRE la carta antes de enviar.
 - Automatizar el envío en LinkedIn o InfoJobs va contra sus normas; por eso no se hace.
 
 La lista de fallos conocidos y propuestas está en [`FALLOS_Y_MEJORAS.md`](FALLOS_Y_MEJORAS.md).
+
+## Paso a SQLite (`migrar`)
+Hasta dic-2026 los datos vivían en `ofertas.json`, `pendientes.json` y `vistas.json`. Ahora están en `data/jobbot.db`.
+Cada oferta se guarda en su propia transacción, así que `scan` y `review` a la vez ya no se pisan (el segundo espera).
+- Si tienes datos antiguos, `scan`, `add`, `review` y `list` se niegan a arrancar hasta que ejecutes `py jobbot.py migrar`.
+- `migrar` copia antes los JSON y `registro.csv` a `data/copia_json_<fecha>/`, **solo lee** los JSON (no los borra ni
+  los cambia) y muestra cuántas ofertas, borradores y huellas había en los JSON y cuántas hay en la base.
+- Si la base ya tiene datos no hace nada; `--forzar` la copia, la vacía y vuelve a migrar desde los JSON.
+- Si algo no cuadra: borra `data/jobbot.db` (y `-wal`/`-shm`) y todo queda como antes.
+- Cuando lo compruebes, puedes borrar los JSON: jobbot ya no los lee ni los escribe.
 
 ## Licencia
 MIT. Ver [`LICENSE`](LICENSE). Los datos personales (`cv_base.json`, `.env`, `data/`…) no forman parte
