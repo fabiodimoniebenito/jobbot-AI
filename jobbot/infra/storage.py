@@ -15,6 +15,9 @@ _TEXTO = ("empresa", "puesto", "ubicacion", "url", "motivo", "detalle", "carpeta
 _BORRADOR = ("seniority", "anios_requeridos", "info", "descripcion", "pdf", "carta", "email_contacto", "idioma", "huecos", "avisos",
              "perfil_cierre", "competencias", "adyacentes")
 _LISTAS = ("huecos", "avisos", "competencias", "adyacentes")
+# esquema v3: se copian tal cual si vienen en la oferta
+_EXTRA = ("fuente", "id_externo", "lat", "lon", "ciudad", "pais", "remoto", "salario_min", "salario_max", "publicada",
+          "encaje_rapido", "analizada", "cv_id", "busqueda_id")
 
 
 def load_json(path: Path, default):
@@ -45,6 +48,8 @@ def fila_oferta(estado: str, o: dict, detalle: str) -> dict:
     for c in _BORRADOR:
         v = o.get(c, o.get(alias.get(c, c)))
         f[c] = json.dumps(v, ensure_ascii=False) if c in _LISTAS and v is not None else v
+    for c in _EXTRA:
+        f[c] = o.get(c)
     return f
 
 

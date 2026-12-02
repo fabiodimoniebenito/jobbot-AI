@@ -24,6 +24,7 @@ MAX_DESC_CARTA = int(os.getenv("MAX_DESC_CARTA", "3500"))  # caracteres de la of
 _EXCLUIR = ("camarer, cociner, ayudante de cocina, dependient, cajer, reponedor, mozo, limpieza, repartidor, conductor, "
             "teleoperador, recepcionista, socorrista, monitor de , monitora, preparador, agente de ventas, vendedor, beauty advisor, "
             "sales associate, waiter")
+EXCLUIR_TITULOS_DEFECTO = [x.strip() for x in _EXCLUIR.split(",") if x.strip()]
 EXCLUIR_TITULOS = [x.strip().lower() for x in os.getenv("EXCLUIR_TITULOS", _EXCLUIR).split(",") if x.strip()]
 
 DATA_DIR = BASE / "data"

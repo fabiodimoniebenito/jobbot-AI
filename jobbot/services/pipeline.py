@@ -5,7 +5,9 @@ import json
 from jobbot.config import MAX_DESC_CARTA, MIN_SCORE, OUT_DIR, SCORE_MODEL
 from jobbot.domain.cv import compose_perfil, cv_for_tailor, valid_adjacent, valid_skills
 from jobbot.domain.filters import empresa_en_texto, hard_reject, nivel_info, titulo_excluido
+from jobbot.domain.links import job_id
 from jobbot.domain.text import huella, slug
+from jobbot.infra.cvs import maestro_id
 from jobbot.infra.pdf import render_cv
 from jobbot.infra.storage import buscar, log, ya_vista
 from jobbot.infra.web import fetch_page
@@ -21,9 +23,11 @@ def _puntuar(texto: str, max_tokens: int = 8000) -> list[dict]:
                        max_tokens=max_tokens, model=SCORE_MODEL).get("ofertas", [])
 
 
-def process_text(text: str, fuente: str, tarjetas: list[dict] | None = None, preparar: bool = False):
+def process_text(text: str, fuente: str, tarjetas: list[dict] | None = None, preparar: bool = False,
+                 origen: str = "manual"):
     """`tarjetas` (alertas de LinkedIn): una llamada al modelo por oferta. Sin tarjetas: el texto entero.
-    `preparar=False` (scan): solo puntúa; la carta se hace con `preparar`. `add` pasa True."""
+    `preparar=False` (scan): solo puntúa; la carta se hace con `preparar`. `add` pasa True.
+    `origen` es la fuente que se guarda en la oferta (gmail, manual...); `fuente` es solo la etiqueta que se imprime."""
     if tarjetas:
         print(f"[{fuente}] {len(tarjetas)} oferta(s) en el correo")
         for t in tarjetas:
@@ -31,12 +35,14 @@ def process_text(text: str, fuente: str, tarjetas: list[dict] | None = None, pre
                 continue
             if motivo := titulo_excluido(t.get("titulo")):
                 print(f"  - {t['titulo']}: descartada sin modelo ({motivo})")
-                log("descartada", {"empresa": "", "puesto": t["titulo"], "url": t["url"]}, motivo)
+                log("descartada", {"empresa": "", "puesto": t["titulo"], "url": t["url"], "fuente": origen,
+                                   "id_externo": t["id"], "analizada": 0}, motivo)
                 continue
             ofertas = _puntuar(t["texto"], max_tokens=1500)  # una oferta: respuesta corta
             if not ofertas:  # p. ej. la última "tarjeta" es solo el pie del correo
                 continue
-            o = {**ofertas[0], "url": t["url"]}  # el enlace lo decide Python, no el modelo
+            # el enlace lo decide Python, no el modelo
+            o = {**ofertas[0], "url": t["url"], "fuente": origen, "id_externo": t["id"], "analizada": 1}
             if not empresa_en_texto(o.get("empresa"), t["texto"]):
                 o["avisos"] = [f'La empresa "{o.get("empresa")}" no aparece en la tarjeta del correo: compruébala.']
             procesar_oferta(o, origen=t["texto"], preparar=preparar)
@@ -48,6 +54,7 @@ def process_text(text: str, fuente: str, tarjetas: list[dict] | None = None, pre
     for o in ofertas:
         if ya_vista(o):
             continue
+        o.update(fuente=origen, id_externo=job_id(o.get("url")), analizada=1)
         # si el texto es una sola oferta (add), el propio texto es su descripción
         procesar_oferta(o, origen=text, descripcion=text if len(ofertas) == 1 else None, preparar=preparar)
 
@@ -131,5 +138,6 @@ def _adaptar(o: dict, desc: str, score: int):
         **o, "puntuacion": score, "pdf": str(pdf), "carta": t["carta"], "idioma": t.get("idioma", "es"),
         "huecos": t.get("huecos", []), "avisos": list(dict.fromkeys(o.get("avisos", []) + t.get("avisos", []))),
         "perfil_cierre": t.get("perfil_cierre"), "competencias": skills, "adyacentes": adyacentes,
+        "cv_id": maestro_id(),  # W3: el CV elegido; de momento siempre el maestro
     })
     print(f"  + {o.get('puesto')} @ {o.get('empresa')}: {score} -> borrador en {folder.name}")

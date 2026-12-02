@@ -217,3 +217,53 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
 - **Por qué:** se buscan puestos distintos y en varios idiomas; un solo CV maestro no sirve para todo. La confirmación
   mantiene D3: el modelo puede equivocarse al leer un CV, y un CV con datos mal leídos sería un CV con mentiras.
 - **Coste:** el PDF sale con las plantillas de jobbot, no con el diseño original del CV subido.
+
+### D30. Angular frente a React o Vue (dic-2026, confirma D18)
+- **Decisión:** se mantiene Angular para la web.
+- **Por qué:** para un panel con mapa, listas, fichas y formularios, Angular, React y Vue son equivalentes, y Leaflet
+  funciona con los tres. El autor ya conoce Angular (PerfumeShop), así que llega antes al resultado; las versiones
+  actuales (componentes standalone, signals) son ligeras. El portfolio apunta a backend: el tiempo ahorrado en el front
+  va a la API, los datos y la parte de IA.
+- **Descartado:** React (el más demandado y con más ecosistema, pero supone semanas aprendiéndolo); Vue/Nuxt (lo usa
+  Jobzen, pero no aporta nada que Angular no dé y obliga a empezar de cero).
+- **Revisar si:** se quiere aprender React a propósito para la búsqueda de empleo.
+
+### D31. El backend sigue en Python; no se reescribe en Java (dic-2026)
+- **Decisión:** backend en Python con FastAPI sobre el código actual.
+- **Por qué:** todo lo que funciona ya está en Python (pipeline, filtros, SQLite, PDF, tests) y el ecosistema de modelos
+  (Ollama, Anthropic, evaluación, RAG) es más fuerte en Python, lo que encaja con el perfil de AI engineer del proyecto.
+  FastAPI añade la capa web sin rehacer nada.
+- **Descartado:** reescribir en Java/Spring Boot (con Spring AI). Alinearía el proyecto con las ofertas de backend Java,
+  pero obligaría a rehacer casi todo, y Java ya lo demuestra PerfumeShop; jobbot en Python añade un segundo perfil en
+  vez de repetir el mismo.
+- **Revisar si:** se quiere usar Spring AI: mejor como un servicio pequeño aparte que como reescritura.
+
+---
+
+## Fase W0 (base de la web)
+
+### D32. Copia automática de la base antes de cambiar su esquema (dic-2026)
+- **Decisión:** al abrir una base con datos y versión antigua, jobbot la copia a `data/copias/jobbot_v<versión>_<fecha>.db`
+  (`VACUUM INTO`) antes de aplicar los pasos nuevos de `db.MIGRACIONES`. Una base nueva no se copia.
+- **Por qué:** `jobbot.db` es la única copia de las ofertas del usuario (D5) y los pasos de esquema no se pueden deshacer
+  con SQLite. `VACUUM INTO` hace una copia coherente aunque haya WAL y no necesita herramientas externas.
+- **Coste:** una copia por cada cambio de esquema (unos MB); se pueden borrar a mano cuando se compruebe que todo va bien.
+
+### D33. Ofertas antiguas sin fuente ni ubicación (dic-2026)
+- **Decisión:** el esquema v3 añade `fuente`, ubicación, salario, `encaje_rapido`, `cv_id`… como columnas opcionales.
+  Las ofertas anteriores quedan con `NULL` ("desconocido"); no se rellenan adivinando.
+- **Por qué:** inventar la fuente o la ubicación de datos viejos ensuciaría el radar; las que hagan falta se
+  geocodificarán por ciudad (D28) cuando la web las muestre.
+
+### D34. Acciones de `review` como servicios, con confirmación en la propia llamada (dic-2026)
+- **Decisión:** `services/acciones.py` (`guardar_carta`, `descartar`, `enviada_a_mano`, `enviar`) sin `input()`; `review`
+  y la futura API las llaman igual. `enviar` exige `confirmar=True` (literal) además de borrador preparado y email.
+- **Por qué:** la web no puede depender de una consola interactiva; y un envío por defecto, o con un valor "verdadero"
+  cualquiera, rompería D2. Así la API tendrá que pedir la confirmación explícita al usuario.
+
+### D35. El CV maestro vive también en la tabla `cvs` (dic-2026)
+- **Decisión:** al arrancar los comandos, `sincronizar_maestro()` copia `cv_base.json` a la fila `origen = 'maestro'`
+  (confirmado y por defecto si no hay otro). `cv_base.json` sigue siendo la fuente de verdad del maestro (`sync-cv`).
+  Cada borrador guarda `cv_id`.
+- **Por qué:** prepara D29 (varios CVs) sin romper la CLI, que sigue leyendo el archivo; y deja constancia de con qué CV
+  se preparó cada candidatura.

@@ -1,6 +1,6 @@
 # jobbot: candidaturas semiautomáticas
 
-Guía paso a paso y comandos: [`MANUAL.md`](MANUAL.md). Decisiones de diseño y su porqué: [`DECISIONES.md`](DECISIONES.md). Plan de la web: [`docs/PLAN_WEB.md`](docs/PLAN_WEB.md).
+Guía paso a paso y comandos: [`docs/MANUAL.md`](docs/MANUAL.md). Decisiones de diseño y su porqué: [`DECISIONES.md`](DECISIONES.md). Plan de la web: [`docs/PLAN_WEB.md`](docs/PLAN_WEB.md).
 
 Lee alertas de empleo de Gmail, puntúa cada oferta, descarta las que no encajan por nivel, prepara un CV (PDF) y
 una carta adaptados **sin inventar nada**, y te deja revisarlo todo antes de enviar.
@@ -120,7 +120,7 @@ Todos los archivos generados están en `.gitignore`.
 - Revisa SIEMPRE la carta antes de enviar.
 - Automatizar el envío en LinkedIn o InfoJobs va contra sus normas; por eso no se hace.
 
-La lista de fallos conocidos y propuestas está en [`FALLOS_Y_MEJORAS.md`](FALLOS_Y_MEJORAS.md).
+La lista de fallos conocidos y propuestas está en [`docs/FALLOS_Y_MEJORAS.md`](docs/FALLOS_Y_MEJORAS.md).
 
 ## Paso a SQLite (`migrar`)
 Hasta dic-2026 los datos vivían en `ofertas.json`, `pendientes.json` y `vistas.json`. Ahora están en `data/jobbot.db`.

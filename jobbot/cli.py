@@ -17,6 +17,8 @@ import sys
 from pathlib import Path
 
 from jobbot.config import CV_FILE, DB_FILE, LOG_FILE, MASTER_CV, OFFERS_HTML
+from jobbot.domain.cv import CV
+from jobbot.infra.cvs import sincronizar_maestro
 from jobbot.infra.gmail import scan_gmail
 from jobbot.infra.master_cv import sync_cv
 from jobbot.infra.migracion import MigracionError, falta_migrar, migrar
@@ -59,9 +61,11 @@ def main():
 
     if args.cmd in ("scan", "add", "preparar", "completar", "review", "list") and falta_migrar():
         sys.exit("Hay datos en el formato antiguo (JSON) y la base está vacía. Ejecuta antes: py jobbot.py migrar")
+    if args.cmd in ("scan", "add", "preparar", "completar", "review", "list"):
+        sincronizar_maestro(CV)  # cv_base.json es el CV maestro de la tabla cvs
 
     if args.cmd == "scan":
-        scan_gmail(process_text, args.todos)
+        scan_gmail(lambda texto, asunto, tarjetas: process_text(texto, asunto, tarjetas, origen="gmail"), args.todos)
     elif args.cmd == "add":
         process_text(_leer(args.fuente), "add", preparar=True)
     elif args.cmd == "preparar":

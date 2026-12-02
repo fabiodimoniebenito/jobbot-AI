@@ -1,4 +1,5 @@
 """SQLite (data/jobbot.db). Transacciones cortas: si dos procesos coinciden, el segundo espera en vez de pisar al primero."""
+import datetime as dt
 import sqlite3
 from contextlib import contextmanager
 
@@ -48,6 +49,69 @@ MIGRACIONES = [
     ESQUEMA,
     # 2: nivel de información (fallo nº 2) y descripción usada para la carta
     "ALTER TABLE ofertas ADD COLUMN info TEXT; ALTER TABLE ofertas ADD COLUMN descripcion TEXT;",
+    # 3: base de la web (docs/PLAN_WEB.md): fuente y ubicación de cada oferta, CVs, búsquedas del radar, tareas
+    """
+    ALTER TABLE ofertas ADD COLUMN fuente TEXT;            -- gmail, manual, adzuna... (NULL = anterior a v3)
+    ALTER TABLE ofertas ADD COLUMN id_externo TEXT;        -- id de la oferta en su fuente
+    ALTER TABLE ofertas ADD COLUMN lat REAL;
+    ALTER TABLE ofertas ADD COLUMN lon REAL;
+    ALTER TABLE ofertas ADD COLUMN ciudad TEXT;
+    ALTER TABLE ofertas ADD COLUMN pais TEXT;
+    ALTER TABLE ofertas ADD COLUMN remoto INTEGER;         -- 1 remoto, 0 presencial/híbrido, NULL desconocido
+    ALTER TABLE ofertas ADD COLUMN salario_min REAL;
+    ALTER TABLE ofertas ADD COLUMN salario_max REAL;
+    ALTER TABLE ofertas ADD COLUMN publicada TEXT;
+    ALTER TABLE ofertas ADD COLUMN encaje_rapido INTEGER;  -- 0-100, calculado en Python (D25)
+    ALTER TABLE ofertas ADD COLUMN analizada INTEGER;      -- 1 si la puntuó el modelo
+    ALTER TABLE ofertas ADD COLUMN cv_id INTEGER;          -- CV con el que se preparó el borrador
+    ALTER TABLE ofertas ADD COLUMN busqueda_id INTEGER;
+    CREATE INDEX IF NOT EXISTS ofertas_fuente ON ofertas(fuente, id_externo);
+    CREATE INDEX IF NOT EXISTS ofertas_geo ON ofertas(lat, lon);
+
+    CREATE TABLE IF NOT EXISTS cvs (
+        id          INTEGER PRIMARY KEY,
+        nombre      TEXT NOT NULL,
+        idioma      TEXT NOT NULL DEFAULT 'es',
+        datos       TEXT NOT NULL,                         -- JSON con el formato de cv_base.json
+        origen      TEXT NOT NULL,                         -- maestro | subido | formulario
+        confirmado  INTEGER NOT NULL DEFAULT 0,            -- D29: no se usa hasta que el usuario lo confirma
+        por_defecto INTEGER NOT NULL DEFAULT 0,
+        creado      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        actualizado TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    );
+    CREATE TABLE IF NOT EXISTS busquedas (
+        id               INTEGER PRIMARY KEY,
+        nombre           TEXT NOT NULL,
+        palabras         TEXT NOT NULL,
+        lugar            TEXT,
+        pais             TEXT,
+        radio_km         INTEGER,
+        remoto           INTEGER NOT NULL DEFAULT 0,
+        fuentes          TEXT,                             -- JSON: ["adzuna", ...]
+        cv_id            INTEGER REFERENCES cvs(id),
+        activa           INTEGER NOT NULL DEFAULT 1,
+        ultima_ejecucion TEXT,
+        creada           TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    );
+    CREATE TABLE IF NOT EXISTS geocache (
+        lugar  TEXT PRIMARY KEY,                           -- texto normalizado (lat NULL = no encontrado, D28)
+        lat    REAL,
+        lon    REAL,
+        fuente TEXT,
+        creado TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    );
+    CREATE TABLE IF NOT EXISTS tareas (
+        id          INTEGER PRIMARY KEY,
+        tipo        TEXT NOT NULL,
+        estado      TEXT NOT NULL DEFAULT 'pendiente',     -- pendiente | en_curso | hecha | error
+        progreso    INTEGER NOT NULL DEFAULT 0,
+        mensajes    TEXT NOT NULL DEFAULT '[]',
+        resultado   TEXT,
+        error       TEXT,
+        creada      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        actualizada TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    );
+    """,
 ]
 VERSION = len(MIGRACIONES)
 
@@ -58,9 +122,19 @@ def conectar() -> sqlite3.Connection:
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA journal_mode=WAL")  # lectores y escritor a la vez
     con.execute("PRAGMA foreign_keys=ON")
-    if con.execute("PRAGMA user_version").fetchone()[0] < VERSION:
+    version = con.execute("PRAGMA user_version").fetchone()[0]
+    if version < VERSION:
+        if version > 0:  # base con datos: copia antes de tocar el esquema (D32)
+            _copia(con, version)
         _actualizar(con)
     return con
+
+
+def _copia(con: sqlite3.Connection, version: int):
+    destino = DB_FILE.parent / "copias" / f"{DB_FILE.stem}_v{version}_{dt.datetime.now():%Y%m%d_%H%M%S}.db"
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    if not destino.exists():  # dos procesos a la vez: basta una copia
+        con.execute("VACUUM INTO ?", (str(destino),))
 
 
 def _actualizar(con: sqlite3.Connection):

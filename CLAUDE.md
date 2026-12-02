@@ -2,7 +2,7 @@
 
 Bot semiautomático de candidaturas: alertas de Gmail → puntuación con LLM → filtro duro en Python → CV y carta
 adaptados → revisión humana → envío. Paquete por capas (`jobbot/`), datos en `cv_base.json`, tests con pytest. Repo git (`data/`, `.env` y `cv_base.json` ignorados).
-Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `FALLOS_Y_MEJORAS.md`.
+Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `docs/FALLOS_Y_MEJORAS.md`. Manual: `docs/MANUAL.md`.
 
 ## Comandos (Windows; usar `py`, `python` puede no estar en el PATH)
 - `py -m pip install -r requirements.txt`
@@ -37,9 +37,13 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - `llm/`: `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_TAILOR`) y `client.py`
   (`claude_json()` sobre `_llm_text()`, que elige Anthropic u Ollama).
 - `infra/`: `gmail.py` (`scan_gmail(procesar, todos)` recibe el callback; `send_mail`), `web.py` (`fetch_page`),
-  `db.py` (conexión SQLite, esquema, `transaccion()` con `BEGIN IMMEDIATE`), `migracion.py` (`migrar`, `falta_migrar`),
+  `db.py` (conexión SQLite, esquema, `transaccion()` con `BEGIN IMMEDIATE`; copia a `data/copias/` antes de cambiar el
+  esquema), `migracion.py` (`migrar`, `falta_migrar`), `cvs.py` (tabla `cvs`; `sincronizar_maestro`, `maestro_id`),
+  `tareas.py` (tabla `tareas`: progreso de tareas largas),
   `storage.py` (`log`, `record_offer`, `ya_vista`, `ofertas`, `pendientes`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright).
-- `services/`: `pipeline.py` (`process_text`, `procesar_oferta`, `preparar`, `completar`) y `review.py` (`review`).
+- `services/`: `pipeline.py` (`process_text`, `procesar_oferta`, `preparar`, `completar`), `acciones.py`
+  (`guardar_carta`, `descartar`, `enviada_a_mano`, `enviar(confirmar=True)`: las usan `review` y la web), `review.py`
+  (consola) y `tareas.py` (`lanzar`: función larga en un hilo con progreso en la base).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
 - `cli.py`: argparse. `jobbot.py` en la raíz es solo un wrapper.
@@ -62,6 +66,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   siguiente (fallo nº 1: el modelo mezclaba empresas al ver todas juntas). No fiarse del enlace que devuelve el modelo.
 - **Esquema**: `db.MIGRACIONES` es una lista de pasos; `user_version` dice cuántos se aplicaron. Para cambiar el esquema
   se añade un paso al final, nunca se edita uno existente.
+- **Esquema v3** (base de la web, `docs/PLAN_WEB.md`): `ofertas` lleva `fuente` (`gmail`, `manual`…; `NULL` en las
+  anteriores), `id_externo`, ubicación, salario, `encaje_rapido`, `analizada`, `cv_id`; tablas `cvs`, `busquedas`,
+  `geocache`, `tareas`. Ningún comentario SQL de `MIGRACIONES` puede llevar `;` (se separan sentencias por `;`; hay test).
 - **Base**: tabla `ofertas` (clave `huella` = sha1 de empresa|puesto|url, `domain.text.huella`; los pendientes son
   `estado = 'pendiente'` con `pdf`) y tabla `vistas`. `upsert_oferta()` conserva la fecha de alta y no pisa un campo
   con un valor vacío.
@@ -91,11 +98,10 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   Hay que importar `jobbot` desde la raíz del proyecto (carga `.env` al importar `config`).
 
 ## Workflows
-<<<<<<< HEAD
 - **Registrar en `DECISIONES.md` toda decisión de diseño importante** (qué, por qué —recursos, tiempo, escalabilidad,
   coste—, qué se descartó y qué cuesta), en el mismo cambio que la implementa. Las nuevas van al final con su número.
-=======
->>>>>>> 96070ef3feaeb0f14e5b8baf95bfde1b702302f9
+- **No hacer commits por iniciativa propia** (tampoco merges ni rebases): deja los cambios sin
+  commit y pregunta. Solo se hace commit cuando el usuario lo pide en ese momento.
 - No subir nunca archivos al repositorio por tu cuenta sin antes preguntar.
 - No crear pull request.
 - No tocar archivos sql sin consentimiento y preguntar siempre antes de tocar nada que pueda poner en riesgo los datos.

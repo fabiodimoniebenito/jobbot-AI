@@ -215,7 +215,7 @@ Datos de noviembre-diciembre 2026; los planes gratuitos cambian, comprobar antes
 
 | Fase | Contenido | Listo cuando |
 |---|---|---|
-| **W0** | Refactor de `review` en servicios; tablas `tareas`, `cvs` (importa `cv_base.json`), columnas de ubicación y fuente | La CLI funciona igual y los servicios se llaman sin consola |
+| **W0** | Refactor de `review` en servicios; tablas `tareas`, `cvs` (importa `cv_base.json`), columnas de ubicación y fuente | La CLI funciona igual y los servicios se llaman sin consola **Hecho** (rama `feat/w0-base-web`, D32-D35) |
 | **W1** | API FastAPI base (ofertas, ficha, acciones, tareas) + **conector Adzuna**, `busquedas`, encaje rápido y `geocache` | Una búsqueda trae ofertas con coordenadas a la base |
 | **W2** | Angular: **Radar** (mapa, agrupación, remotas, lista) y **Ficha** con Analizar/Preparar | Usas el radar en vez de `scan` + `review` |
 | **W3** | **CVs:** subir (texto, PDF, OCR/visión), revisar y confirmar, varios CVs, elegir CV al preparar, adaptación rápida | Preparas una oferta con un CV que no es el maestro |

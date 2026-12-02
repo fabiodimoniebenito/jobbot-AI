@@ -1,6 +1,6 @@
 # Manual de usuario de jobbot
 
-Guía práctica para instalar, configurar y usar jobbot día a día. Para el detalle técnico, ver `README.md`.
+Guía práctica para instalar, configurar y usar jobbot día a día. Para el detalle técnico, ver `README.md` (en la raíz del proyecto).
 
 ## 1. Qué hace (en una frase)
 Lee tus alertas de empleo de Gmail, puntúa cada oferta, descarta las que no encajan, prepara un **CV en PDF** y una
