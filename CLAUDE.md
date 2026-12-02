@@ -100,6 +100,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 ## Workflows
 - **Registrar en `DECISIONES.md` toda decisión de diseño importante** (qué, por qué —recursos, tiempo, escalabilidad,
   coste—, qué se descartó y qué cuesta), en el mismo cambio que la implementa. Las nuevas van al final con su número.
+- **No hacer commits por iniciativa propia** (tampoco merges ni rebases): deja los cambios sin
+  commit y pregunta. Solo se hace commit cuando el usuario lo pide en ese momento.
 - No subir nunca archivos al repositorio por tu cuenta sin antes preguntar.
 - No crear pull request.
 - No tocar archivos sql sin consentimiento y preguntar siempre antes de tocar nada que pueda poner en riesgo los datos.
