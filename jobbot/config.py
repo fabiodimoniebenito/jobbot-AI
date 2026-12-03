@@ -12,12 +12,16 @@ TEMPLATE_DIR = BASE / "plantilla"
 MASTER_CV = Path(os.getenv("MASTER_CV", BASE / "CV_Fabio_Dimonie_Junior_Backend.pdf"))  # CV maestro: manda sobre cv_base.json
 
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "anthropic").lower()  # "anthropic" | "ollama"
+# OCR de CVs escaneados (D49): ruta de tesseract.exe si no está en el PATH; idiomas de tessdata
+TESSERACT_CMD = os.getenv("TESSERACT_CMD", "")
+OCR_IDIOMAS = os.getenv("OCR_IDIOMAS", "spa+eng")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
 OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "6144"))  # cabe la carta con la descripción recortada; menos = más rápido
 _DEF_MODEL, _DEF_SCORE = (("qwen2.5:14b", "qwen2.5:7b") if LLM_PROVIDER == "ollama"
                           else ("claude-sonnet-5-5", "claude-haiku-5-5"))
 MODEL = os.getenv("CLAUDE_MODEL", _DEF_MODEL)  # carta y CV (calidad de redacción)
 SCORE_MODEL = os.getenv("SCORE_MODEL", _DEF_SCORE)  # extracción y puntuación (barato)
+IMPORT_MODEL = os.getenv("IMPORT_MODEL", SCORE_MODEL)  # pasar un CV subido a JSON: copiar, no redactar (D50)
 MIN_SCORE = int(os.getenv("MIN_SCORE", "65"))
 MAX_DESC_CARTA = int(os.getenv("MAX_DESC_CARTA", "3500"))  # caracteres de la oferta que ve el modelo de redacción
 # Puestos que se descartan por el título sin llamar al modelo (raíces; coma para separar). Ver DECISIONES.md

@@ -7,10 +7,11 @@ import {
   completarOferta,
   enviar,
   guardarCarta,
+  listarCvs,
   prepararOferta,
   verOferta,
 } from '../api/functions';
-import { OfertaDetalle, TareaLanzada } from '../api/models';
+import { CvResumen, OfertaDetalle, TareaLanzada } from '../api/models';
 import { colorEncaje, nombreEstado, nota, salario } from '../nucleo/encaje';
 import { TareasService, mensajeError } from '../nucleo/tareas.service';
 
@@ -38,6 +39,9 @@ export class FichaComponent {
   protected descripcion = signal('');
   protected confirmarEnvio = signal(false);
   protected verDescripcion = signal(false);
+  /** CVs confirmados entre los que elegir al preparar (D29); `cvElegido` null = el predeterminado. */
+  protected cvs = signal<CvResumen[]>([]);
+  protected cvElegido = signal<number | null>(null);
 
   protected nota = computed(() => (this.o() ? nota(this.o()!) : null));
   protected color = computed(() => colorEncaje(this.nota()));
@@ -47,6 +51,10 @@ export class FichaComponent {
 
   constructor() {
     effect(() => this.cargar(this.id()));
+    this.api.invoke(listarCvs).then(
+      (l) => this.cvs.set(l.filter((c) => c.confirmado)),
+      () => this.cvs.set([]),
+    );
   }
 
   private async cargar(id: string) {
@@ -57,6 +65,7 @@ export class FichaComponent {
       this.o.set(o);
       this.carta.set(o.carta ?? '');
       this.descripcion.set('');
+      this.cvElegido.set(o.cv_id ?? null); // al rehacer, por defecto el mismo CV de la vez anterior
     } catch (e) {
       this.o.set(null);
       this.error.set(mensajeError(e));
@@ -86,7 +95,8 @@ export class FichaComponent {
   }
 
   protected preparar() {
-    this.hacer('Preparando CV y carta', () => this.api.invoke(prepararOferta, { ident: this.id() }));
+    this.hacer('Preparando CV y carta', () => this.api.invoke(prepararOferta, { ident: this.id(), body: { cv_id: this.cvElegido() } }),
+    );
   }
 
   protected completar() {

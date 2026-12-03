@@ -233,7 +233,7 @@ def _borrador(carpeta: str) -> tuple[str, str]:
         return "", ""
     base = f"salidas/{quote(carpeta)}"
     links, bloques = "", ""
-    cv = d / "CV_Fabio_Dimonie.pdf"
+    cv = next(iter(sorted(d.glob("CV_*.pdf"))), d / "CV.pdf")  # el nombre depende de la persona del CV
     if cv.exists():
         links += f'<br><a href="{base}/{cv.name}" target="_blank">CV (PDF)</a>'
         bloques += (f'<details><summary>Ver CV adaptado</summary>'

@@ -17,6 +17,8 @@ def lanzar(tipo: str, funcion, *args, **kwargs) -> int:
     def correr():
         try:
             tareas.terminar(tarea_id, funcion(*args, informar=informar, **kwargs))
+        except tareas.Cancelada:  # ya está cerrada como cancelada: solo se deja de trabajar
+            pass
         except SystemExit as ex:  # p. ej. faltan credenciales de Gmail: la CLI sale, aquí solo falla la tarea
             tareas.fallar(tarea_id, str(ex.code))
         except Exception as ex:  # la tarea falla, el servidor sigue

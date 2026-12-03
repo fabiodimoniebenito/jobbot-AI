@@ -218,7 +218,7 @@ Datos de noviembre-diciembre 2026; los planes gratuitos cambian, comprobar antes
 | **W0** | Refactor de `review` en servicios; tablas `tareas`, `cvs` (importa `cv_base.json`), columnas de ubicación y fuente | La CLI funciona igual y los servicios se llaman sin consola **Hecho** (rama `feat/w0-base-web`, D32-D35) |
 | **W1** | API FastAPI base (ofertas, ficha, acciones, tareas) + **conector Adzuna**, `busquedas`, encaje rápido y `geocache` | Una búsqueda trae ofertas con coordenadas a la base **Hecho** (rama `feat/w1-api-radar`, D36-D40) |
 | **W2** | Angular: **Radar** (mapa, agrupación, remotas, lista) y **Ficha** con Analizar/Preparar | Usas el radar en vez de `scan` + `review` **Hecho** (rama `feat/w2-interfaz-radar`, D41-D45) |
-| **W3** | **CVs:** subir (texto, PDF, OCR/visión), revisar y confirmar, varios CVs, elegir CV al preparar, adaptación rápida | Preparas una oferta con un CV que no es el maestro |
+| **W3** | **CVs:** subir (texto, PDF, OCR/visión), revisar y confirmar, varios CVs, elegir CV al preparar, adaptación rápida | Preparas una oferta con un CV que no es el maestro **Hecho** (rama `feat/w3-cvs`, D46-D51) |
 | **W4** | Herramientas (Gmail como fuente), Primeros pasos, Ajustes, i18n ES/EN | Alguien sin tocar `.env` lo configura desde el navegador |
 | **W5** | Docker, login, modo demo; demo en Render y tu instancia en Railway | Enlace de demo en el README y en tu CV |
 | **W6** | Multiusuario e instalador para Windows, solo si hay interés | — |

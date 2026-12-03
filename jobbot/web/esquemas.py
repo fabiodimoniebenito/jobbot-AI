@@ -140,6 +140,69 @@ class CvResumen(BaseModel):
     por_defecto: bool
 
 
+class CvDetalle(CvResumen):
+    datos: dict
+
+
+class CvEntrada(BaseModel):
+    nombre: str = Field(min_length=1, max_length=80)
+    idioma: str = Field("es", max_length=5)
+    datos: dict
+
+
+class CvCambio(BaseModel):
+    nombre: str | None = Field(None, min_length=1, max_length=80)
+    idioma: str | None = Field(None, max_length=5)
+    datos: dict | None = None
+
+
+class CvTexto(BaseModel):
+    nombre: str = Field("CV subido", min_length=1, max_length=80)
+    texto: str = Field(min_length=80, max_length=30000)
+    idioma: str = Field("es", max_length=5)
+
+
+class CvImportado(BaseModel):
+    cv_id: int
+    avisos: list[str]
+
+
+class AdaptacionRapida(BaseModel):
+    """Un CV (uno tuyo confirmado o su texto) y una oferta (texto o URL). No se guarda nada en el radar (D51)."""
+    cv_id: int | None = None
+    texto_cv: str | None = Field(None, min_length=80, max_length=30000)
+    idioma_cv: str = Field("es", max_length=5)
+    oferta: str | None = Field(None, max_length=30000)
+    url: str | None = None
+    empresa: str | None = Field(None, max_length=120)
+    puesto: str | None = Field(None, max_length=160)
+
+    @model_validator(mode="after")
+    def una_de_dos(self):
+        if (self.cv_id is None) == (not self.texto_cv):
+            raise ValueError("Elige uno de tus CVs o pega el texto de tu CV (solo uno).")
+        if bool(self.url) == bool(self.oferta):
+            raise ValueError("Indica la URL o el texto de la oferta (solo uno).")
+        if self.url and not self.url.startswith(("http://", "https://")):
+            raise ValueError("La URL debe empezar por http:// o https://.")
+        return self
+
+
+class ResultadoRapido(BaseModel):
+    id: str
+    carta: str
+    idioma: str
+    huecos: list[str]
+    avisos: list[str]
+    competencias: list[str]
+    adyacentes: list[str]
+    cv_revisado: bool
+
+
+class Preparacion(BaseModel):
+    cv_id: int | None = None  # sin él, el CV predeterminado
+
+
 class Zona(BaseModel):
     zona: str
     ofertas: int

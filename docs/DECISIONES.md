@@ -339,3 +339,110 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   la respuesta rápida aunque la base crezca. La agrupación (markercluster 1.5, compatible con Leaflet 1.9) evita miles
   de marcadores superpuestos.
 
+
+---
+
+## Fase W3 (varios CVs)
+
+### D46. El CV es un parámetro, no un global; solo se usan CVs confirmados (dic-2026)
+- **Decisión:** `domain/cv.py` (`valid_skills`, `valid_adjacent`, `cv_for_tailor`, `compose_perfil`…) y `render_cv` reciben
+  el CV como argumento opcional; sin él usan el maestro (`CV`), así la CLI y los tests antiguos siguen igual.
+  `pipeline.preparar(id, cv_id)` y `POST /api/ofertas/{id}/preparar {cv_id}` eligen el CV; sin `cv_id` se usa el
+  predeterminado. Un CV nuevo o editado queda `confirmado = 0` y no se puede usar (ni como predeterminado ni en una
+  búsqueda) hasta que el usuario lo confirme. El maestro solo cambia con `sync-cv`; no se borra ni se edita desde la API;
+  un CV con borradores o búsquedas no se borra (no se podrían rehacer).
+- **Por qué:** las reglas anti-invención del CV valen para cualquier CV si los filtros usan el CV elegido y no
+  el maestro. La confirmación es la garantía de que nada entra en una candidatura sin el visto bueno del usuario (D29).
+  Se comprueba el CV **antes** de lanzar la tarea, para no gastar el modelo en un 400.
+- **Descartado:** un CV global que se cambia con una variable (no es seguro con tareas en hilos) y dejar usar CVs sin
+  confirmar con un aviso.
+- **Cuesta:** `render_cv` y el pipeline tienen un argumento más; el predeterminado se crea si falta (`para_preparar`).
+
+### D47. Importar un CV: el modelo lo convierte y Python comprueba que no inventó nada (dic-2026)
+- **Decisión:** `POST /api/cvs/importar` (texto) y `/api/cvs/importar-archivo?nombre=` (el cuerpo son los bytes del
+  archivo) lanzan una tarea: `infra/cv_archivo.py` saca el texto (TXT/MD, PDF con texto vía `pypdf`, DOCX leyendo el zip
+  con la biblioteca estándar; máx. 5 MB) → `SYSTEM_IMPORT` lo pasa al formato de `cv_base.json` →
+  `domain/cv_import.normalizar()` quita lo que **no aparece en el texto original** (competencias, y el email, LinkedIn y
+  GitHub si no están literalmente) y avisa de lo dudoso (empresas, falta de nombre o perfil). Resultado: un CV
+  `origen = 'subido'`, sin confirmar, y la lista de avisos.
+- **Por qué:** es el mismo principio que en el resto del proyecto: el modelo propone, Python verifica. Un CV con una competencia
+  inventada acabaría en una carta enviada a una empresa. Subir el archivo como cuerpo crudo evita añadir
+  `python-multipart`; DOCX con `zipfile` evita `python-docx`: cero dependencias nuevas.
+- **Descartado (por ahora):** OCR / modelo con visión para PDF escaneados o "impresos a imagen" como el maestro (hay que
+  elegir motor: Tesseract exige instalarlo y la visión de Anthropic no la tiene Ollama). Si no hay texto, la API dice que
+  se pegue a mano.
+- **Cuesta:** una llamada al modelo (~4000 tokens de salida como máximo) por CV importado; la validación por texto puede
+  quitar una competencia legítima escrita de otra forma, y el usuario la añade en la revisión.
+
+### D48. El PDF y el correo llevan los datos del CV con el que se preparó (dic-2026)
+- **Decisión:** el PDF se llama `CV_<nombre-del-CV>.pdf` y `send_mail` usa los datos de contacto del CV guardado en
+  `cv_id` del borrador (el maestro si no hay), y el nombre real del PDF como adjunto. `ofertas.html` busca `CV_*.pdf`.
+- **Por qué:** con varios CVs, un correo con el nombre y el email del maestro y el PDF de otro sería un error grave.
+- **Cuesta:** los borradores antiguos conservan `CV_Fabio_Dimonie.pdf`; siguen funcionando por el patrón `CV_*.pdf`.
+
+### D49. OCR local con Tesseract para CVs escaneados (dic-2026)
+- **Decisión:** si un PDF no tiene capa de texto (menos de 80 caracteres), `infra/cv_archivo.py` renderiza cada página a
+  300 dpi con `pypdfium2` y la lee con `tesseract.exe` por `subprocess` (`stdin` -> `stdout`, `OCR_IDIOMAS=spa+eng`).
+  También admite PNG/JPG. Máximo 4 páginas y 60 s por página. `TESSERACT_CMD` en `.env` fija la ruta; si no, busca en
+  el PATH y en `C:\Program Files\Tesseract-OCR`. El OCR se hace dentro de la tarea, no en la petición.
+- **Por qué (privacidad, coste y despliegue):** el CV no sale del equipo ni cuesta por llamada, y funciona con Ollama.
+  Solo se añade `pypdfium2` (sin `pytesseract`: una llamada a un ejecutable no necesita envoltorio).
+- **Descartado:** visión de Anthropic (mejor con dos columnas, pero cuesta, exige `LLM_PROVIDER=anthropic` y envía el
+  CV a una API) y RapidOCR (~100 MB de modelos y `onnxruntime`). Se puede añadir la visión como segundo motor si el
+  OCR local da mala calidad con algún CV.
+- **Cuesta:** hay que instalar Tesseract (con `spa` y `eng`) en cada equipo y en el Dockerfile de W5; en CVs de dos
+  columnas el orden del texto puede salir mezclado, por eso el CV importado sigue sin confirmar y con avisos (D47).
+
+### D50. Importar un CV más rápido en local: modelo ligero, contexto justo y OCR en paralelo (dic-2026)
+- **Decisión:** `IMPORT_MODEL` (por defecto `SCORE_MODEL`: `qwen2.5:7b` con Ollama, Haiku con Anthropic) convierte el CV,
+  con `max_tokens = 2500` y un `num_ctx` calculado para esa llamada (texto/3 + respuesta, mínimo 4096). El OCR baja a
+  200 dpi y lee las páginas en paralelo, un proceso de Tesseract por página. La tarea informa de cada fase y la
+  página «Mis CVs» la muestra.
+- **Por qué (tiempo):** medido en este equipo (Ollama en CPU, sin VRAM) con un CV de dos páginas: OCR 16 s → 5 s
+  (mismo texto en la prueba); conversión con `qwen2.5:14b` y contexto 8192 ~140 s → `qwen2.5:7b` y 4096 ~70-95 s. Pasar un
+  CV a JSON es copiar, no redactar: el modelo pequeño basta y `normalizar()` (D47) sigue quitando lo que no esté en el
+  texto.
+- **Descartado:** importar con Anthropic aunque el resto vaya en local (más rápido, pero el CV saldría a una API; queda
+  como opción poniendo `IMPORT_MODEL` y `LLM_PROVIDER`) y bajar a `spa` solo en el OCR (no cambia el tiempo).
+- **Cuesta:** sigue tardando más de un minuto en CPU. Si `num_ctx` cambia entre llamadas, Ollama recarga el modelo
+  (~20-30 s la primera vez tras preparar una carta con otro contexto).
+
+### D51. Adaptación rápida: CV + oferta sin pasar por el radar (dic-2026)
+- **Decisión:** `POST /api/adaptar-rapido` (tarea) con un CV confirmado (`cv_id`) **o** el texto de un CV, y la oferta
+  (texto o URL); empresa y puesto opcionales. Devuelve carta, huecos, avisos y competencias destacadas; el PDF queda en
+  `data/salidas/rapido/<id>/` y se descarga en `/api/adaptar-rapido/{id}/cv.pdf` (id comprobado con una regex). La
+  oferta no se guarda en `ofertas` ni el CV pegado en `cvs`. `pipeline.generar()` es la misma generación que
+  `preparar`, con los mismos filtros anti-invención.
+- **Por qué:** sirve para probar jobbot o para una oferta suelta sin configurar búsquedas ni CVs (PLAN_WEB 2.5).
+  Un CV pegado no lo ha revisado nadie (D29): se permite porque no se guarda ni se envía nada, pero el resultado lleva
+  `cv_revisado = false`, los avisos de `normalizar()` (D47) y un aviso visible para que se compruebe el PDF.
+- **Además:** `SYSTEM_TAILOR` deja de suponer que el candidato es el del CV maestro y que el CV está en español: el
+  nombre sale del CV y la frase del perfil se escribe en el idioma del CV (columna `idioma`). Sin esto, preparar con otro
+  CV (D46) escribía la carta en nombre equivocado.
+- **Descartado:** obligar a importar y confirmar el CV antes (más seguro, pero contradice "sin configurar nada") y
+  puntuar la oferta (otra llamada al modelo; aquí la pregunta es cómo presentarse, no si encaja).
+- **Cuesta:** con un CV pegado son dos llamadas al modelo (convertir + redactar): en local, varios minutos. Las carpetas
+  de `data/salidas/rapido/` no se borran solas.
+
+### D52. Cancelar la adaptación rápida (cancelación cooperativa) y su optimización pendiente (dic-2026)
+- **Decisión:** `POST /api/tareas/{id}/cancelar` marca la tarea como `cancelada` al momento y la interfaz libera el
+  formulario. El hilo no se puede matar en Python: se detiene en su siguiente `informar()` (que lanza
+  `tareas.Cancelada`), es decir, antes del siguiente paso. `_cerrar()` solo cierra una tarea `en_curso`, así que un
+  resultado que llegue después de cancelar se descarta. Solo se cancelan `adaptar_rapido` e `importar_cv`
+  (`tareas.CANCELABLES`): cortar el radar o el scan de Gmail a medias podría dejar un lote a medio guardar.
+- **Por qué:** con Ollama en CPU una adaptación con CV pegado tarda varios minutos (D50) y el usuario tiene que poder
+  rendirse sin esperar ni recargar.
+- **Descartado:** matar el hilo o lanzar la tarea en un proceso aparte para poder terminarlo (más complejo, y un proceso
+  muerto a mitad de una escritura en SQLite es peor que esperar).
+- **Cuesta:** la llamada al modelo que ya está en marcha **sigue hasta terminar** (Ollama sigue ocupando la CPU) y su
+  resultado se tira; si se cancela durante la redacción, la carpeta de `data/salidas/rapido/` puede quedar creada.
+- **Pendiente (optimización de la adaptación rápida):**
+  1. Cortar de verdad la llamada al modelo: con Ollama, `stream: true` y cerrar la conexión al cancelar (Ollama aborta
+     la generación al cerrarse la petición); con Anthropic, cerrar el stream.
+  2. Con un CV pegado son dos llamadas (convertir + redactar): juntarlas en una sola para CVs cortos, o cachear la
+     conversión por huella del texto para no repetirla si se adapta el mismo CV a varias ofertas.
+  3. Que el modelo de redacción no recargue el contexto: usar el mismo `num_ctx` en conversión y redacción, porque Ollama
+     recarga el modelo si cambia (~20-30 s, D50).
+  4. Limpiar `data/salidas/rapido/`: borrar las adaptaciones de más de N días (con confirmación o configurable, porque
+     son archivos del usuario).
+  5. Medir con Ollama real y un CV de verdad antes de elegir; hoy solo hay medidas con CVs ficticios.

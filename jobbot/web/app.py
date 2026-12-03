@@ -10,10 +10,11 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from jobbot.config import LLM_PROVIDER, MAPA_ATRIBUCION, MAPA_TESELAS, OUT_DIR
 from jobbot.domain.cv import CV
-from jobbot.infra import busquedas, cvs, db, storage, tareas
+from jobbot.infra import busquedas, cv_archivo, cvs, db, storage, tareas
 from jobbot.infra.fuentes import adzuna
 from jobbot.infra.gmail import scan_gmail
-from jobbot.services import acciones, pipeline, radar
+from jobbot.services import acciones, pipeline, radar, rapido
+from jobbot.services import cvs as servicio_cvs
 from jobbot.services.tareas import lanzar
 from jobbot.web import esquemas as e
 
@@ -148,9 +149,12 @@ def completar_oferta(ident: str, datos: e.OfertaNueva):
 
 
 @api.post("/ofertas/{ident}/preparar", response_model=e.TareaLanzada, status_code=202)
-def preparar_oferta(ident: str):
+def preparar_oferta(ident: str, datos: e.Preparacion | None = None):
+    """Carta y CV con el CV elegido (`cv_id`, confirmado) o el predeterminado."""
     o = storage.buscar(ident)
-    return _tarea("preparar", pipeline.preparar, o["huella"])
+    cv_id = datos.cv_id if datos else None
+    cvs.para_preparar(cv_id)  # 404/400 antes de lanzar la tarea
+    return _tarea("preparar", pipeline.preparar, o["huella"], cv_id)
 
 
 @api.put("/ofertas/{ident}/carta", response_model=e.OfertaDetalle)
@@ -191,6 +195,8 @@ def listar_busquedas():
 
 @api.post("/busquedas", response_model=e.Busqueda, status_code=201)
 def crear_busqueda(datos: e.BusquedaEntrada):
+    if datos.cv_id is not None:
+        cvs.para_preparar(datos.cv_id)  # solo CVs confirmados (D29)
     return busquedas.obtener(busquedas.crear(datos.model_dump()))
 
 
@@ -201,6 +207,8 @@ def ver_busqueda(busqueda_id: int):
 
 @api.patch("/busquedas/{busqueda_id}", response_model=e.Busqueda)
 def cambiar_busqueda(busqueda_id: int, datos: e.BusquedaCambio):
+    if datos.cv_id is not None:
+        cvs.para_preparar(datos.cv_id)
     return busquedas.actualizar(busqueda_id, datos.model_dump(exclude_unset=True))
 
 
@@ -244,9 +252,83 @@ def ver_tarea(tarea_id: int):
     return tareas.obtener(tarea_id)
 
 
+@api.post("/tareas/{tarea_id}/cancelar", response_model=e.Tarea)
+def cancelar_tarea(tarea_id: int):
+    """Cancela una adaptación rápida o una importación de CV. Se detiene antes del siguiente paso; una llamada al modelo
+    que ya esté en marcha termina igualmente, pero su resultado se descarta (D52)."""
+    return tareas.cancelar(tarea_id)
+
+
 @api.get("/cvs", response_model=list[e.CvResumen])
 def listar_cvs():
     return cvs.listar()
+
+
+@api.post("/cvs", response_model=e.CvDetalle, status_code=201)
+def crear_cv(datos: e.CvEntrada):
+    """CV rellenado a mano (sin confirmar hasta que lo apruebes)."""
+    return cvs.obtener(servicio_cvs.crear(datos.nombre, datos.datos, datos.idioma))
+
+
+@api.post("/cvs/importar", response_model=e.TareaLanzada, status_code=202)
+def importar_cv_texto(datos: e.CvTexto):
+    """El modelo convierte el texto de un CV al formato de jobbot. Queda sin confirmar. Resultado de la tarea: {cv_id, avisos}."""
+    return {"tarea_id": lanzar("importar_cv", servicio_cvs.importar, datos.nombre, datos.texto, datos.idioma)}
+
+
+@api.post("/cvs/importar-archivo", response_model=e.TareaLanzada, status_code=202)
+async def importar_cv_archivo(request: Request, nombre: str = Query(..., min_length=1, max_length=120)):
+    """Cuerpo = bytes del archivo (PDF, DOCX, imagen o TXT, máx. 5 MB); `nombre` es el nombre del archivo."""
+    if int(request.headers.get("content-length") or 0) > cv_archivo.MAX_BYTES:
+        raise ValueError("El archivo pesa más de 5 MB.")
+    if cv_archivo.extension(nombre) not in cv_archivo.EXTENSIONES:
+        raise ValueError("Formato no admitido: usa PDF, DOCX, imagen (PNG/JPG), TXT o pega el texto.")
+    contenido = await request.body()  # el texto (y el OCR, lento) se saca dentro de la tarea, no aquí
+    return {"tarea_id": lanzar("importar_cv", servicio_cvs.importar_archivo, nombre, contenido)}
+
+
+@api.get("/cvs/{cv_id}", response_model=e.CvDetalle)
+def ver_cv(cv_id: int):
+    return cvs.obtener(cv_id)
+
+
+@api.put("/cvs/{cv_id}", response_model=e.CvDetalle)
+def editar_cv(cv_id: int, datos: e.CvCambio):
+    """Editar el contenido lo deja sin confirmar."""
+    return servicio_cvs.editar(cv_id, datos.nombre, datos.idioma, datos.datos)
+
+
+@api.post("/cvs/{cv_id}/confirmar", response_model=e.CvDetalle)
+def confirmar_cv(cv_id: int):
+    """El usuario ha revisado el CV: desde ahora se puede usar para preparar ofertas."""
+    return cvs.confirmar(cv_id)
+
+
+@api.post("/cvs/{cv_id}/predeterminado", response_model=e.CvDetalle)
+def cv_predeterminado(cv_id: int):
+    return cvs.marcar_por_defecto(cv_id)
+
+
+@api.delete("/cvs/{cv_id}", status_code=204)
+def borrar_cv(cv_id: int):
+    cvs.borrar(cv_id)
+
+
+# --- adaptación rápida (D51) --------------------------------------------------------------------------------------
+
+@api.post("/adaptar-rapido", response_model=e.TareaLanzada, status_code=202)
+def adaptar_rapido(datos: e.AdaptacionRapida):
+    """CV + oferta -> carta, CV en PDF y huecos, sin guardar la oferta ni el CV. El resultado de la tarea tiene la forma
+    de `ResultadoRapido`; el PDF se descarga en /api/adaptar-rapido/{id}/cv.pdf."""
+    if datos.cv_id is not None:
+        cvs.para_preparar(datos.cv_id)  # 404/400 antes de lanzar la tarea
+    return {"tarea_id": lanzar("adaptar_rapido", rapido.adaptar, **datos.model_dump())}
+
+
+@api.get("/adaptar-rapido/{ident}/cv.pdf")
+def cv_rapido_pdf(ident: str):
+    ruta = rapido.pdf(ident)
+    return FileResponse(ruta, media_type="application/pdf", filename=ruta.name)
 
 
 app.include_router(api)

@@ -35,7 +35,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 (sin red ni escribir en disco; solo lee `cv_base.json` al importar) y es lo que cubren los tests.
 - `config.py`: rutas (`data/`), variables de entorno, `MODEL`, `SCORE_MODEL`, `MIN_SCORE`, `LLM_PROVIDER`. `CV_FILE`
   permite apuntar a otro CV (los tests usan el de ejemplo).
-- `domain/`: `cv.py` (`CV`, `adjacent_skills`, `main_skills`, `cv_for_tailor`, `valid_skills`, `valid_adjacent`),
+- `domain/`: `cv.py` (`CV` = maestro; `adjacent_skills`, `main_skills`, `cv_for_tailor`, `valid_skills`, `valid_adjacent`,
+  `compose_perfil` aceptan un `cv` opcional, D46), `cv_import.py` (`normalizar`: CV subido -> formato `cv_base.json` sin lo que no esté en el texto, D47),
   `filters.py` (`hard_reject`, `titulo_excluido`, `nivel_info`, `empresa_en_texto`), `encaje.py` (`encaje_rapido`: 0-100
   sin modelo, colorea el radar), `links.py` (`job_id`, `extract_job_links`,
   `extract_job_cards`), `text.py` (`html_to_text`, `slug`, `huella`).
@@ -44,11 +45,13 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - `infra/`: `gmail.py` (`scan_gmail(procesar, todos)` recibe el callback; `send_mail`), `web.py` (`fetch_page`),
   `db.py` (conexión SQLite, esquema, `transaccion()` con `BEGIN IMMEDIATE`; copia a `data/copias/` antes de cambiar el
   esquema), `migracion.py` (`migrar`, `falta_migrar`), `cvs.py` (tabla `cvs`; `sincronizar_maestro`, `maestro_id`),
-  `tareas.py` (tabla `tareas`: progreso de tareas largas), `busquedas.py` (búsquedas del radar), `geo.py`
+  `tareas.py` (tabla `tareas`: progreso de tareas largas), `cv_archivo.py` (texto de un CV subido: txt, PDF, DOCX; OCR con Tesseract si no hay texto, D49), `busquedas.py` (búsquedas del radar), `geo.py`
   (`geocodificar`: Nominatim ≤ 1 petición/s con caché en `geocache`), `fuentes/adzuna.py` (API oficial de Adzuna,
   `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`), `db.NoEncontrado` (la API lo devuelve como 404),
   `storage.py` (`log`, `record_offer`, `ya_vista`, `ofertas`, `pendientes`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright).
-- `services/`: `pipeline.py` (`process_text`, `procesar_oferta`, `preparar`, `completar`), `acciones.py`
+- `services/`: `pipeline.py` (`process_text`, `procesar_oferta`, `preparar`, `completar`), `cvs.py`
+  (`importar`, `importar_archivo`, `convertir`: el modelo convierte, el usuario confirma), `rapido.py` (`adaptar`: CV + oferta
+  sin guardar nada, D51), `acciones.py`
   (`guardar_carta`, `descartar`, `enviada_a_mano`, `enviar(confirmar=True)`: las usan `review` y la web), `review.py`
   (consola), `tareas.py` (`lanzar`: función larga en un hilo con progreso en la base) y `radar.py`
   (`ejecutar_busqueda`, `ejecutar_activas`, `ubicar`). `pipeline.analizar()` puntúa con el modelo una oferta guardada.
@@ -57,12 +60,13 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   es el nombre de su función (no renombrarlas sin regenerar el cliente). Sirve la interfaz compilada de `web/static/` y
   devuelve `index.html` en cualquier ruta que no sea `/api` (rutas de Angular).
 - `frontend/` (Angular 22, standalone, signals, Tailwind v4, Leaflet + markercluster 1.5): `nucleo/` (encaje y colores,
-  tareas con sondeo de `/api/tareas`, config), `radar/` (página, `mapa.component`, `ficha.component`) y `busquedas/`.
+  tareas con sondeo de `/api/tareas`, config), `radar/` (página, `mapa.component`, `ficha.component`), `busquedas/`, `cvs/` (Mis CVs: importar, revisar, confirmar) y `rapido/` (adaptación rápida).
   `src/app/api/` es generado: no editarlo a mano. Colores y fuente en `src/styles.css` (`@theme`, D41).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
 - `cli.py`: argparse. `jobbot.py` en la raíz es solo un wrapper.
-- **Prompts**: `SYSTEM_SCORE` puntúa; `SYSTEM_TAILOR` devuelve perfil, competencias y carta.
+- **Prompts**: `SYSTEM_SCORE` puntúa; `SYSTEM_TAILOR` devuelve perfil, competencias y carta (vale para cualquier CV:
+  nombre e idioma salen del CV); `SYSTEM_IMPORT` pasa un CV subido a JSON. `pipeline.generar()` hace carta + PDF.
 - **Modelos**: `SCORE_MODEL` (Haiku por defecto) puntúa; `MODEL`/`CLAUDE_MODEL` (Sonnet) hace carta y CV. Con
   `LLM_PROVIDER=ollama` son modelos de Ollama. `claude_json()` extrae el JSON con una regex y falla si se corta por tokens.
 - **Pipeline**: `process_text(texto, fuente, tarjetas)`. Con tarjetas (alerta de LinkedIn): por tarjeta, dedup por

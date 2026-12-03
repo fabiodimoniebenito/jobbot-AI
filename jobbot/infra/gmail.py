@@ -8,6 +8,7 @@ from email.message import EmailMessage
 from pathlib import Path
 
 from jobbot.domain.cv import CV
+from jobbot.infra import cvs
 from jobbot.domain.links import extract_job_cards
 from jobbot.domain.text import html_to_text
 
@@ -96,12 +97,14 @@ def scan_gmail(procesar, todos: bool = False):
 def send_mail(p: dict):
     user, pw = _credenciales()
     en = p.get("idioma") == "en"
-    subject = (f'Application – {p["puesto"]} – ' if en else f'Candidatura {p["puesto"]} – ') + CV["datos"]["nombre"]
+    # los datos de contacto son los del CV con el que se preparó el borrador, no siempre los del maestro
+    datos = (cvs.obtener(p["cv_id"])["datos"] if p.get("cv_id") else CV)["datos"]
+    subject = (f'Application – {p["puesto"]} – ' if en else f'Candidatura {p["puesto"]} – ') + datos["nombre"]
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = user, p["email_contacto"], subject
-    msg.set_content(p["carta"] + f'\n\n{CV["datos"]["nombre"]}\n{CV["datos"]["email"]}\n{CV["datos"]["github"]}')
+    msg.set_content(p["carta"] + f'\n\n{datos["nombre"]}\n{datos["email"]}\n{datos.get("github", "")}'.rstrip())
     msg.add_attachment(Path(p["pdf"]).read_bytes(), maintype="application", subtype="pdf",
-                       filename="CV_Fabio_Dimonie.pdf")
+                       filename=Path(p["pdf"]).name)
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as s:
         s.login(user, pw)
         s.send_message(msg)

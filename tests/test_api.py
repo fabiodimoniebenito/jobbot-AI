@@ -18,7 +18,7 @@ def cliente(monkeypatch, tmp_path):
     monkeypatch.setattr(storage, "OUT_DIR", tmp_path / "salidas")
     monkeypatch.setattr(web, "OUT_DIR", tmp_path / "salidas")
     monkeypatch.setattr(pipeline, "OUT_DIR", tmp_path / "salidas")
-    monkeypatch.setattr(pipeline, "render_cv", lambda pdf, *a: pdf.write_bytes(b"%PDF-1.4 prueba"))
+    monkeypatch.setattr(pipeline, "render_cv", lambda pdf, *a, **k: pdf.write_bytes(b"%PDF-1.4 prueba"))
     monkeypatch.setattr(pipeline, "fetch_page", lambda url: "")
     monkeypatch.setattr(pipeline, "MIN_SCORE", 50)
     monkeypatch.setattr(adzuna, "ADZUNA_APP_ID", "id")
