@@ -37,6 +37,9 @@
       <p class="text-xs text-grafito">
         Máximo 5 MB. Los PDF escaneados se leen con OCR local (Tesseract), más lento y menos fiable: revisa bien el resultado.
       </p>
+      @if (fase()) {
+        <p class="rounded-md bg-papel px-3 py-2 text-sm" role="status" aria-live="polite">{{ fase() }}</p>
+      }
       <button type="button" class="text-sm text-e3 underline" (click)="modoTexto.set(!modoTexto())">
         {{ modoTexto() ? 'Ocultar' : 'Pegar el texto del CV' }}
       </button>

@@ -4,6 +4,7 @@ import re
 import shutil
 import subprocess
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -11,6 +12,7 @@ from jobbot.config import OCR_IDIOMAS, TESSERACT_CMD
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PAGINAS_OCR = 4  # un CV tiene 1-2; limita el tiempo si suben otra cosa
+DPI_OCR = 200  # mitad de tiempo que a 300 dpi y el mismo texto en letra de CV (medido, D50)
 TIEMPO_OCR = 60  # segundos por página
 MAX_TEXTO = 30000  # ~8k tokens: un CV razonable cabe de sobra
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -66,8 +68,8 @@ def _ocr_png(exe: str, png: bytes) -> str:
     return r.stdout.decode("utf-8", errors="replace")
 
 
-def _ocr_pdf(datos: bytes) -> str:
-    """OCR local (D49): cada página se renderiza a 300 dpi y se lee con Tesseract."""
+def _ocr_pdf(datos: bytes, informar=None) -> str:
+    """OCR local (D49): cada página se renderiza a 200 dpi y las páginas se leen con Tesseract en paralelo (D50)."""
     import pypdfium2 as pdfium
 
     exe = _tesseract()
@@ -75,12 +77,17 @@ def _ocr_pdf(datos: bytes) -> str:
         pdf = pdfium.PdfDocument(datos)
     except pdfium.PdfiumError:
         raise ValueError("No pude abrir ese PDF.") from None
-    textos = []
-    for i in range(min(len(pdf), MAX_PAGINAS_OCR)):
+    n = min(len(pdf), MAX_PAGINAS_OCR)
+    pngs = []
+    for i in range(n):  # pdfium no admite hilos: se renderiza en serie (rápido) y solo el OCR va en paralelo
         buf = io.BytesIO()
-        pdf[i].render(scale=300 / 72).to_pil().convert("L").save(buf, format="PNG")
-        textos.append(_ocr_png(exe, buf.getvalue()))
-    return "\n".join(textos)
+        pdf[i].render(scale=DPI_OCR / 72).to_pil().convert("L").save(buf, format="PNG")
+        pngs.append(buf.getvalue())
+    pdf.close()
+    if informar:
+        informar(f"Leyendo {n} página(s) escaneada(s) con OCR…", progreso=15)
+    with ThreadPoolExecutor(max_workers=n) as ex:  # cada página es otro proceso de Tesseract
+        return "\n".join(ex.map(lambda png: _ocr_png(exe, png), pngs))
 
 
 def _ocr_imagen(datos: bytes) -> str:
@@ -94,14 +101,15 @@ def extension(nombre: str) -> str:
     return nombre.lower().rsplit(".", 1)[-1] if "." in nombre else ""
 
 
-def extraer_texto(nombre: str, datos: bytes) -> str:
+def extraer_texto(nombre: str, datos: bytes, informar=None) -> str:
+    """`informar(mensaje, progreso)`: opcional, para el progreso de la tarea (el OCR es la parte lenta)."""
     if len(datos) > MAX_BYTES:
         raise ValueError("El archivo pesa más de 5 MB.")
     ext = extension(nombre)
     if ext == "pdf":
         texto = _pdf(datos)
         if len(texto.strip()) < 80:  # PDF de imagen (p. ej. "impreso a PDF"): no hay capa de texto
-            texto = _ocr_pdf(datos)
+            texto = _ocr_pdf(datos, informar)
     elif ext in ("png", "jpg", "jpeg"):
         texto = _ocr_imagen(datos)
     elif ext == "docx":

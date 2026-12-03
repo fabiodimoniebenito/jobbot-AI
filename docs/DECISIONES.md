@@ -392,3 +392,17 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   OCR local da mala calidad con algún CV.
 - **Cuesta:** hay que instalar Tesseract (con `spa` y `eng`) en cada equipo y en el Dockerfile de W5; en CVs de dos
   columnas el orden del texto puede salir mezclado, por eso el CV importado sigue sin confirmar y con avisos (D47).
+
+### D50. Importar un CV más rápido en local: modelo ligero, contexto justo y OCR en paralelo (dic-2026)
+- **Decisión:** `IMPORT_MODEL` (por defecto `SCORE_MODEL`: `qwen2.5:7b` con Ollama, Haiku con Anthropic) convierte el CV,
+  con `max_tokens = 2500` y un `num_ctx` calculado para esa llamada (texto/3 + respuesta, mínimo 4096). El OCR baja a
+  200 dpi y lee las páginas en paralelo, un proceso de Tesseract por página. La tarea informa de cada fase y la
+  página «Mis CVs» la muestra.
+- **Por qué (tiempo):** medido en este equipo (Ollama en CPU, sin VRAM) con un CV de dos páginas: OCR 16 s → 5 s
+  (mismo texto en la prueba); conversión con `qwen2.5:14b` y contexto 8192 ~140 s → `qwen2.5:7b` y 4096 ~70-95 s. Pasar un
+  CV a JSON es copiar, no redactar: el modelo pequeño basta y `normalizar()` (D47) sigue quitando lo que no esté en el
+  texto.
+- **Descartado:** importar con Anthropic aunque el resto vaya en local (más rápido, pero el CV saldría a una API; queda
+  como opción poniendo `IMPORT_MODEL` y `LLM_PROVIDER`) y bajar a `spa` solo en el OCR (no cambia el tiempo).
+- **Cuesta:** sigue tardando más de un minuto en CPU. Si `num_ctx` cambia entre llamadas, Ollama recarga el modelo
+  (~20-30 s la primera vez tras preparar una carta con otro contexto).

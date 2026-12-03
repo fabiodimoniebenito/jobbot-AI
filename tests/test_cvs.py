@@ -143,20 +143,23 @@ def test_busqueda_solo_con_cv_confirmado(cliente, modelo):
     assert cliente.post("/api/busquedas", json=b).json()["cv_id"] == cv_id
 
 
-def _pdf_imagen(texto: str) -> bytes:
-    """PDF sin capa de texto: el texto va dibujado en una imagen, como un CV 'impreso a PDF'."""
+def _pdf_imagen(*paginas: str) -> bytes:
+    """PDF sin capa de texto: cada página es una imagen con el texto dibujado, como un CV 'impreso a PDF'."""
     from PIL import Image, ImageDraw, ImageFont
 
-    img = Image.new("RGB", (1240, 700), "white")
-    d = ImageDraw.Draw(img)
     try:
         fuente = ImageFont.truetype("arial.ttf", 34)
     except OSError:
         fuente = ImageFont.load_default(size=34)
-    for i, linea in enumerate(texto.split("\n")):
-        d.text((40, 40 + i * 60), linea, fill="black", font=fuente)
+    imgs = []
+    for texto in paginas:
+        img = Image.new("RGB", (1240, 700), "white")
+        d = ImageDraw.Draw(img)
+        for i, linea in enumerate(texto.split("\n")):
+            d.text((40, 40 + i * 60), linea, fill="black", font=fuente)
+        imgs.append(img)
     b = io.BytesIO()
-    img.save(b, format="PDF", resolution=150)
+    imgs[0].save(b, format="PDF", resolution=150, save_all=True, append_images=imgs[1:])
     return b.getvalue()
 
 
@@ -174,3 +177,31 @@ def test_pdf_de_imagen_sin_tesseract_pide_pegar_el_texto(monkeypatch):
     monkeypatch.setattr(cv_archivo.Path, "is_file", lambda self: False)
     with pytest.raises(ValueError, match="pega el texto"):
         cv_archivo.extraer_texto("cv.pdf", _pdf_imagen("x" * 5))
+
+
+def test_importar_usa_modelo_ligero_contexto_justo_e_informa(monkeypatch):
+    llamadas, fases = [], []
+    monkeypatch.setattr(servicio_cvs, "claude_json", lambda *a, **k: (llamadas.append(k), copy.deepcopy(BRUTO))[1])
+    monkeypatch.setattr(servicio_cvs.cvs, "crear", lambda *a, **k: 7)
+    r = servicio_cvs.importar_archivo("ana.txt", TEXTO_CV.encode(), informar=lambda m=None, progreso=None: fases.append(m))
+    assert r["cv_id"] == 7
+    [k] = llamadas
+    assert k["model"] == servicio_cvs.IMPORT_MODEL and k["max_tokens"] == servicio_cvs.MAX_TOKENS_IMPORT
+    assert k["num_ctx"] == 4096  # CV corto: el mínimo
+    assert any("modelo" in f for f in fases)
+
+
+def test_contexto_import_crece_con_el_cv():
+    corto = servicio_cvs.contexto_import("s" * 1000, "u" * 2000)
+    largo = servicio_cvs.contexto_import("s" * 1000, "u" * 30000)
+    assert corto == 4096 and largo > 4096 and largo % 1024 == 0
+    assert largo >= (1000 + 30000) // 3 + servicio_cvs.MAX_TOKENS_IMPORT
+
+
+@pytest.mark.skipif(not cv_archivo.disponible_ocr(), reason="Tesseract no instalado")
+def test_ocr_informa_y_lee_varias_paginas_en_paralelo():
+    pdf = _pdf_imagen(*(f"Pagina {i} con Python y PostgreSQL\nExperiencia en desarrollo backend" for i in range(2)))
+    fases = []
+    texto = cv_archivo.extraer_texto("cv.pdf", pdf, lambda m=None, progreso=None: fases.append(m))
+    assert "Pagina 0" in texto and "Pagina 1" in texto and texto.index("Pagina 0") < texto.index("Pagina 1")
+    assert any("OCR" in f for f in fases)

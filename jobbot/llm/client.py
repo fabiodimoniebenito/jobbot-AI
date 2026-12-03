@@ -6,12 +6,12 @@ import requests
 from jobbot.config import LLM_PROVIDER, MODEL, OLLAMA_NUM_CTX, OLLAMA_URL
 
 
-def _llm_text(system: str, user: str, max_tokens: int, model: str) -> str:
+def _llm_text(system: str, user: str, max_tokens: int, model: str, num_ctx: int | None = None) -> str:
     if LLM_PROVIDER == "ollama":
         r = requests.post(f"{OLLAMA_URL}/api/chat", timeout=600, json={
             "model": model, "stream": False, "format": "json",
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "options": {"num_ctx": OLLAMA_NUM_CTX, "num_predict": max_tokens, "temperature": 0.3},
+            "options": {"num_ctx": num_ctx or OLLAMA_NUM_CTX, "num_predict": max_tokens, "temperature": 0.3},
         })
         if r.status_code == 404:  # Ollama responde 404 si el modelo no está descargado
             raise ValueError(f"Ollama no tiene el modelo '{model}' ({r.text.strip()[:200]}). "
@@ -36,10 +36,12 @@ def _llm_text(system: str, user: str, max_tokens: int, model: str) -> str:
     return "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
 
 
-def claude_json(system: str, user: str, max_tokens: int = 2000, model: str | None = None) -> dict:
+def claude_json(system: str, user: str, max_tokens: int = 2000, model: str | None = None,
+                num_ctx: int | None = None) -> dict:
+    """`num_ctx` (solo Ollama): contexto de esta llamada; sin él, OLLAMA_NUM_CTX."""
     # los modelos locales fallan más el JSON: un reintento
     for intento in range(2 if LLM_PROVIDER == "ollama" else 1):
-        txt = _llm_text(system, user, max_tokens, model or MODEL)
+        txt = _llm_text(system, user, max_tokens, model or MODEL, num_ctx)
         m = re.search(r"\{.*\}", txt, re.S)
         try:
             if m:

@@ -41,6 +41,11 @@ export class CvsPage implements OnInit {
   protected borrar = signal<number | null>(null);
 
   // importar
+  /** Fase de la importación en curso (OCR, modelo...): en local puede tardar minutos y no debe parecer colgada. */
+  protected fase = computed(() => {
+    const t = this.tareas.activas().find((x) => x.tarea?.tipo === 'importar_cv')?.tarea;
+    return t ? `${t.mensajes.at(-1) ?? 'Empezando…'} (${t.progreso} %)` : null;
+  });
   protected modoTexto = signal(false);
   protected nombreNuevo = signal('');
   protected textoNuevo = signal('');

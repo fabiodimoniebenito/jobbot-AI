@@ -21,6 +21,7 @@ _DEF_MODEL, _DEF_SCORE = (("qwen2.5:14b", "qwen2.5:7b") if LLM_PROVIDER == "olla
                           else ("claude-sonnet-5-5", "claude-haiku-5-5"))
 MODEL = os.getenv("CLAUDE_MODEL", _DEF_MODEL)  # carta y CV (calidad de redacción)
 SCORE_MODEL = os.getenv("SCORE_MODEL", _DEF_SCORE)  # extracción y puntuación (barato)
+IMPORT_MODEL = os.getenv("IMPORT_MODEL", SCORE_MODEL)  # pasar un CV subido a JSON: copiar, no redactar (D50)
 MIN_SCORE = int(os.getenv("MIN_SCORE", "65"))
 MAX_DESC_CARTA = int(os.getenv("MAX_DESC_CARTA", "3500"))  # caracteres de la oferta que ve el modelo de redacción
 # Puestos que se descartan por el título sin llamar al modelo (raíces; coma para separar). Ver DECISIONES.md

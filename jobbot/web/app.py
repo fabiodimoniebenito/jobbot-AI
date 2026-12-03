@@ -266,18 +266,18 @@ def crear_cv(datos: e.CvEntrada):
 @api.post("/cvs/importar", response_model=e.TareaLanzada, status_code=202)
 def importar_cv_texto(datos: e.CvTexto):
     """El modelo convierte el texto de un CV al formato de jobbot. Queda sin confirmar. Resultado de la tarea: {cv_id, avisos}."""
-    return _tarea("importar_cv", servicio_cvs.importar, datos.nombre, datos.texto, datos.idioma)
+    return {"tarea_id": lanzar("importar_cv", servicio_cvs.importar, datos.nombre, datos.texto, datos.idioma)}
 
 
 @api.post("/cvs/importar-archivo", response_model=e.TareaLanzada, status_code=202)
 async def importar_cv_archivo(request: Request, nombre: str = Query(..., min_length=1, max_length=120)):
-    """Cuerpo = bytes del archivo (PDF con texto, DOCX o TXT, máx. 5 MB); `nombre` es el nombre del archivo."""
+    """Cuerpo = bytes del archivo (PDF, DOCX, imagen o TXT, máx. 5 MB); `nombre` es el nombre del archivo."""
     if int(request.headers.get("content-length") or 0) > cv_archivo.MAX_BYTES:
         raise ValueError("El archivo pesa más de 5 MB.")
     if cv_archivo.extension(nombre) not in cv_archivo.EXTENSIONES:
         raise ValueError("Formato no admitido: usa PDF, DOCX, imagen (PNG/JPG), TXT o pega el texto.")
     contenido = await request.body()  # el texto (y el OCR, lento) se saca dentro de la tarea, no aquí
-    return _tarea("importar_cv", servicio_cvs.importar_archivo, nombre, contenido)
+    return {"tarea_id": lanzar("importar_cv", servicio_cvs.importar_archivo, nombre, contenido)}
 
 
 @api.get("/cvs/{cv_id}", response_model=e.CvDetalle)
