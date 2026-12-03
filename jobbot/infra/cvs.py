@@ -109,8 +109,9 @@ def borrar(cv_id: int):
             con.execute("UPDATE cvs SET por_defecto = 1 WHERE origen = 'maestro'")
 
 
-def para_preparar(cv_id: int | None) -> tuple[int, dict]:
-    """(id, datos) del CV con el que preparar una oferta: el elegido, o el predeterminado. Solo confirmados."""
+def para_preparar(cv_id: int | None) -> dict:
+    """Fila del CV (id, datos, idioma...) con el que preparar una oferta: el elegido, o el predeterminado.
+    Solo confirmados."""
     if cv_id is None:
         with db.lectura() as con:
             fila = con.execute("SELECT id FROM cvs WHERE por_defecto = 1 AND confirmado = 1").fetchone()
@@ -125,4 +126,4 @@ def para_preparar(cv_id: int | None) -> tuple[int, dict]:
     cv = obtener(cv_id)
     if not cv["confirmado"]:
         raise ValueError(f'El CV "{cv["nombre"]}" no está confirmado: revísalo y confírmalo antes de usarlo.')
-    return cv["id"], cv["datos"]
+    return cv

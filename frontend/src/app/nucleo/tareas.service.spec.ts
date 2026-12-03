@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { Api } from '../api/api';
-import { TareasService, mensajeError } from './tareas.service';
+import { TareaCancelada, TareasService, mensajeError } from './tareas.service';
 
 describe('TareasService', () => {
   let estados: string[];
@@ -32,6 +32,15 @@ describe('TareasService', () => {
     api.invoke = async () => ({ id: 7, estado: 'error', error: 'Falta la clave de Adzuna', mensajes: [] });
     const servicio = TestBed.inject(TareasService);
     await expect(servicio.seguir('Radar', Promise.resolve({ tarea_id: 7 }), 1)).rejects.toThrow('Falta la clave');
+  });
+
+  it('distingue una tarea cancelada de un error y la quita de las activas', async () => {
+    estados = ['en_curso', 'cancelada'];
+    const servicio = TestBed.inject(TareasService);
+    await expect(servicio.seguir('Adaptación', Promise.resolve({ tarea_id: 7 }), 1)).rejects.toBeInstanceOf(
+      TareaCancelada,
+    );
+    expect(servicio.activas()).toEqual([]);
   });
 });
 

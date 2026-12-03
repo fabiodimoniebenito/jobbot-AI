@@ -27,11 +27,19 @@ export class TareasService {
         this.activas.update((t) => t.map((x) => (x.id === tarea_id ? { ...x, tarea } : x)));
         if (tarea.estado === 'hecha') return tarea;
         if (tarea.estado === 'error') throw new Error(tarea.error || `${titulo}: ha fallado`);
+        if (tarea.estado === 'cancelada') throw new TareaCancelada(titulo);
         await new Promise((r) => setTimeout(r, cadaMs));
       }
     } finally {
       this.activas.update((t) => t.filter((x) => x.id !== tarea_id));
     }
+  }
+}
+
+/** La tarea la canceló el usuario: no es un error que haya que enseñar como tal. */
+export class TareaCancelada extends Error {
+  constructor(titulo: string) {
+    super(`${titulo}: cancelada`);
   }
 }
 

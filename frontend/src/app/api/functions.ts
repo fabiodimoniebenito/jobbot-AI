@@ -49,6 +49,8 @@ export type { Scan$Params as Scan$Params } from './fn/operations/scan';
 export { scan as scan } from './fn/operations/scan';
 export type { VerTarea$Params as VerTarea$Params } from './fn/operations/ver-tarea';
 export { verTarea as verTarea } from './fn/operations/ver-tarea';
+export type { CancelarTarea$Params as CancelarTarea$Params } from './fn/operations/cancelar-tarea';
+export { cancelarTarea as cancelarTarea } from './fn/operations/cancelar-tarea';
 export type { ListarCvs$Params as ListarCvs$Params } from './fn/operations/listar-cvs';
 export { listarCvs as listarCvs } from './fn/operations/listar-cvs';
 export type { CrearCv$Params as CrearCv$Params } from './fn/operations/crear-cv';
@@ -67,3 +69,7 @@ export type { ConfirmarCv$Params as ConfirmarCv$Params } from './fn/operations/c
 export { confirmarCv as confirmarCv } from './fn/operations/confirmar-cv';
 export type { CvPredeterminado$Params as CvPredeterminado$Params } from './fn/operations/cv-predeterminado';
 export { cvPredeterminado as cvPredeterminado } from './fn/operations/cv-predeterminado';
+export type { AdaptarRapido$Params as AdaptarRapido$Params } from './fn/operations/adaptar-rapido';
+export { adaptarRapido as adaptarRapido } from './fn/operations/adaptar-rapido';
+export type { CvRapidoPdf$Params as CvRapidoPdf$Params } from './fn/operations/cv-rapido-pdf';
+export { cvRapidoPdf as cvRapidoPdf } from './fn/operations/cv-rapido-pdf';

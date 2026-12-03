@@ -13,7 +13,7 @@ from jobbot.domain.cv import CV
 from jobbot.infra import busquedas, cv_archivo, cvs, db, storage, tareas
 from jobbot.infra.fuentes import adzuna
 from jobbot.infra.gmail import scan_gmail
-from jobbot.services import acciones, pipeline, radar
+from jobbot.services import acciones, pipeline, radar, rapido
 from jobbot.services import cvs as servicio_cvs
 from jobbot.services.tareas import lanzar
 from jobbot.web import esquemas as e
@@ -252,6 +252,13 @@ def ver_tarea(tarea_id: int):
     return tareas.obtener(tarea_id)
 
 
+@api.post("/tareas/{tarea_id}/cancelar", response_model=e.Tarea)
+def cancelar_tarea(tarea_id: int):
+    """Cancela una adaptación rápida o una importación de CV. Se detiene antes del siguiente paso; una llamada al modelo
+    que ya esté en marcha termina igualmente, pero su resultado se descarta (D52)."""
+    return tareas.cancelar(tarea_id)
+
+
 @api.get("/cvs", response_model=list[e.CvResumen])
 def listar_cvs():
     return cvs.listar()
@@ -305,6 +312,23 @@ def cv_predeterminado(cv_id: int):
 @api.delete("/cvs/{cv_id}", status_code=204)
 def borrar_cv(cv_id: int):
     cvs.borrar(cv_id)
+
+
+# --- adaptación rápida (D51) --------------------------------------------------------------------------------------
+
+@api.post("/adaptar-rapido", response_model=e.TareaLanzada, status_code=202)
+def adaptar_rapido(datos: e.AdaptacionRapida):
+    """CV + oferta -> carta, CV en PDF y huecos, sin guardar la oferta ni el CV. El resultado de la tarea tiene la forma
+    de `ResultadoRapido`; el PDF se descarga en /api/adaptar-rapido/{id}/cv.pdf."""
+    if datos.cv_id is not None:
+        cvs.para_preparar(datos.cv_id)  # 404/400 antes de lanzar la tarea
+    return {"tarea_id": lanzar("adaptar_rapido", rapido.adaptar, **datos.model_dump())}
+
+
+@api.get("/adaptar-rapido/{ident}/cv.pdf")
+def cv_rapido_pdf(ident: str):
+    ruta = rapido.pdf(ident)
+    return FileResponse(ruta, media_type="application/pdf", filename=ruta.name)
 
 
 app.include_router(api)

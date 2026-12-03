@@ -406,3 +406,43 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   como opción poniendo `IMPORT_MODEL` y `LLM_PROVIDER`) y bajar a `spa` solo en el OCR (no cambia el tiempo).
 - **Cuesta:** sigue tardando más de un minuto en CPU. Si `num_ctx` cambia entre llamadas, Ollama recarga el modelo
   (~20-30 s la primera vez tras preparar una carta con otro contexto).
+
+### D51. Adaptación rápida: CV + oferta sin pasar por el radar (dic-2026)
+- **Decisión:** `POST /api/adaptar-rapido` (tarea) con un CV confirmado (`cv_id`) **o** el texto de un CV, y la oferta
+  (texto o URL); empresa y puesto opcionales. Devuelve carta, huecos, avisos y competencias destacadas; el PDF queda en
+  `data/salidas/rapido/<id>/` y se descarga en `/api/adaptar-rapido/{id}/cv.pdf` (id comprobado con una regex). La
+  oferta no se guarda en `ofertas` ni el CV pegado en `cvs`. `pipeline.generar()` es la misma generación que
+  `preparar`, con los mismos filtros anti-invención.
+- **Por qué:** sirve para probar jobbot o para una oferta suelta sin configurar búsquedas ni CVs (PLAN_WEB 2.5).
+  Un CV pegado no lo ha revisado nadie (D29): se permite porque no se guarda ni se envía nada, pero el resultado lleva
+  `cv_revisado = false`, los avisos de `normalizar()` (D47) y un aviso visible para que se compruebe el PDF.
+- **Además:** `SYSTEM_TAILOR` deja de suponer que el candidato es el del CV maestro y que el CV está en español: el
+  nombre sale del CV y la frase del perfil se escribe en el idioma del CV (columna `idioma`). Sin esto, preparar con otro
+  CV (D46) escribía la carta en nombre equivocado.
+- **Descartado:** obligar a importar y confirmar el CV antes (más seguro, pero contradice "sin configurar nada") y
+  puntuar la oferta (otra llamada al modelo; aquí la pregunta es cómo presentarse, no si encaja).
+- **Cuesta:** con un CV pegado son dos llamadas al modelo (convertir + redactar): en local, varios minutos. Las carpetas
+  de `data/salidas/rapido/` no se borran solas.
+
+### D52. Cancelar la adaptación rápida (cancelación cooperativa) y su optimización pendiente (dic-2026)
+- **Decisión:** `POST /api/tareas/{id}/cancelar` marca la tarea como `cancelada` al momento y la interfaz libera el
+  formulario. El hilo no se puede matar en Python: se detiene en su siguiente `informar()` (que lanza
+  `tareas.Cancelada`), es decir, antes del siguiente paso. `_cerrar()` solo cierra una tarea `en_curso`, así que un
+  resultado que llegue después de cancelar se descarta. Solo se cancelan `adaptar_rapido` e `importar_cv`
+  (`tareas.CANCELABLES`): cortar el radar o el scan de Gmail a medias podría dejar un lote a medio guardar.
+- **Por qué:** con Ollama en CPU una adaptación con CV pegado tarda varios minutos (D50) y el usuario tiene que poder
+  rendirse sin esperar ni recargar.
+- **Descartado:** matar el hilo o lanzar la tarea en un proceso aparte para poder terminarlo (más complejo, y un proceso
+  muerto a mitad de una escritura en SQLite es peor que esperar).
+- **Cuesta:** la llamada al modelo que ya está en marcha **sigue hasta terminar** (Ollama sigue ocupando la CPU) y su
+  resultado se tira; si se cancela durante la redacción, la carpeta de `data/salidas/rapido/` puede quedar creada.
+- **Pendiente (optimización de la adaptación rápida):**
+  1. Cortar de verdad la llamada al modelo: con Ollama, `stream: true` y cerrar la conexión al cancelar (Ollama aborta
+     la generación al cerrarse la petición); con Anthropic, cerrar el stream.
+  2. Con un CV pegado son dos llamadas (convertir + redactar): juntarlas en una sola para CVs cortos, o cachear la
+     conversión por huella del texto para no repetirla si se adapta el mismo CV a varias ofertas.
+  3. Que el modelo de redacción no recargue el contexto: usar el mismo `num_ctx` en conversión y redacción, porque Ollama
+     recarga el modelo si cambia (~20-30 s, D50).
+  4. Limpiar `data/salidas/rapido/`: borrar las adaptaciones de más de N días (con confirmación o configurable, porque
+     son archivos del usuario).
+  5. Medir con Ollama real y un CV de verdad antes de elegir; hoy solo hay medidas con CVs ficticios.

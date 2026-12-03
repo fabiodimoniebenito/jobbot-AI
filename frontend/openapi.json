@@ -1033,6 +1033,46 @@
         }
       }
     },
+    "/api/tareas/{tarea_id}/cancelar": {
+      "post": {
+        "summary": "Cancelar Tarea",
+        "description": "Cancela una adaptación rápida o una importación de CV. Se detiene antes del siguiente paso; una llamada al modelo\nque ya esté en marcha termina igualmente, pero su resultado se descarta (D52).",
+        "operationId": "cancelar_tarea",
+        "parameters": [
+          {
+            "name": "tarea_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Tarea Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tarea"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cvs": {
       "get": {
         "summary": "Listar Cvs",
@@ -1134,7 +1174,7 @@
     "/api/cvs/importar-archivo": {
       "post": {
         "summary": "Importar Cv Archivo",
-        "description": "Cuerpo = bytes del archivo (PDF con texto, DOCX o TXT, máx. 5 MB); `nombre` es el nombre del archivo.",
+        "description": "Cuerpo = bytes del archivo (PDF, DOCX, imagen o TXT, máx. 5 MB); `nombre` es el nombre del archivo.",
         "operationId": "importar_cv_archivo",
         "parameters": [
           {
@@ -1368,10 +1408,170 @@
           }
         }
       }
+    },
+    "/api/adaptar-rapido": {
+      "post": {
+        "summary": "Adaptar Rapido",
+        "description": "CV + oferta -> carta, CV en PDF y huecos, sin guardar la oferta ni el CV. El resultado de la tarea tiene la forma\nde `ResultadoRapido`; el PDF se descarga en /api/adaptar-rapido/{id}/cv.pdf.",
+        "operationId": "adaptar_rapido",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdaptacionRapida"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/adaptar-rapido/{ident}/cv.pdf": {
+      "get": {
+        "summary": "Cv Rapido Pdf",
+        "operationId": "cv_rapido_pdf",
+        "parameters": [
+          {
+            "name": "ident",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ident"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AdaptacionRapida": {
+        "properties": {
+          "cv_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cv Id"
+          },
+          "texto_cv": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30000,
+                "minLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texto Cv"
+          },
+          "idioma_cv": {
+            "type": "string",
+            "maxLength": 5,
+            "title": "Idioma Cv",
+            "default": "es"
+          },
+          "oferta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oferta"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "empresa": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Empresa"
+          },
+          "puesto": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Puesto"
+          }
+        },
+        "type": "object",
+        "title": "AdaptacionRapida",
+        "description": "Un CV (uno tuyo confirmado o su texto) y una oferta (texto o URL). No se guarda nada en el radar (D51)."
+      },
       "Busqueda": {
         "properties": {
           "nombre": {
@@ -2769,6 +2969,66 @@
           "lon"
         ],
         "title": "Zona"
+      },
+      "ResultadoRapido": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "carta": {
+            "title": "Carta",
+            "type": "string"
+          },
+          "idioma": {
+            "title": "Idioma",
+            "type": "string"
+          },
+          "huecos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Huecos",
+            "type": "array"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "competencias": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Competencias",
+            "type": "array"
+          },
+          "adyacentes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Adyacentes",
+            "type": "array"
+          },
+          "cv_revisado": {
+            "title": "Cv Revisado",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "carta",
+          "idioma",
+          "huecos",
+          "avisos",
+          "competencias",
+          "adyacentes",
+          "cv_revisado"
+        ],
+        "title": "ResultadoRapido",
+        "type": "object"
       }
     }
   }

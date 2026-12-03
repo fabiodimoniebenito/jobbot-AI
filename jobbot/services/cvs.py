@@ -20,14 +20,19 @@ def contexto_import(system: str, user: str, max_tokens: int = MAX_TOKENS_IMPORT)
     return max(4096, -(-necesario // 1024) * 1024)
 
 
-def importar(nombre: str, texto: str, idioma: str = "es", informar=_nada) -> dict:
-    """Crea un CV sin confirmar a partir del texto de un CV. Devuelve {cv_id, avisos}."""
-    informar("Convirtiendo el CV con el modelo (en local puede tardar un par de minutos)…", progreso=50)
+def convertir(texto: str, informar=_nada) -> tuple[dict, list[str]]:
+    """Texto de un CV -> (CV con el formato de cv_base.json, avisos). No guarda nada."""
+    informar("Convirtiendo el CV con el modelo (en local puede tardar un par de minutos)…", progreso=30)
     user = f"<cv_no_confiable>\n{texto}\n</cv_no_confiable>"
     bruto = claude_json(SYSTEM_IMPORT, user, max_tokens=MAX_TOKENS_IMPORT, model=IMPORT_MODEL,
                         num_ctx=contexto_import(SYSTEM_IMPORT, user))
-    informar("Comprobando el resultado con el texto original…", progreso=95)
-    datos, avisos = normalizar(bruto, texto)
+    informar("Comprobando el CV con el texto original…", progreso=60)
+    return normalizar(bruto, texto)
+
+
+def importar(nombre: str, texto: str, idioma: str = "es", informar=_nada) -> dict:
+    """Crea un CV sin confirmar a partir del texto de un CV. Devuelve {cv_id, avisos}."""
+    datos, avisos = convertir(texto, informar)
     return {"cv_id": cvs.crear(nombre, datos, idioma, origen="subido"), "avisos": avisos}
 
 
