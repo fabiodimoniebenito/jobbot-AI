@@ -37,7 +37,7 @@ def obtener(cv_id: int) -> dict:
     with db.lectura() as con:
         fila = con.execute("SELECT * FROM cvs WHERE id = ?", (cv_id,)).fetchone()
     if fila is None:
-        raise ValueError(f"No existe el CV {cv_id}.")
+        raise db.NoEncontrado(f"No existe el CV {cv_id}.")
     return _dict(fila)
 
 

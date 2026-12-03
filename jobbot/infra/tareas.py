@@ -40,7 +40,7 @@ def obtener(tarea_id: int) -> dict:
     with db.lectura() as con:
         fila = con.execute("SELECT * FROM tareas WHERE id = ?", (tarea_id,)).fetchone()
     if fila is None:
-        raise ValueError(f"No existe la tarea {tarea_id}.")
+        raise db.NoEncontrado(f"No existe la tarea {tarea_id}.")
     d = dict(fila)
     d["mensajes"] = json.loads(d["mensajes"])
     d["resultado"] = json.loads(d["resultado"]) if d["resultado"] else None

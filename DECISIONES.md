@@ -267,3 +267,37 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   Cada borrador guarda `cv_id`.
 - **Por qué:** prepara D29 (varios CVs) sin romper la CLI, que sigue leyendo el archivo; y deja constancia de con qué CV
   se preparó cada candidatura.
+
+---
+
+## Fase W1 (API y radar)
+
+### D36. La API solo escucha en 127.0.0.1 hasta que haya login (dic-2026)
+- **Decisión:** `py jobbot.py web` arranca FastAPI en `127.0.0.1` sin opción de cambiar el host. Sin autenticación hasta
+  W5.
+- **Por qué:** la API puede enviar correos (con confirmación) y lee CV, cartas y ofertas; expuesta en la red local o en
+  internet sin login sería un agujero. Limitarla a este equipo cuesta cero y se quita cuando llegue el login.
+
+### D37. Deduplicar el radar por (fuente, id externo) y huella sin parámetros de seguimiento (dic-2026)
+- **Decisión:** una oferta de Adzuna ya guardada se reconoce por `fuente + id_externo`; además, su URL se guarda sin la
+  query (`?se=…&utm_…`), que cambia en cada llamada, para que la huella sea estable.
+- **Por qué:** sin esto, cada ejecución del radar volvería a guardar las mismas ofertas como nuevas.
+
+### D38. Estado `nueva` y guardado por lotes para el radar (dic-2026)
+- **Decisión:** lo que trae el radar entra como `nueva` (vista, sin analizar), con el encaje rápido y sus razones en
+  `motivo`. Se guarda en una sola transacción y se regenera `ofertas.html` una vez por búsqueda, sin escribir
+  `registro.csv`.
+- **Por qué (tiempo):** guardar una a una cientos de ofertas regeneraba el HTML cientos de veces; y `registro.csv` es el
+  historial de eventos (enviada, descartada…), no un volcado del radar.
+- **Analizar:** `pipeline.analizar()` puntúa con el modelo una oferta guardada y la clasifica como `scan` (apta / falta
+  descripción / descartada), conservando lo que dice la fuente (empresa, enlace, coordenadas…).
+
+### D39. No guardar salarios estimados como si fueran de la oferta (dic-2026)
+- **Decisión:** si Adzuna marca el salario como estimado (`salary_is_predicted`), no se guarda.
+- **Por qué:** sería mostrar como dato de la empresa algo que es una predicción de un tercero.
+
+### D40. Errores de la API: 404 / 400 / 422 / 502, y tareas que no tumban el servidor (dic-2026)
+- **Decisión:** `db.NoEncontrado` → 404; `ValueError` → 400; validación de Pydantic → 422; fallo de Adzuna → 502. Las
+  tareas en segundo plano capturan también `SystemExit` (p. ej. faltan credenciales de Gmail) y quedan en `error`.
+- **Por qué:** la interfaz necesita distinguir "no existe" de "dato mal puesto" y de "el servicio externo falló"; y un
+  `sys.exit` pensado para la CLI no puede matar el hilo sin dejar rastro.

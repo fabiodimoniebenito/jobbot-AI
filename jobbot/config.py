@@ -27,6 +27,14 @@ _EXCLUIR = ("camarer, cociner, ayudante de cocina, dependient, cajer, reponedor,
 EXCLUIR_TITULOS_DEFECTO = [x.strip() for x in _EXCLUIR.split(",") if x.strip()]
 EXCLUIR_TITULOS = [x.strip().lower() for x in os.getenv("EXCLUIR_TITULOS", _EXCLUIR).split(",") if x.strip()]
 
+# Radar (docs/PLAN_WEB.md): clave gratuita de developer.adzuna.com, de cada usuario (D26)
+ADZUNA_APP_ID = os.getenv("ADZUNA_APP_ID", "")
+ADZUNA_APP_KEY = os.getenv("ADZUNA_APP_KEY", "")
+# Geocodificación por ciudad con caché (D28). Política de uso de Nominatim: máx. 1 petición/s, sin consultas masivas,
+# User-Agent propio: https://operations.osmfoundation.org/policies/nominatim/
+GEOCODER_URL = os.getenv("GEOCODER_URL", "https://nominatim.openstreetmap.org/search")
+GEOCODER_USER_AGENT = os.getenv("GEOCODER_USER_AGENT", "jobbot/0.1 (+https://github.com/fabiodimoniebenito/jobbot-AI)")
+
 DATA_DIR = BASE / "data"
 OUT_DIR = DATA_DIR / "salidas"
 DB_FILE = DATA_DIR / "jobbot.db"  # ofertas, borradores y huellas

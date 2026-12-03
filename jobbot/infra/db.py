@@ -116,6 +116,10 @@ MIGRACIONES = [
 VERSION = len(MIGRACIONES)
 
 
+class NoEncontrado(ValueError):
+    """Lo buscado no existe (la API lo traduce a 404)."""
+
+
 def conectar() -> sqlite3.Connection:
     DB_FILE.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(DB_FILE, timeout=60, isolation_level=None)  # transacciones explícitas
