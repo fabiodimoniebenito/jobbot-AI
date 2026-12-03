@@ -1,0 +1,241 @@
+"""API REST de jobbot (FastAPI). Solo escucha en 127.0.0.1 hasta que haya login (W5, D36).
+
+Arranque: `py jobbot.py web` y documentación interactiva en http://127.0.0.1:8000/docs
+"""
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import APIRouter, FastAPI, Query, Request
+from fastapi.responses import FileResponse, JSONResponse
+
+from jobbot.config import LLM_PROVIDER, OUT_DIR
+from jobbot.domain.cv import CV
+from jobbot.infra import busquedas, cvs, db, storage, tareas
+from jobbot.infra.fuentes import adzuna
+from jobbot.infra.gmail import scan_gmail
+from jobbot.services import acciones, pipeline, radar
+from jobbot.services.tareas import lanzar
+from jobbot.web import esquemas as e
+
+
+@asynccontextmanager
+async def _vida(app: FastAPI):
+    tareas.cerrar_interrumpidas()
+    cvs.sincronizar_maestro(CV)
+    yield
+
+
+app = FastAPI(title="jobbot", version="0.1", lifespan=_vida,
+              description="Radar de ofertas, análisis y candidaturas. Nada se envía sin confirmación explícita.")
+api = APIRouter(prefix="/api")
+
+
+@app.exception_handler(db.NoEncontrado)
+async def _no_encontrado(request: Request, ex: db.NoEncontrado):
+    return JSONResponse(status_code=404, content={"detail": str(ex)})
+
+
+@app.exception_handler(ValueError)
+async def _invalido(request: Request, ex: ValueError):
+    return JSONResponse(status_code=400, content={"detail": str(ex)})
+
+
+@app.exception_handler(adzuna.AdzunaError)
+async def _adzuna(request: Request, ex: adzuna.AdzunaError):
+    return JSONResponse(status_code=502, content={"detail": str(ex)})
+
+
+# --- conversiones -------------------------------------------------------------------------------------------------
+
+def _resumen(o: dict) -> dict:
+    remoto = o.get("remoto")
+    return {**o, "id": o["huella"][:8], "tiene_borrador": bool(o.get("pdf")),
+            "remoto": None if remoto is None else bool(remoto),
+            "analizada": None if o.get("analizada") is None else bool(o["analizada"])}
+
+
+def _detalle(o: dict) -> dict:
+    return {**_resumen(o), "carta": acciones.carta_actual(o) if o.get("pdf") else o.get("carta")}
+
+
+def _bbox(texto: str | None) -> tuple[float, float, float, float] | None:
+    if not texto:
+        return None
+    try:
+        oeste, sur, este, norte = (float(x) for x in texto.split(","))
+    except ValueError:
+        raise ValueError("bbox debe ser 'oeste,sur,este,norte' en grados.") from None
+    return oeste, sur, este, norte
+
+
+def _tarea(tipo: str, funcion, *args) -> dict:
+    return {"tarea_id": lanzar(tipo, lambda *a, informar: funcion(*a), *args)}
+
+
+# --- general ------------------------------------------------------------------------------------------------------
+
+@api.get("/salud", response_model=e.Salud)
+def salud():
+    return {"ofertas": storage.consultar(limite=1)[1], "proveedor_modelo": LLM_PROVIDER,
+            "adzuna_configurada": adzuna.configurada()}
+
+
+# --- ofertas ------------------------------------------------------------------------------------------------------
+
+@api.get("/ofertas", response_model=e.PaginaOfertas)
+def listar_ofertas(estado: str | None = None, q: str | None = None, min_encaje: int | None = Query(None, ge=0, le=100),
+                   fuente: str | None = None, busqueda_id: int | None = None,
+                   bbox: str | None = Query(None, description="oeste,sur,este,norte"),
+                   orden: str = Query("fecha", pattern="^(fecha|puntuacion|encaje)$"),
+                   limite: int = Query(100, ge=1, le=500), desplazamiento: int = Query(0, ge=0)):
+    filas, total = storage.consultar(estado, q, min_encaje, fuente, busqueda_id, _bbox(bbox), orden, limite,
+                                     desplazamiento)
+    return {"total": total, "elementos": [_resumen(o) for o in filas]}
+
+
+@api.get("/ofertas/{ident}", response_model=e.OfertaDetalle)
+def ver_oferta(ident: str):
+    return _detalle(storage.buscar(ident))
+
+
+@api.post("/ofertas", response_model=e.TareaLanzada, status_code=202)
+def anadir_oferta(datos: e.OfertaNueva):
+    """Analiza una oferta suelta (como `add`, pero sin preparar la carta: eso es /preparar)."""
+    if datos.url:
+        from jobbot.infra.web import fetch_page
+
+        def leer_y_procesar(url):
+            texto = fetch_page(url)
+            if not texto:
+                raise ValueError("No pude leer esa web (suelen bloquearlo): pega el texto de la oferta.")
+            pipeline.process_text(f"URL: {url}\n\n{texto}", "web", origen="manual")
+        return _tarea("anadir", leer_y_procesar, datos.url)
+    return _tarea("anadir", lambda t: pipeline.process_text(t, "web", origen="manual"), datos.texto)
+
+
+@api.post("/ofertas/{ident}/analizar", response_model=e.TareaLanzada, status_code=202)
+def analizar_oferta(ident: str):
+    o = storage.buscar(ident)  # 404 antes de lanzar la tarea
+    return _tarea("analizar", lambda h: {"estado": pipeline.analizar(h)["estado"]}, o["huella"])
+
+
+@api.post("/ofertas/{ident}/descripcion", response_model=e.TareaLanzada, status_code=202)
+def completar_oferta(ident: str, datos: e.OfertaNueva):
+    o = storage.buscar(ident)
+    texto = datos.texto
+    if datos.url:
+        from jobbot.infra.web import fetch_page
+        texto = fetch_page(datos.url) or ""
+        if not texto:
+            raise ValueError("No pude leer esa web: pega el texto de la oferta.")
+    return _tarea("completar", pipeline.completar, o["huella"], texto)
+
+
+@api.post("/ofertas/{ident}/preparar", response_model=e.TareaLanzada, status_code=202)
+def preparar_oferta(ident: str):
+    o = storage.buscar(ident)
+    return _tarea("preparar", pipeline.preparar, o["huella"])
+
+
+@api.put("/ofertas/{ident}/carta", response_model=e.OfertaDetalle)
+def guardar_carta(ident: str, datos: e.Carta):
+    return _detalle(storage.buscar(acciones.guardar_carta(ident, datos.texto)["huella"]))
+
+
+@api.post("/ofertas/{ident}/estado", response_model=e.OfertaDetalle)
+def cambiar_estado(ident: str, datos: e.CambioEstado):
+    o = acciones.descartar(ident) if datos.accion == "descartar" else acciones.enviada_a_mano(ident)
+    return _detalle(storage.buscar(o["huella"]))
+
+
+@api.post("/ofertas/{ident}/enviar", response_model=e.OfertaDetalle)
+def enviar(ident: str, datos: e.Envio):
+    """Envía la candidatura por email. Solo con `{"confirmar": true}` (D2, D34)."""
+    o = acciones.enviar(ident, confirmar=datos.confirmar)
+    return _detalle(storage.buscar(o["huella"]))
+
+
+@api.get("/ofertas/{ident}/cv.pdf")
+def cv_pdf(ident: str):
+    o = storage.buscar(ident)
+    if not o.get("pdf"):
+        raise db.NoEncontrado("Esta oferta no tiene CV preparado.")
+    ruta = Path(o["pdf"]).resolve()
+    if not ruta.is_relative_to(OUT_DIR.resolve()) or not ruta.exists():  # solo PDFs de data/salidas
+        raise db.NoEncontrado("No encuentro el PDF de esta oferta.")
+    return FileResponse(ruta, media_type="application/pdf", filename=ruta.name)
+
+
+# --- radar --------------------------------------------------------------------------------------------------------
+
+@api.get("/busquedas", response_model=list[e.Busqueda])
+def listar_busquedas():
+    return busquedas.listar()
+
+
+@api.post("/busquedas", response_model=e.Busqueda, status_code=201)
+def crear_busqueda(datos: e.BusquedaEntrada):
+    return busquedas.obtener(busquedas.crear(datos.model_dump()))
+
+
+@api.get("/busquedas/{busqueda_id}", response_model=e.Busqueda)
+def ver_busqueda(busqueda_id: int):
+    return busquedas.obtener(busqueda_id)
+
+
+@api.patch("/busquedas/{busqueda_id}", response_model=e.Busqueda)
+def cambiar_busqueda(busqueda_id: int, datos: e.BusquedaCambio):
+    return busquedas.actualizar(busqueda_id, datos.model_dump(exclude_unset=True))
+
+
+@api.delete("/busquedas/{busqueda_id}", status_code=204)
+def borrar_busqueda(busqueda_id: int):
+    busquedas.borrar(busqueda_id)
+
+
+@api.post("/busquedas/{busqueda_id}/ejecutar", response_model=e.TareaLanzada, status_code=202)
+def ejecutar_busqueda(busqueda_id: int):
+    busquedas.obtener(busqueda_id)
+    return {"tarea_id": lanzar("radar", lambda i, informar: radar.ejecutar_busqueda(i, informar), busqueda_id)}
+
+
+@api.post("/radar/ejecutar", response_model=e.TareaLanzada, status_code=202)
+def ejecutar_radar():
+    return {"tarea_id": lanzar("radar", lambda informar: radar.ejecutar_activas(informar))}
+
+
+@api.post("/radar/ubicar", response_model=e.TareaLanzada, status_code=202)
+def ubicar():
+    return {"tarea_id": lanzar("ubicar", lambda informar: radar.ubicar(informar=informar))}
+
+
+@api.get("/radar/resumen", response_model=e.ResumenRadar)
+def resumen_radar(bbox: str | None = Query(None, description="oeste,sur,este,norte")):
+    return {"zonas": storage.resumen_por_ciudad(_bbox(bbox)), "remotas": storage.contar_remotas()}
+
+
+# --- otras herramientas -------------------------------------------------------------------------------------------
+
+@api.post("/fuentes/gmail/scan", response_model=e.TareaLanzada, status_code=202)
+def scan():
+    """El `scan` de siempre (alertas de Gmail), como herramienta opcional (D24)."""
+    procesar = lambda texto, asunto, tarjetas: pipeline.process_text(texto, asunto, tarjetas, origen="gmail")  # noqa: E731
+    return _tarea("gmail", scan_gmail, procesar)
+
+
+@api.get("/tareas/{tarea_id}", response_model=e.Tarea)
+def ver_tarea(tarea_id: int):
+    return tareas.obtener(tarea_id)
+
+
+@api.get("/cvs", response_model=list[e.CvResumen])
+def listar_cvs():
+    return cvs.listar()
+
+
+app.include_router(api)
+
+
+@app.get("/", include_in_schema=False)
+def inicio():
+    return {"jobbot": "API en /api; documentación en /docs. La interfaz llega en la fase W2."}

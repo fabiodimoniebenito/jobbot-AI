@@ -1,0 +1,159 @@
+"""Modelos de entrada y salida de la API (de aquí sale el OpenAPI y, en W2, el cliente de Angular: D19)."""
+from typing import Literal
+
+from pydantic import BaseModel, Field, StrictBool, field_validator, model_validator
+
+from jobbot.infra.fuentes.adzuna import PAISES
+
+
+class OfertaResumen(BaseModel):
+    huella: str
+    id: str  # los 8 primeros caracteres de la huella (los que enseña la CLI)
+    fecha: str
+    empresa: str
+    puesto: str
+    ubicacion: str
+    ciudad: str | None = None
+    pais: str | None = None
+    lat: float | None = None
+    lon: float | None = None
+    remoto: bool | None = None
+    url: str
+    estado: str
+    puntuacion: int | None = None
+    encaje_rapido: int | None = None
+    analizada: bool | None = None
+    info: str | None = None
+    fuente: str | None = None
+    busqueda_id: int | None = None
+    salario_min: float | None = None
+    salario_max: float | None = None
+    publicada: str | None = None
+    tiene_borrador: bool
+
+
+class OfertaDetalle(OfertaResumen):
+    motivo: str
+    detalle: str
+    descripcion: str | None = None
+    huecos: list[str]
+    avisos: list[str]
+    carta: str | None = None
+    email_contacto: str | None = None
+    idioma: str | None = None
+    competencias: list[str]
+    adyacentes: list[str]
+    cv_id: int | None = None
+    seniority: str | None = None
+    anios_requeridos: int | str | None = None
+    carpeta: str
+
+
+class PaginaOfertas(BaseModel):
+    total: int
+    elementos: list[OfertaResumen]
+
+
+class OfertaNueva(BaseModel):
+    """Una oferta suelta: su URL o su texto."""
+    url: str | None = None
+    texto: str | None = Field(None, max_length=30000)
+
+    @model_validator(mode="after")
+    def una_de_dos(self):
+        if bool(self.url) == bool(self.texto):
+            raise ValueError("Indica la URL o el texto de la oferta (solo uno).")
+        if self.url and not self.url.startswith(("http://", "https://")):
+            raise ValueError("La URL debe empezar por http:// o https://.")
+        return self
+
+
+class Carta(BaseModel):
+    texto: str = Field(min_length=1, max_length=10000)
+
+
+class CambioEstado(BaseModel):
+    accion: Literal["descartar", "enviada_a_mano"]
+
+
+class Envio(BaseModel):
+    # StrictBool: solo vale el booleano true, no "true", 1 ni "si" (D34)
+    confirmar: StrictBool
+
+
+class BusquedaCambio(BaseModel):
+    nombre: str | None = Field(None, min_length=1, max_length=80)
+    palabras: str | None = Field(None, min_length=1, max_length=200)
+    lugar: str | None = Field(None, max_length=120)
+    pais: str | None = None
+    radio_km: int | None = Field(None, ge=0, le=200)
+    remoto: bool | None = None
+    fuentes: list[Literal["adzuna"]] | None = None
+    cv_id: int | None = None
+    activa: bool | None = None
+
+    @field_validator("pais")
+    @classmethod
+    def pais_valido(cls, v):
+        if v is not None and v.lower() not in PAISES:
+            raise ValueError(f"País no disponible en Adzuna. Países: {', '.join(sorted(PAISES))}.")
+        return v.lower() if v else v
+
+
+class BusquedaEntrada(BusquedaCambio):
+    nombre: str = Field(min_length=1, max_length=80)
+    palabras: str = Field(min_length=1, max_length=200)
+    pais: str = "es"
+    remoto: bool = False
+    fuentes: list[Literal["adzuna"]] = ["adzuna"]
+    activa: bool = True
+
+
+class Busqueda(BusquedaEntrada):
+    id: int
+    ultima_ejecucion: str | None = None
+    creada: str
+
+
+class TareaLanzada(BaseModel):
+    tarea_id: int
+
+
+class Tarea(BaseModel):
+    id: int
+    tipo: str
+    estado: str
+    progreso: int
+    mensajes: list[str]
+    resultado: dict | list | None = None
+    error: str | None = None
+    creada: str
+    actualizada: str
+
+
+class CvResumen(BaseModel):
+    id: int
+    nombre: str
+    idioma: str
+    origen: str
+    confirmado: bool
+    por_defecto: bool
+
+
+class Zona(BaseModel):
+    zona: str
+    ofertas: int
+    lat: float
+    lon: float
+    mejor: int | None = None
+
+
+class ResumenRadar(BaseModel):
+    zonas: list[Zona]
+    remotas: int
+
+
+class Salud(BaseModel):
+    ofertas: int
+    proveedor_modelo: str
+    adzuna_configurada: bool

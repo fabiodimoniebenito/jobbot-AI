@@ -9,6 +9,8 @@ jobbot: pipeline semiautomático de candidaturas.
   list   -> muestra pendientes y registro
   sync-cv -> actualiza cv_base.json desde el PDF del CV maestro
   migrar -> pasa los datos antiguos (JSON) a data/jobbot.db; una sola vez
+  radar  -> ejecuta las búsquedas activas (Adzuna) o crea/lista búsquedas
+  web    -> arranca la API en http://127.0.0.1:8000 (documentación en /docs)
 
 Nada se envía sin tu aprobación explícita en `review`.
 """
@@ -18,13 +20,16 @@ from pathlib import Path
 
 from jobbot.config import CV_FILE, DB_FILE, LOG_FILE, MASTER_CV, OFFERS_HTML
 from jobbot.domain.cv import CV
+from jobbot.infra import busquedas
 from jobbot.infra.cvs import sincronizar_maestro
+from jobbot.infra.fuentes import adzuna
 from jobbot.infra.gmail import scan_gmail
 from jobbot.infra.master_cv import sync_cv
 from jobbot.infra.migracion import MigracionError, falta_migrar, migrar
 from jobbot.infra.storage import pendientes, por_estado, render_offers_html
 from jobbot.infra.web import fetch_page
 from jobbot.services.pipeline import APTA, SIN_DESCRIPCION, completar, preparar, process_text
+from jobbot.services.radar import NUEVA, ejecutar_activas, ubicar
 from jobbot.services.review import review
 
 
@@ -36,6 +41,31 @@ def _leer(f: str) -> str:
     if Path(f).exists():
         return Path(f).read_text(encoding="utf-8")
     return f
+
+
+def _radar(args):
+    if args.lista:
+        for b in busquedas.listar():
+            estado = "activa" if b["activa"] else "pausada"
+            print(f'{b["id"]:>3}  {b["nombre"]}  ({b["palabras"]}; {b["lugar"] or "-"}, {b["pais"]}; {estado}; '
+                  f'última: {b["ultima_ejecucion"] or "nunca"})')
+        return
+    if args.nueva:
+        if not args.palabras:
+            sys.exit("Indica --palabras para la búsqueda.")
+        if args.pais.lower() not in adzuna.PAISES:
+            sys.exit(f"Adzuna no cubre '{args.pais}'. Países: {', '.join(sorted(adzuna.PAISES))}.")
+        i = busquedas.crear({"nombre": args.nueva, "palabras": args.palabras, "pais": args.pais.lower(),
+                             "lugar": args.lugar, "radio_km": args.radio, "remoto": args.remoto})
+        print(f"Búsqueda {i} creada. Ejecútala con: py jobbot.py radar")
+        return
+    if args.ubicar:
+        print(ubicar(informar=lambda mensaje=None, progreso=None: mensaje and print(mensaje)))
+        return
+    if not busquedas.listar(solo_activas=True):
+        sys.exit('No hay búsquedas activas. Crea una: py jobbot.py radar --nueva "Java Madrid" --palabras "java junior" '
+                 "--lugar Madrid --radio 30")
+    ejecutar_activas(informar=lambda mensaje=None, progreso=None: mensaje and print(mensaje))
 
 
 def main():
@@ -55,13 +85,24 @@ def main():
     sy = sub.add_parser("sync-cv", help="actualiza cv_base.json desde el PDF del CV maestro (sin --aplicar solo muestra el diff)")
     sy.add_argument("--aplicar", action="store_true")
     sub.add_parser("list")
+    ra = sub.add_parser("radar", help="ejecuta las búsquedas activas; --nueva para crear una, --lista para verlas")
+    ra.add_argument("--lista", action="store_true", help="muestra las búsquedas")
+    ra.add_argument("--nueva", metavar="NOMBRE", help="crea una búsqueda (con --palabras, --pais...)")
+    ra.add_argument("--palabras", help='p. ej. "java junior"')
+    ra.add_argument("--pais", default="es", help="código de país de Adzuna (es, ch, gb...; no hay Irlanda)")
+    ra.add_argument("--lugar", help="ciudad o región")
+    ra.add_argument("--radio", type=int, help="km alrededor del lugar")
+    ra.add_argument("--remoto", action="store_true", help="solo ofertas en remoto")
+    ra.add_argument("--ubicar", action="store_true", help="pone en el mapa las ofertas que solo traen ciudad en texto")
+    we = sub.add_parser("web", help="arranca la API (y la interfaz cuando exista)")
+    we.add_argument("--puerto", type=int, default=8000)
     mi = sub.add_parser("migrar", help="pasa ofertas.json, pendientes.json y vistas.json a data/jobbot.db (no los borra)")
     mi.add_argument("--forzar", action="store_true", help="vacía la base y vuelve a migrar (antes la copia)")
     args = ap.parse_args()
 
-    if args.cmd in ("scan", "add", "preparar", "completar", "review", "list") and falta_migrar():
+    if args.cmd in ("scan", "add", "preparar", "completar", "review", "list", "radar", "web") and falta_migrar():
         sys.exit("Hay datos en el formato antiguo (JSON) y la base está vacía. Ejecuta antes: py jobbot.py migrar")
-    if args.cmd in ("scan", "add", "preparar", "completar", "review", "list"):
+    if args.cmd in ("scan", "add", "preparar", "completar", "review", "list", "radar"):
         sincronizar_maestro(CV)  # cv_base.json es el CV maestro de la tabla cvs
 
     if args.cmd == "scan":
@@ -93,12 +134,19 @@ def main():
     elif args.cmd == "list":
         for titulo, filas in (("Borradores para review", pendientes()),
                               ("Aptas (py jobbot.py preparar <id> | --todas)", por_estado(APTA)),
+                              ("Nuevas del radar, sin analizar", por_estado(NUEVA)),
                               ("Sin descripción (py jobbot.py completar <id> <descripción>)", por_estado(SIN_DESCRIPCION))):
             print(f"{titulo}: {len(filas)}")
             for p in filas:
                 print(f'  {p["huella"][:8]}  {p["puntuacion"] or 0:>3}  {p["puesto"]} @ {p["empresa"]}')
         render_offers_html()  # refleja ediciones de carta.txt
         print(f'\nBase: {DB_FILE}\nRegistro: {LOG_FILE}\nOfertas con enlace y puntuación: {OFFERS_HTML}')
+    elif args.cmd == "radar":
+        _radar(args)
+    elif args.cmd == "web":
+        import uvicorn
+        # solo en este equipo: la API no tiene login hasta la fase W5 (D36)
+        uvicorn.run("jobbot.web.app:app", host="127.0.0.1", port=args.puerto)
     elif args.cmd == "migrar":
         try:
             print(migrar(args.forzar))

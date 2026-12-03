@@ -6,7 +6,8 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 
 ## Comandos (Windows; usar `py`, `python` puede no estar en el PATH)
 - `py -m pip install -r requirements.txt`
-- `py jobbot.py scan [--todos]`, `preparar <id>… | --todas`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]` (también `py -m jobbot ...`)
+- `py jobbot.py scan [--todos]`, `preparar <id>… | --todas`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … | --ubicar]`, `web [--puerto]` (también `py -m jobbot ...`)
+- API: `py jobbot.py web` → http://127.0.0.1:8000/docs (solo en este equipo, sin login hasta W5).
 - Tests (sin red ni API): `py -m pip install -r requirements-dev.txt` y `py -m pytest`. Usan `cv_base.example.json`.
 - Salida generada en `data/`: `jobbot.db` (SQLite), `ofertas.html`, `registro.csv`, `salidas/`. Los JSON antiguos
   (`ofertas.json`, `pendientes.json`, `vistas.json`) solo los lee `migrar`.
@@ -32,18 +33,24 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - `config.py`: rutas (`data/`), variables de entorno, `MODEL`, `SCORE_MODEL`, `MIN_SCORE`, `LLM_PROVIDER`. `CV_FILE`
   permite apuntar a otro CV (los tests usan el de ejemplo).
 - `domain/`: `cv.py` (`CV`, `adjacent_skills`, `main_skills`, `cv_for_tailor`, `valid_skills`, `valid_adjacent`),
-  `filters.py` (`hard_reject`, `titulo_excluido`, `nivel_info`, `empresa_en_texto`), `links.py` (`job_id`, `extract_job_links`,
+  `filters.py` (`hard_reject`, `titulo_excluido`, `nivel_info`, `empresa_en_texto`), `encaje.py` (`encaje_rapido`: 0-100
+  sin modelo, colorea el radar), `links.py` (`job_id`, `extract_job_links`,
   `extract_job_cards`), `text.py` (`html_to_text`, `slug`, `huella`).
 - `llm/`: `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_TAILOR`) y `client.py`
   (`claude_json()` sobre `_llm_text()`, que elige Anthropic u Ollama).
 - `infra/`: `gmail.py` (`scan_gmail(procesar, todos)` recibe el callback; `send_mail`), `web.py` (`fetch_page`),
   `db.py` (conexión SQLite, esquema, `transaccion()` con `BEGIN IMMEDIATE`; copia a `data/copias/` antes de cambiar el
   esquema), `migracion.py` (`migrar`, `falta_migrar`), `cvs.py` (tabla `cvs`; `sincronizar_maestro`, `maestro_id`),
-  `tareas.py` (tabla `tareas`: progreso de tareas largas),
+  `tareas.py` (tabla `tareas`: progreso de tareas largas), `busquedas.py` (búsquedas del radar), `geo.py`
+  (`geocodificar`: Nominatim ≤ 1 petición/s con caché en `geocache`), `fuentes/adzuna.py` (API oficial de Adzuna,
+  `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`), `db.NoEncontrado` (la API lo devuelve como 404),
   `storage.py` (`log`, `record_offer`, `ya_vista`, `ofertas`, `pendientes`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright).
 - `services/`: `pipeline.py` (`process_text`, `procesar_oferta`, `preparar`, `completar`), `acciones.py`
   (`guardar_carta`, `descartar`, `enviada_a_mano`, `enviar(confirmar=True)`: las usan `review` y la web), `review.py`
-  (consola) y `tareas.py` (`lanzar`: función larga en un hilo con progreso en la base).
+  (consola), `tareas.py` (`lanzar`: función larga en un hilo con progreso en la base) y `radar.py`
+  (`ejecutar_busqueda`, `ejecutar_activas`, `ubicar`). `pipeline.analizar()` puntúa con el modelo una oferta guardada.
+- `web/`: `app.py` (FastAPI; rutas en `/api`, errores 404/400/422/502) y `esquemas.py` (Pydantic; `Envio.confirmar` es
+  `StrictBool`). La web no lleva lógica: llama a `services/`.
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
 - `cli.py`: argparse. `jobbot.py` en la raíz es solo un wrapper.
@@ -77,6 +84,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - **Scan**: `scan_gmail()` descarga todos los correos (UID + `BODY.PEEK[]`) y cierra la conexión antes de procesar
   (Gmail la corta si el modelo tarda); al final reconecta y marca `\Seen` solo los que `process_text` no falló.
   Una oferta sin empresa no genera carta: queda en `falta descripción` y `completar` rellena la empresa.
+- **Radar**: búsqueda → Adzuna → dedup por `(fuente, id_externo)` y huella (URL sin query) → `hard_reject` →
+  `encaje_rapido` → estado `nueva` (o `descartada`), guardadas en lote (`storage.guardar_lote`, sin `registro.csv`).
+  El modelo solo entra con "Analizar" (`pipeline.analizar`) y "Preparar".
 - **Review**: relee `carta.txt` de la carpeta del borrador; lo que ves es lo que se envía.
 
 ## Convenciones y trampas
@@ -84,7 +94,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - Comentarios breves, solo cuando explican un porqué. Mantener el estilo y respetar el sentido de las dependencias entre capas.
 - **No editar `data/jobbot.db` a mano** ni borrar filas sin preguntar: es la única copia de los datos. Las transacciones
   evitan que dos procesos se pisen, pero una limpieza manual se hace con `scan` parado y tras copiar la base.
-- Los tests nunca tocan la base real: parchean `db.DB_FILE` con una ruta temporal.
+- Los tests nunca tocan la base real: parchean `db.DB_FILE` con una ruta temporal. Tampoco usan red: Adzuna, Nominatim
+  y el modelo se simulan (`tests/test_fuentes.py`, `test_radar.py`, `test_api.py`). `conftest.py` fija la lista de
+  exclusiones por defecto (no la del `.env`).
 - El CV solo puede variar por oferta en el orden de competencias y en `perfil_cierre` (última frase del perfil, validada por
   `compose_perfil()`). Los dos se guardan en la base (`perfil_cierre`, `competencias`, `adyacentes`); falta el comando
   para rehacer el PDF con ellos.

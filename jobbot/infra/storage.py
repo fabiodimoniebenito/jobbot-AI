@@ -97,9 +97,100 @@ def buscar(prefijo: str) -> dict:
         raise ValueError("El identificador son los 8 caracteres que enseñan list y ofertas.html.")
     with db.lectura() as con:
         rows = con.execute("SELECT * FROM ofertas WHERE huella LIKE ?", (prefijo + "%",)).fetchall()
-    if len(rows) != 1:
-        raise ValueError(f"{'Ninguna' if not rows else 'Más de una'} oferta empieza por {prefijo}.")
+    if not rows:
+        raise db.NoEncontrado(f"Ninguna oferta empieza por {prefijo}.")
+    if len(rows) > 1:
+        raise ValueError(f"Más de una oferta empieza por {prefijo}: usa más caracteres.")
     return _dict(rows[0])
+
+
+_ORDEN = {"fecha": "fecha DESC, rowid DESC", "puntuacion": "COALESCE(puntuacion, -1) DESC, fecha DESC",
+          "encaje": "COALESCE(encaje_rapido, puntuacion, -1) DESC, fecha DESC"}
+
+
+def consultar(estado: str | None = None, q: str | None = None, min_encaje: int | None = None,
+              fuente: str | None = None, busqueda_id: int | None = None,
+              bbox: tuple[float, float, float, float] | None = None, orden: str = "fecha",
+              limite: int = 200, desplazamiento: int = 0) -> tuple[list[dict], int]:
+    """Ofertas filtradas en SQL (lista y mapa de la web). `bbox` = (oeste, sur, este, norte). Devuelve (filas, total)."""
+    where, params = [], []
+    if estado:
+        where.append("estado = ?")
+        params.append(estado)
+    if q:
+        where.append("(puesto LIKE ? OR empresa LIKE ? OR ubicacion LIKE ?)")
+        params += [f"%{q}%"] * 3
+    if min_encaje is not None:
+        where.append("COALESCE(puntuacion, encaje_rapido, 0) >= ?")
+        params.append(min_encaje)
+    if fuente:
+        where.append("fuente = ?")
+        params.append(fuente)
+    if busqueda_id is not None:
+        where.append("busqueda_id = ?")
+        params.append(busqueda_id)
+    if bbox:
+        oeste, sur, este, norte = bbox
+        where.append("lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?")
+        params += [sur, norte, oeste, este]
+    sql_where = f"WHERE {' AND '.join(where)}" if where else ""
+    with db.lectura() as con:
+        total = con.execute(f"SELECT COUNT(*) FROM ofertas {sql_where}", params).fetchone()[0]
+        rows = con.execute(f"SELECT * FROM ofertas {sql_where} ORDER BY {_ORDEN.get(orden, _ORDEN['fecha'])} "
+                           "LIMIT ? OFFSET ?", params + [limite, desplazamiento]).fetchall()
+    return [_dict(r) for r in rows], total
+
+
+def huella_externa(fuente: str, id_externo: str) -> str | None:
+    """Huella de una oferta ya guardada de esa fuente (p. ej. Adzuna), para no repetirla."""
+    with db.lectura() as con:
+        fila = con.execute("SELECT huella FROM ofertas WHERE fuente = ? AND id_externo = ?",
+                           (fuente, id_externo)).fetchone()
+    return fila["huella"] if fila else None
+
+
+def guardar_lote(filas: list[tuple[str, dict, str]]):
+    """Muchas ofertas (radar) en una sola transacción y un solo ofertas.html. Sin registro.csv: no son eventos."""
+    if not filas:
+        return
+    with db.transaccion() as con:
+        for estado, o, detalle in filas:
+            upsert_oferta(con, fila_oferta(estado, o, detalle))
+    render_offers_html()
+
+
+def poner_coordenadas(huella_: str, lat: float, lon: float):
+    with db.transaccion() as con:
+        con.execute("UPDATE ofertas SET lat = ?, lon = ? WHERE huella = ?", (lat, lon, huella_))
+
+
+def sin_coordenadas(limite: int = 50) -> list[dict]:
+    """Ofertas con ubicación de texto pero sin lat/lon (Gmail, pegadas), que no sean remotas."""
+    with db.lectura() as con:
+        rows = con.execute("SELECT * FROM ofertas WHERE lat IS NULL AND ubicacion != '' AND COALESCE(remoto, 0) = 0 "
+                           "AND estado NOT LIKE 'descartada%' ORDER BY fecha DESC LIMIT ?", (limite,)).fetchall()
+    return [_dict(r) for r in rows]
+
+
+def resumen_por_ciudad(bbox: tuple[float, float, float, float] | None = None) -> list[dict]:
+    """Contadores por zona para el mapa: una fila por ciudad (o ubicación) con su posición media."""
+    where, params = ["lat IS NOT NULL", "estado NOT LIKE 'descartada%'"], []
+    if bbox:
+        oeste, sur, este, norte = bbox
+        where.append("lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?")
+        params += [sur, norte, oeste, este]
+    with db.lectura() as con:
+        rows = con.execute(
+            "SELECT COALESCE(NULLIF(ciudad, ''), ubicacion) AS zona, COUNT(*) AS ofertas, AVG(lat) AS lat, "
+            "AVG(lon) AS lon, MAX(COALESCE(puntuacion, encaje_rapido, 0)) AS mejor "
+            f"FROM ofertas WHERE {' AND '.join(where)} GROUP BY zona ORDER BY ofertas DESC", params).fetchall()
+    return [dict(r) for r in rows]
+
+
+def contar_remotas() -> int:
+    with db.lectura() as con:
+        return con.execute("SELECT COUNT(*) FROM ofertas WHERE remoto = 1 AND estado NOT LIKE 'descartada%'"
+                           ).fetchone()[0]
 
 
 def ofertas() -> list[dict]:

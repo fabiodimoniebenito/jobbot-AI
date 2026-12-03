@@ -74,6 +74,8 @@ tecnologías que no tienes), se usa la del maestro.
 | Comando | Qué hace | Cuándo usarlo |
 |---|---|---|
 | `py jobbot.py scan` | Lee los correos **sin leer** de la etiqueta y puntúa las ofertas. Las que encajan quedan **aptas** (todavía sin carta). Marca el correo como leído solo si se procesó bien. | Cada día, o automatizado. |
+| `py jobbot.py radar --nueva "Java Madrid" --palabras "java junior" --lugar Madrid --radio 30` | Crea una búsqueda del radar. Necesita tu clave gratuita de Adzuna en `.env` (`ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, de developer.adzuna.com). | Una vez por cada búsqueda que quieras vigilar. |
+| `py jobbot.py radar` | Trae ofertas nuevas de tus búsquedas y les da una puntuación rápida, sin gastar modelo. Quedan como **nuevas**. | Cuando quieras ver ofertas frescas. |
 | `py jobbot.py preparar <id>` | Genera el CV (PDF) y la carta de una oferta apta. Puedes poner varios ids, o `--todas`. | Cuando decides a qué ofertas aplicar. |
 | `py jobbot.py scan --todos` | Igual, pero incluye correos ya leídos. Las ofertas ya vistas se saltan. | Primera vez, o si quieres reprocesar. |
 | `py jobbot.py add "<url>"` | Procesa una oferta desde una web. LinkedIn suele bloquear la lectura. | Ofertas de webs que sí se dejan leer. |

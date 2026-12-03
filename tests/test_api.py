@@ -1,0 +1,128 @@
+"""API con TestClient: base temporal, modelo y Adzuna simulados."""
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from jobbot.infra import db, geo, storage
+from jobbot.infra.fuentes import adzuna
+from jobbot.services import acciones, pipeline
+from jobbot.web import app as web
+
+
+@pytest.fixture
+def cliente(monkeypatch, tmp_path):
+    monkeypatch.setattr(db, "DB_FILE", tmp_path / "jobbot.db")
+    monkeypatch.setattr(storage, "OFFERS_HTML", tmp_path / "ofertas.html")
+    monkeypatch.setattr(storage, "LOG_FILE", tmp_path / "registro.csv")
+    monkeypatch.setattr(storage, "OUT_DIR", tmp_path / "salidas")
+    monkeypatch.setattr(web, "OUT_DIR", tmp_path / "salidas")
+    monkeypatch.setattr(pipeline, "OUT_DIR", tmp_path / "salidas")
+    monkeypatch.setattr(pipeline, "render_cv", lambda pdf, *a: pdf.write_bytes(b"%PDF-1.4 prueba"))
+    monkeypatch.setattr(pipeline, "fetch_page", lambda url: "")
+    monkeypatch.setattr(pipeline, "MIN_SCORE", 50)
+    monkeypatch.setattr(adzuna, "ADZUNA_APP_ID", "id")
+    monkeypatch.setattr(adzuna, "ADZUNA_APP_KEY", "key")
+    monkeypatch.setattr(geo, "_INTERVALO", 0)
+    with TestClient(web.app) as c:
+        yield c
+
+
+def _esperar(cliente, tarea_id):
+    for _ in range(200):
+        t = cliente.get(f"/api/tareas/{tarea_id}").json()
+        if t["estado"] in ("hecha", "error"):
+            return t
+        time.sleep(0.02)
+    raise AssertionError("la tarea no termina")
+
+
+DESC = "Buscamos backend junior con Java y Spring Boot. " + "Requisito. " * 130
+
+
+def test_salud_y_cvs(cliente):
+    s = cliente.get("/api/salud").json()
+    assert s["ofertas"] == 0 and s["adzuna_configurada"] is True
+    [cv] = cliente.get("/api/cvs").json()
+    assert cv["origen"] == "maestro" and cv["por_defecto"]
+
+
+def test_busquedas_crud_y_validacion(cliente):
+    r = cliente.post("/api/busquedas", json={"nombre": "Java Madrid", "palabras": "java junior", "lugar": "Madrid",
+                                             "radio_km": 30})
+    assert r.status_code == 201 and r.json()["pais"] == "es" and r.json()["fuentes"] == ["adzuna"]
+    i = r.json()["id"]
+    assert cliente.patch(f"/api/busquedas/{i}", json={"activa": False}).json()["activa"] is False
+    assert cliente.post("/api/busquedas", json={"nombre": "X", "palabras": "y", "pais": "ie"}).status_code == 422
+    assert cliente.post("/api/busquedas", json={"nombre": "X", "palabras": "y", "radio_km": 999}).status_code == 422
+    assert cliente.delete(f"/api/busquedas/{i}").status_code == 204
+    assert cliente.get(f"/api/busquedas/{i}").status_code == 404
+
+
+def test_radar_de_punta_a_punta(cliente, monkeypatch):
+    resultados = [{"id": 1, "title": "Junior Java Developer", "company": {"display_name": "Acme"},
+                   "location": {"display_name": "Madrid", "area": ["España", "Madrid"]}, "latitude": 40.4,
+                   "longitude": -3.7, "redirect_url": "https://www.adzuna.es/land/ad/1", "description": "Java."}]
+    monkeypatch.setattr(adzuna.requests, "get",
+                        lambda *a, **k: type("R", (), {"status_code": 200, "json": lambda s: {"results": resultados}})())
+    i = cliente.post("/api/busquedas", json={"nombre": "Java", "palabras": "java"}).json()["id"]
+    t = _esperar(cliente, cliente.post(f"/api/busquedas/{i}/ejecutar").json()["tarea_id"])
+    assert t["estado"] == "hecha" and t["resultado"]["nuevas"] == 1 and t["progreso"] == 100
+
+    pagina = cliente.get("/api/ofertas", params={"estado": "nueva", "bbox": "-4,40,-3,41"}).json()
+    assert pagina["total"] == 1
+    o = pagina["elementos"][0]
+    assert o["fuente"] == "adzuna" and o["lat"] == 40.4 and o["tiene_borrador"] is False and len(o["id"]) == 8
+    assert cliente.get("/api/ofertas", params={"bbox": "1,2,3"}).status_code == 400
+    zonas = cliente.get("/api/radar/resumen").json()
+    assert zonas["zonas"][0]["ofertas"] == 1 and zonas["remotas"] == 0
+
+
+def test_anadir_preparar_editar_y_enviar(cliente, monkeypatch):
+    enviados = []
+    monkeypatch.setattr(acciones, "send_mail", lambda o: enviados.append(o))
+
+    def modelo(system, user, **kw):
+        if system is pipeline.SYSTEM_SCORE:
+            return {"ofertas": [{"empresa": "Acme", "puesto": "Backend Junior", "url": "", "puntuacion": 80,
+                                 "email_contacto": "rrhh@acme.test"}]}
+        return {"carta": "Carta del modelo", "perfil_cierre": "Cierre.", "competencias_destacadas": [], "huecos": []}
+    monkeypatch.setattr(pipeline, "claude_json", modelo)
+
+    assert cliente.post("/api/ofertas", json={}).status_code == 422
+    t = _esperar(cliente, cliente.post("/api/ofertas", json={"texto": DESC + " rrhh@acme.test"}).json()["tarea_id"])
+    assert t["estado"] == "hecha", t
+    [o] = cliente.get("/api/ofertas", params={"estado": "apta"}).json()["elementos"]
+    assert o["fuente"] == "manual"
+
+    assert _esperar(cliente, cliente.post(f"/api/ofertas/{o['id']}/preparar").json()["tarea_id"])["estado"] == "hecha"
+    d = cliente.get(f"/api/ofertas/{o['id']}").json()
+    assert d["estado"] == "pendiente" and d["tiene_borrador"] and d["carta"] == "Carta del modelo"
+    pdf = cliente.get(f"/api/ofertas/{o['id']}/cv.pdf")
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+
+    assert cliente.put(f"/api/ofertas/{o['id']}/carta", json={"texto": "Carta mía"}).json()["carta"] == "Carta mía"
+    for cuerpo in ({}, {"confirmar": "true"}, {"confirmar": 1}, {"confirmar": False}):
+        r = cliente.post(f"/api/ofertas/{o['id']}/enviar", json=cuerpo)
+        assert r.status_code in (400, 422), cuerpo
+    assert enviados == []
+    r = cliente.post(f"/api/ofertas/{o['id']}/enviar", json={"confirmar": True})
+    assert r.status_code == 200 and r.json()["estado"] == "enviada"
+    assert [x["carta"] for x in enviados] == ["Carta mía"]
+
+
+def test_errores(cliente):
+    assert cliente.get("/api/ofertas/abcd1234").status_code == 404
+    assert cliente.get("/api/ofertas/x").status_code == 400
+    assert cliente.get("/api/tareas/999").status_code == 404
+    storage.record_offer("apta", {"empresa": "A", "puesto": "B", "url": "", "pdf": "/etc/passwd"})
+    o = cliente.get("/api/ofertas").json()["elementos"][0]
+    assert cliente.get(f"/api/ofertas/{o['id']}/cv.pdf").status_code == 404  # fuera de data/salidas
+
+
+def test_tarea_gmail_sin_credenciales_falla_sin_tumbar_el_servidor(cliente, monkeypatch):
+    monkeypatch.delenv("GMAIL_USER", raising=False)
+    monkeypatch.delenv("GMAIL_APP_PASSWORD", raising=False)
+    t = _esperar(cliente, cliente.post("/api/fuentes/gmail/scan").json()["tarea_id"])
+    assert t["estado"] == "error" and "GMAIL_USER" in t["error"]
+    assert cliente.get("/api/salud").status_code == 200
