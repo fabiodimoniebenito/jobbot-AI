@@ -1,0 +1,2284 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "jobbot",
+    "description": "Radar de ofertas, análisis y candidaturas. Nada se envía sin confirmación explícita.",
+    "version": "0.1"
+  },
+  "paths": {
+    "/api/config": {
+      "get": {
+        "summary": "Config Web",
+        "operationId": "config_web",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigWeb"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/salud": {
+      "get": {
+        "summary": "Salud",
+        "operationId": "salud",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Salud"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ofertas": {
+      "get": {
+        "summary": "Listar Ofertas",
+        "description": "`activas=true`: sin descartadas ni enviadas (la vista por defecto del radar).",
+        "operationId": "listar_ofertas",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "min_encaje",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Encaje"
+            }
+          },
+          {
+            "name": "fuente",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fuente"
+            }
+          },
+          {
+            "name": "busqueda_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Busqueda Id"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(fecha|puntuacion|encaje)$",
+              "default": "fecha",
+              "title": "Orden"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "desplazamiento",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Desplazamiento"
+            }
+          },
+          {
+            "name": "remoto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Remoto"
+            }
+          },
+          {
+            "name": "en_mapa",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "En Mapa"
+            }
+          },
+          {
+            "name": "activas",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Activas"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaOfertas"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Anadir Oferta",
+        "description": "Analiza una oferta suelta (como `add`, pero sin preparar la carta: eso es /preparar).",
+        "operationId": "anadir_oferta",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfertaNueva"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ofertas/estados": {
+      "get": {
+        "summary": "Contar Estados",
+        "description": "Cuántas ofertas hay en cada estado (pestañas de la interfaz).",
+        "operationId": "contar_estados",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "type": "object",
+                  "title": "Response Contar Estados"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ofertas/{ident}": {
+      "get": {
+        "summary": "Ver Oferta",
+        "operationId": "ver_oferta",
+        "parameters": [
+          {
+            "name": "ident",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ident"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfertaDetalle"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ofertas/{ident}/analizar": {
+      "post": {
+        "summary": "Analizar Oferta",
+        "operationId": "analizar_oferta",
+        "parameters": [
+          {
+            "name": "ident",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ident"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ofertas/{ident}/descripcion": {
+      "post": {
+        "summary": "Completar Oferta",
+        "operationId": "completar_oferta",
+        "parameters": [
+          {
+            "name": "ident",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ident"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfertaNueva"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ofertas/{ident}/preparar": {
+      "post": {
+        "summary": "Preparar Oferta",
+        "operationId": "preparar_oferta",
+        "parameters": [
+          {
+            "name": "ident",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ident"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ofertas/{ident}/carta": {
+      "put": {
+        "summary": "Guardar Carta",
+        "operationId": "guardar_carta",
+        "parameters": [
+          {
+            "name": "ident",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ident"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Carta"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfertaDetalle"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ofertas/{ident}/estado": {
+      "post": {
+        "summary": "Cambiar Estado",
+        "operationId": "cambiar_estado",
+        "parameters": [
+          {
+            "name": "ident",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ident"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioEstado"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfertaDetalle"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ofertas/{ident}/enviar": {
+      "post": {
+        "summary": "Enviar",
+        "description": "Envía la candidatura por email. Solo con `{\"confirmar\": true}` (D2, D34).",
+        "operationId": "enviar",
+        "parameters": [
+          {
+            "name": "ident",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ident"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Envio"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfertaDetalle"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ofertas/{ident}/cv.pdf": {
+      "get": {
+        "summary": "Cv Pdf",
+        "operationId": "cv_pdf",
+        "parameters": [
+          {
+            "name": "ident",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ident"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/busquedas": {
+      "get": {
+        "summary": "Listar Busquedas",
+        "operationId": "listar_busquedas",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Busqueda"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Busquedas"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Crear Busqueda",
+        "operationId": "crear_busqueda",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusquedaEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Busqueda"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/busquedas/{busqueda_id}": {
+      "get": {
+        "summary": "Ver Busqueda",
+        "operationId": "ver_busqueda",
+        "parameters": [
+          {
+            "name": "busqueda_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Busqueda Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Busqueda"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Cambiar Busqueda",
+        "operationId": "cambiar_busqueda",
+        "parameters": [
+          {
+            "name": "busqueda_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Busqueda Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusquedaCambio"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Busqueda"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Borrar Busqueda",
+        "operationId": "borrar_busqueda",
+        "parameters": [
+          {
+            "name": "busqueda_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Busqueda Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/busquedas/{busqueda_id}/ejecutar": {
+      "post": {
+        "summary": "Ejecutar Busqueda",
+        "operationId": "ejecutar_busqueda",
+        "parameters": [
+          {
+            "name": "busqueda_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Busqueda Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/radar/ejecutar": {
+      "post": {
+        "summary": "Ejecutar Radar",
+        "operationId": "ejecutar_radar",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/radar/ubicar": {
+      "post": {
+        "summary": "Ubicar",
+        "operationId": "ubicar",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/radar/resumen": {
+      "get": {
+        "summary": "Resumen Radar",
+        "operationId": "resumen_radar",
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumenRadar"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fuentes/gmail/scan": {
+      "post": {
+        "summary": "Scan",
+        "description": "El `scan` de siempre (alertas de Gmail), como herramienta opcional (D24).",
+        "operationId": "scan",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tareas/{tarea_id}": {
+      "get": {
+        "summary": "Ver Tarea",
+        "operationId": "ver_tarea",
+        "parameters": [
+          {
+            "name": "tarea_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Tarea Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tarea"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cvs": {
+      "get": {
+        "summary": "Listar Cvs",
+        "operationId": "listar_cvs",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CvResumen"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Cvs"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Busqueda": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "palabras": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Palabras"
+          },
+          "lugar": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lugar"
+          },
+          "pais": {
+            "type": "string",
+            "title": "Pais",
+            "default": "es"
+          },
+          "radio_km": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radio Km"
+          },
+          "remoto": {
+            "type": "boolean",
+            "title": "Remoto",
+            "default": false
+          },
+          "fuentes": {
+            "items": {
+              "type": "string",
+              "const": "adzuna"
+            },
+            "type": "array",
+            "title": "Fuentes",
+            "default": [
+              "adzuna"
+            ]
+          },
+          "cv_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cv Id"
+          },
+          "activa": {
+            "type": "boolean",
+            "title": "Activa",
+            "default": true
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ultima_ejecucion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Ejecucion"
+          },
+          "creada": {
+            "type": "string",
+            "title": "Creada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "palabras",
+          "id",
+          "creada"
+        ],
+        "title": "Busqueda"
+      },
+      "BusquedaCambio": {
+        "properties": {
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "palabras": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Palabras"
+          },
+          "lugar": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lugar"
+          },
+          "pais": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pais"
+          },
+          "radio_km": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radio Km"
+          },
+          "remoto": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remoto"
+          },
+          "fuentes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "const": "adzuna"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuentes"
+          },
+          "cv_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cv Id"
+          },
+          "activa": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activa"
+          }
+        },
+        "type": "object",
+        "title": "BusquedaCambio"
+      },
+      "BusquedaEntrada": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "palabras": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Palabras"
+          },
+          "lugar": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lugar"
+          },
+          "pais": {
+            "type": "string",
+            "title": "Pais",
+            "default": "es"
+          },
+          "radio_km": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radio Km"
+          },
+          "remoto": {
+            "type": "boolean",
+            "title": "Remoto",
+            "default": false
+          },
+          "fuentes": {
+            "items": {
+              "type": "string",
+              "const": "adzuna"
+            },
+            "type": "array",
+            "title": "Fuentes",
+            "default": [
+              "adzuna"
+            ]
+          },
+          "cv_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cv Id"
+          },
+          "activa": {
+            "type": "boolean",
+            "title": "Activa",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "palabras"
+        ],
+        "title": "BusquedaEntrada"
+      },
+      "CambioEstado": {
+        "properties": {
+          "accion": {
+            "type": "string",
+            "enum": [
+              "descartar",
+              "enviada_a_mano"
+            ],
+            "title": "Accion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accion"
+        ],
+        "title": "CambioEstado"
+      },
+      "Carta": {
+        "properties": {
+          "texto": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Texto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "texto"
+        ],
+        "title": "Carta"
+      },
+      "ConfigWeb": {
+        "properties": {
+          "mapa_teselas": {
+            "type": "string",
+            "title": "Mapa Teselas"
+          },
+          "mapa_atribucion": {
+            "type": "string",
+            "title": "Mapa Atribucion"
+          },
+          "adzuna_configurada": {
+            "type": "boolean",
+            "title": "Adzuna Configurada"
+          },
+          "proveedor_modelo": {
+            "type": "string",
+            "title": "Proveedor Modelo"
+          },
+          "paises_adzuna": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paises Adzuna"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mapa_teselas",
+          "mapa_atribucion",
+          "adzuna_configurada",
+          "proveedor_modelo",
+          "paises_adzuna"
+        ],
+        "title": "ConfigWeb",
+        "description": "Lo que la interfaz necesita saber al arrancar."
+      },
+      "CvResumen": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "idioma": {
+            "type": "string",
+            "title": "Idioma"
+          },
+          "origen": {
+            "type": "string",
+            "title": "Origen"
+          },
+          "confirmado": {
+            "type": "boolean",
+            "title": "Confirmado"
+          },
+          "por_defecto": {
+            "type": "boolean",
+            "title": "Por Defecto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "idioma",
+          "origen",
+          "confirmado",
+          "por_defecto"
+        ],
+        "title": "CvResumen"
+      },
+      "Envio": {
+        "properties": {
+          "confirmar": {
+            "type": "boolean",
+            "title": "Confirmar"
+          }
+        },
+        "type": "object",
+        "required": [
+          "confirmar"
+        ],
+        "title": "Envio"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "OfertaDetalle": {
+        "properties": {
+          "huella": {
+            "type": "string",
+            "title": "Huella"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "fecha": {
+            "type": "string",
+            "title": "Fecha"
+          },
+          "empresa": {
+            "type": "string",
+            "title": "Empresa"
+          },
+          "puesto": {
+            "type": "string",
+            "title": "Puesto"
+          },
+          "ubicacion": {
+            "type": "string",
+            "title": "Ubicacion"
+          },
+          "ciudad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ciudad"
+          },
+          "pais": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pais"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "remoto": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remoto"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "puntuacion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Puntuacion"
+          },
+          "encaje_rapido": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encaje Rapido"
+          },
+          "analizada": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analizada"
+          },
+          "info": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Info"
+          },
+          "fuente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuente"
+          },
+          "busqueda_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Busqueda Id"
+          },
+          "salario_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salario Min"
+          },
+          "salario_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salario Max"
+          },
+          "publicada": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicada"
+          },
+          "tiene_borrador": {
+            "type": "boolean",
+            "title": "Tiene Borrador"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          },
+          "detalle": {
+            "type": "string",
+            "title": "Detalle"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "huecos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Huecos"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          },
+          "carta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carta"
+          },
+          "email_contacto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Contacto"
+          },
+          "idioma": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idioma"
+          },
+          "competencias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Competencias"
+          },
+          "adyacentes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Adyacentes"
+          },
+          "cv_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cv Id"
+          },
+          "seniority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seniority"
+          },
+          "anios_requeridos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anios Requeridos"
+          },
+          "carpeta": {
+            "type": "string",
+            "title": "Carpeta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "huella",
+          "id",
+          "fecha",
+          "empresa",
+          "puesto",
+          "ubicacion",
+          "url",
+          "estado",
+          "tiene_borrador",
+          "motivo",
+          "detalle",
+          "huecos",
+          "avisos",
+          "competencias",
+          "adyacentes",
+          "carpeta"
+        ],
+        "title": "OfertaDetalle"
+      },
+      "OfertaNueva": {
+        "properties": {
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "texto": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texto"
+          }
+        },
+        "type": "object",
+        "title": "OfertaNueva",
+        "description": "Una oferta suelta: su URL o su texto."
+      },
+      "OfertaResumen": {
+        "properties": {
+          "huella": {
+            "type": "string",
+            "title": "Huella"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "fecha": {
+            "type": "string",
+            "title": "Fecha"
+          },
+          "empresa": {
+            "type": "string",
+            "title": "Empresa"
+          },
+          "puesto": {
+            "type": "string",
+            "title": "Puesto"
+          },
+          "ubicacion": {
+            "type": "string",
+            "title": "Ubicacion"
+          },
+          "ciudad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ciudad"
+          },
+          "pais": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pais"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "remoto": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remoto"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "puntuacion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Puntuacion"
+          },
+          "encaje_rapido": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encaje Rapido"
+          },
+          "analizada": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analizada"
+          },
+          "info": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Info"
+          },
+          "fuente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuente"
+          },
+          "busqueda_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Busqueda Id"
+          },
+          "salario_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salario Min"
+          },
+          "salario_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salario Max"
+          },
+          "publicada": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicada"
+          },
+          "tiene_borrador": {
+            "type": "boolean",
+            "title": "Tiene Borrador"
+          }
+        },
+        "type": "object",
+        "required": [
+          "huella",
+          "id",
+          "fecha",
+          "empresa",
+          "puesto",
+          "ubicacion",
+          "url",
+          "estado",
+          "tiene_borrador"
+        ],
+        "title": "OfertaResumen"
+      },
+      "PaginaOfertas": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "elementos": {
+            "items": {
+              "$ref": "#/components/schemas/OfertaResumen"
+            },
+            "type": "array",
+            "title": "Elementos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "elementos"
+        ],
+        "title": "PaginaOfertas"
+      },
+      "ResumenRadar": {
+        "properties": {
+          "zonas": {
+            "items": {
+              "$ref": "#/components/schemas/Zona"
+            },
+            "type": "array",
+            "title": "Zonas"
+          },
+          "remotas": {
+            "type": "integer",
+            "title": "Remotas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zonas",
+          "remotas"
+        ],
+        "title": "ResumenRadar"
+      },
+      "Salud": {
+        "properties": {
+          "ofertas": {
+            "type": "integer",
+            "title": "Ofertas"
+          },
+          "proveedor_modelo": {
+            "type": "string",
+            "title": "Proveedor Modelo"
+          },
+          "adzuna_configurada": {
+            "type": "boolean",
+            "title": "Adzuna Configurada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ofertas",
+          "proveedor_modelo",
+          "adzuna_configurada"
+        ],
+        "title": "Salud"
+      },
+      "Tarea": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "progreso": {
+            "type": "integer",
+            "title": "Progreso"
+          },
+          "mensajes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Mensajes"
+          },
+          "resultado": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultado"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "creada": {
+            "type": "string",
+            "title": "Creada"
+          },
+          "actualizada": {
+            "type": "string",
+            "title": "Actualizada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tipo",
+          "estado",
+          "progreso",
+          "mensajes",
+          "creada",
+          "actualizada"
+        ],
+        "title": "Tarea"
+      },
+      "TareaLanzada": {
+        "properties": {
+          "tarea_id": {
+            "type": "integer",
+            "title": "Tarea Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tarea_id"
+        ],
+        "title": "TareaLanzada"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Zona": {
+        "properties": {
+          "zona": {
+            "type": "string",
+            "title": "Zona"
+          },
+          "ofertas": {
+            "type": "integer",
+            "title": "Ofertas"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "mejor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mejor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zona",
+          "ofertas",
+          "lat",
+          "lon"
+        ],
+        "title": "Zona"
+      }
+    }
+  }
+}

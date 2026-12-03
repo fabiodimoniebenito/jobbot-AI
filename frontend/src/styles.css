@@ -1,0 +1,86 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geologica";
+
+/* Carta de navegación: papel frío, tinta azul pizarra; el encaje en una sola escala de ultramar (D41) */
+@theme {
+  --font-sans: "Geologica Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-papel: #eef2f0;
+  --color-papel-2: #e3e9e6;
+  --color-tinta: #18324a;
+  --color-grafito: #5d6f7e;
+  --color-linea: #c9d3d1;
+  --color-e0: #d3dde9;
+  --color-e1: #8fb0d9;
+  --color-e2: #3f6fc2;
+  --color-e3: #1b3e99;
+  --color-ocre: #b07a0f;
+  --color-ocre-claro: #f6ead0;
+  --color-peligro: #a33a3a;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    @apply bg-papel font-sans text-tinta antialiased;
+    font-feature-settings: "tnum" 1;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-e2);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .boton {
+    @apply inline-flex items-center gap-2 rounded-md border border-linea bg-white px-3 py-1.5 text-sm font-medium text-tinta transition-colors hover:border-grafito disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .boton-principal {
+    @apply inline-flex items-center gap-2 rounded-md bg-e3 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-tinta disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .boton-peligro {
+    @apply inline-flex items-center gap-2 rounded-md border border-peligro/40 bg-white px-3 py-1.5 text-sm font-medium text-peligro hover:bg-peligro hover:text-white disabled:opacity-50;
+  }
+  .campo {
+    @apply w-full rounded-md border border-linea bg-white px-2.5 py-1.5 text-sm text-tinta placeholder:text-grafito/70 focus:border-e2;
+  }
+  .etiqueta {
+    @apply mb-1 block text-xs font-medium text-grafito;
+  }
+}
+
+/* Puntos y grupos del mapa: anillo de radar cuyo color es el encaje */
+.punto {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid currentColor;
+  background: color-mix(in srgb, currentColor 35%, white);
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
+}
+.punto.elegido {
+  box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--color-tinta);
+}
+.grupo {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font: 600 13px/1 var(--font-sans);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 30%, transparent);
+}
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--color-papel-2);
+}

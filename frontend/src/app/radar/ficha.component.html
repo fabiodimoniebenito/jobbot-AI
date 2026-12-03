@@ -1,0 +1,182 @@
+<article class="flex h-full flex-col border-l border-linea bg-white shadow-xl" aria-labelledby="ficha-titulo">
+  <div class="flex items-start gap-3 border-b border-linea p-4">
+    @if (o(); as o) {
+      <!-- Anillo de radar: la nota y si viene del modelo o del encaje rápido -->
+      <div class="relative size-16 shrink-0" [title]="o.analizada ? 'Puntuación del modelo' : 'Encaje rápido, sin modelo'">
+        <svg viewBox="0 0 36 36" class="size-16 -rotate-90" aria-hidden="true">
+          <circle cx="18" cy="18" r="15.5" fill="none" stroke="#e3e9e6" stroke-width="3.5" />
+          <circle cx="18" cy="18" r="15.5" fill="none" [attr.stroke]="color()" stroke-width="3.5"
+                  stroke-linecap="round" [attr.stroke-dasharray]="(nota() ?? 0) * 0.974 + ' 97.4'" />
+        </svg>
+        <span class="absolute inset-0 grid place-items-center text-lg font-semibold" [style.color]="color()">
+          {{ nota() ?? '–' }}
+        </span>
+      </div>
+      <div class="min-w-0 flex-1">
+        <h2 id="ficha-titulo" class="text-lg font-semibold leading-snug">{{ o.puesto }}</h2>
+        <p class="text-sm text-grafito">{{ o.empresa || 'Empresa sin indicar' }}</p>
+        <p class="text-sm text-grafito">
+          {{ o.ubicacion || 'Sin ubicación' }}@if (o.remoto) { · en remoto }@if (salario()) { · {{ salario() }} }
+        </p>
+        <p class="mt-1 text-xs text-e2">
+          {{ nombreEstado(o.estado) }} · {{ o.analizada ? 'analizada con el modelo' : 'encaje rápido' }}
+        </p>
+      </div>
+    } @else {
+      <p class="flex-1 text-sm text-grafito">Cargando…</p>
+    }
+    <button type="button" class="rounded-md p-1 text-grafito hover:bg-papel" (click)="cerrar.emit()"
+            aria-label="Cerrar la ficha">
+      <svg viewBox="0 0 20 20" class="size-5" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" /></svg>
+    </button>
+  </div>
+
+  <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 text-sm">
+    @if (error()) {
+      <p class="rounded-md border border-peligro/30 px-3 py-2 text-peligro" role="alert">{{ error() }}</p>
+    }
+
+    @if (o(); as o) {
+      <!-- Acciones según el estado -->
+      @if (!cerrada()) {
+        <div class="flex flex-wrap gap-2">
+          @switch (o.estado) {
+            @case ('nueva') {
+              <button type="button" class="boton-principal" (click)="analizar()" [disabled]="!!ocupado()">
+                {{ ocupado() === 'Analizando' ? 'Analizando…' : 'Analizar con el modelo' }}
+              </button>
+            }
+            @case ('apta') {
+              <button type="button" class="boton-principal" (click)="preparar()" [disabled]="!!ocupado()">
+                {{ ocupado() === 'Preparando CV y carta' ? 'Preparando…' : 'Preparar CV y carta' }}
+              </button>
+            }
+            @case ('pendiente') {
+              @if (o.email_contacto) {
+                <button type="button" class="boton-principal" (click)="confirmarEnvio.set(true)" [disabled]="!!ocupado()">
+                  Enviar candidatura…
+                </button>
+              }
+              <button type="button" class="boton" (click)="enviadaAMano()" [disabled]="!!ocupado()">La envié yo</button>
+              <button type="button" class="boton" (click)="preparar()" [disabled]="!!ocupado()">Rehacer CV y carta</button>
+            }
+          }
+          @if (o.url) {
+            <a class="boton" [href]="o.url" target="_blank" rel="noopener">Abrir la oferta</a>
+          }
+          <button type="button" class="boton-peligro ml-auto" (click)="descartar()" [disabled]="!!ocupado()">Descartar</button>
+        </div>
+      } @else if (o.url) {
+        <a class="boton" [href]="o.url" target="_blank" rel="noopener">Abrir la oferta</a>
+      }
+
+      @if (confirmarEnvio()) {
+        <div class="rounded-lg border-2 border-tinta p-3" role="alertdialog" aria-labelledby="confirmar-titulo">
+          <p id="confirmar-titulo" class="font-medium">¿Enviar la candidatura a {{ o.email_contacto }}?</p>
+          <p class="mt-1 text-grafito">Se envía tu CV en PDF y la carta tal como está abajo. No se puede deshacer.</p>
+          <div class="mt-3 flex gap-2">
+            <button type="button" class="boton-principal" (click)="enviarAhora()">Enviar ahora</button>
+            <button type="button" class="boton" (click)="confirmarEnvio.set(false)">Cancelar</button>
+          </div>
+        </div>
+      }
+
+      <!-- Por qué encaja -->
+      @if (o.motivo) {
+        <section>
+          <h3 class="mb-1 font-medium">Por qué encaja</h3>
+          <p class="text-grafito">{{ o.motivo }}</p>
+          @if (o.detalle) {
+            <p class="mt-1 text-xs text-grafito">{{ o.detalle }}</p>
+          }
+        </section>
+      }
+
+      @if (o.avisos.length) {
+        <section class="rounded-md bg-ocre-claro px-3 py-2">
+          <h3 class="mb-1 font-medium text-ocre">Revisa antes de enviar</h3>
+          <ul class="list-disc space-y-1 pl-4">
+            @for (a of o.avisos; track a) { <li>{{ a }}</li> }
+          </ul>
+        </section>
+      }
+
+      @if (o.huecos.length) {
+        <section>
+          <h3 class="mb-1 font-medium">Lo que piden y no está en tu CV</h3>
+          <ul class="flex flex-wrap gap-1.5">
+            @for (h of o.huecos; track h) {
+              <li class="rounded-full border border-ocre/40 px-2 py-0.5 text-xs text-ocre">{{ h }}</li>
+            }
+          </ul>
+        </section>
+      }
+
+      <!-- Falta descripción: se pega y se prepara -->
+      @if (o.estado === 'falta descripción') {
+        <section class="space-y-2">
+          <h3 class="font-medium">Pega la descripción completa</h3>
+          <p class="text-grafito">
+            La oferta llegó sin requisitos{{ o.detalle === 'falta la empresa' ? ' ni empresa' : '' }}. Cópiala de
+            la web de la oferta y pégala aquí: jobbot la vuelve a puntuar y, si encaja, prepara el CV y la carta.
+          </p>
+          <label class="sr-only" for="descripcion">Descripción de la oferta</label>
+          <textarea id="descripcion" class="campo h-40" [ngModel]="descripcion()"
+                    (ngModelChange)="descripcion.set($event)"
+                    placeholder="Funciones, requisitos, condiciones…"></textarea>
+          <button type="button" class="boton-principal" (click)="completar()"
+                  [disabled]="descripcion().trim().length < 50 || !!ocupado()">
+            {{ ocupado() === 'Preparando con la descripción' ? 'Preparando…' : 'Guardar y preparar' }}
+          </button>
+        </section>
+      }
+
+      <!-- Borrador: CV y carta -->
+      @if (o.tiene_borrador) {
+        <section class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="font-medium">Carta</h3>
+            <a class="text-e3 underline" [href]="'/api/ofertas/' + o.id + '/cv.pdf'" target="_blank" rel="noopener">
+              Ver el CV en PDF
+            </a>
+          </div>
+          <label class="sr-only" for="carta">Carta de presentación</label>
+          <textarea id="carta" class="campo h-64 leading-relaxed" [ngModel]="carta()" (ngModelChange)="carta.set($event)"
+                    [readonly]="cerrada()"></textarea>
+          @if (cartaCambiada()) {
+            <div class="flex gap-2">
+              <button type="button" class="boton-principal" (click)="guardar()" [disabled]="!!ocupado()">Guardar carta</button>
+              <button type="button" class="boton" (click)="carta.set(o.carta ?? '')">Deshacer cambios</button>
+            </div>
+          }
+          @if (!o.email_contacto && !cerrada()) {
+            <p class="text-xs text-grafito">
+              Esta oferta no trae email: aplica desde «Abrir la oferta» con el PDF y la carta, y luego pulsa «La envié yo».
+            </p>
+          }
+        </section>
+      }
+
+      @if (o.descripcion) {
+        <section>
+          <button type="button" class="font-medium text-e3" (click)="verDescripcion.set(!verDescripcion())"
+                  [attr.aria-expanded]="verDescripcion()">
+            {{ verDescripcion() ? 'Ocultar' : 'Ver' }} la descripción de la oferta
+          </button>
+          @if (verDescripcion()) {
+            <p class="mt-2 whitespace-pre-line text-grafito">{{ o.descripcion }}</p>
+          }
+        </section>
+      }
+
+      <footer class="border-t border-linea pt-3 text-xs text-grafito">
+        Vista el {{ o.fecha }}@if (o.publicada) {, publicada el {{ o.publicada.slice(0, 10) }}}.
+        @if (o.fuente === 'adzuna') {
+          <a class="underline" href="https://www.adzuna.es" target="_blank" rel="noopener">Empleos por Adzuna</a>
+        } @else if (o.fuente) {
+          Fuente: {{ o.fuente }}.
+        }
+      </footer>
+    }
+  </div>
+</article>

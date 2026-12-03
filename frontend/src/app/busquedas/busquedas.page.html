@@ -1,0 +1,94 @@
+<div class="mx-auto grid max-w-5xl gap-8 p-6 md:grid-cols-[1fr_20rem]">
+  <section>
+    <h1 class="text-2xl font-semibold tracking-tight">Búsquedas</h1>
+    <p class="mt-1 max-w-prose text-sm text-grafito">
+      Cada búsqueda trae ofertas de Adzuna con su ubicación y las pinta en el <a routerLink="/" class="text-e3 underline">radar</a>.
+      Se puntúan al momento sin gastar modelo; el análisis completo lo pides tú en cada oferta.
+    </p>
+
+    @if (aviso()) {
+      <p class="mt-4 text-sm text-grafito" role="status">{{ aviso() }}</p>
+    }
+
+    <ul class="mt-6 divide-y divide-linea border-y border-linea">
+      @for (b of lista(); track b.id) {
+        <li class="flex flex-wrap items-center gap-3 py-3">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium" [class.text-grafito]="!b.activa">
+              {{ b.nombre }}@if (!b.activa) { <span class="text-xs font-normal"> (en pausa)</span> }
+            </p>
+            <p class="text-sm text-grafito">
+              «{{ b.palabras }}» en {{ b.lugar || nombrePais(b.pais) }}@if (b.lugar && b.radio_km) { a {{ b.radio_km }}&nbsp;km}@if (b.remoto) {, solo en remoto}.
+              {{ b.ultima_ejecucion ? 'Última búsqueda: ' + b.ultima_ejecucion : 'Aún no se ha ejecutado.' }}
+            </p>
+          </div>
+          @if (borrar() === b.id) {
+            <span class="text-sm">¿Borrar? Las ofertas se quedan.</span>
+            <button type="button" class="boton-peligro" (click)="confirmarBorrado(b)">Borrar</button>
+            <button type="button" class="boton" (click)="borrar.set(null)">Cancelar</button>
+          } @else {
+            <button type="button" class="boton-principal" (click)="ejecutar(b)" [disabled]="ocupada() === b.id">
+              {{ ocupada() === b.id ? 'Buscando…' : 'Buscar ahora' }}
+            </button>
+            <button type="button" class="boton" (click)="editar(b)">Editar</button>
+            <button type="button" class="boton" (click)="alternar(b)">{{ b.activa ? 'Pausar' : 'Activar' }}</button>
+            <button type="button" class="boton" (click)="borrar.set(b.id)" aria-label="Borrar la búsqueda {{ b.nombre }}">Borrar</button>
+          }
+        </li>
+      } @empty {
+        <li class="py-6 text-sm text-grafito">Aún no hay búsquedas. Crea la primera con el formulario.</li>
+      }
+    </ul>
+  </section>
+
+  <form class="space-y-4 self-start rounded-lg border border-linea bg-white p-4" (ngSubmit)="guardar()">
+    <h2 class="font-semibold">{{ editando() ? 'Editar búsqueda' : 'Nueva búsqueda' }}</h2>
+    @if (error()) {
+      <p class="rounded-md border border-peligro/30 px-3 py-2 text-sm text-peligro" role="alert">{{ error() }}</p>
+    }
+    <div>
+      <label class="etiqueta" for="nombre">Nombre</label>
+      <input id="nombre" name="nombre" class="campo" required maxlength="80" placeholder="Java en Madrid"
+             [ngModel]="form().nombre" (ngModelChange)="campo('nombre', $event)" />
+    </div>
+    <div>
+      <label class="etiqueta" for="palabras">Qué buscar</label>
+      <input id="palabras" name="palabras" class="campo" required maxlength="200" placeholder="java junior"
+             [ngModel]="form().palabras" (ngModelChange)="campo('palabras', $event)" />
+    </div>
+    <div class="grid grid-cols-[1fr_6rem] gap-2">
+      <div>
+        <label class="etiqueta" for="lugar">Dónde</label>
+        <input id="lugar" name="lugar" class="campo" placeholder="Madrid"
+               [ngModel]="form().lugar" (ngModelChange)="campo('lugar', $event)" />
+      </div>
+      <div>
+        <label class="etiqueta" for="radio">Radio (km)</label>
+        <input id="radio" name="radio" type="number" min="0" max="200" class="campo" [disabled]="!form().lugar"
+               [ngModel]="form().radio_km" (ngModelChange)="campo('radio_km', $event)" />
+      </div>
+      <p class="col-span-2 text-xs text-grafito">Déjalo vacío para buscar en todo el país.</p>
+    </div>
+    <div>
+      <label class="etiqueta" for="pais">País</label>
+      <select id="pais" name="pais" class="campo" [ngModel]="form().pais" (ngModelChange)="campo('pais', $event)">
+        @for (p of paises(); track p.codigo) {
+          <option [value]="p.codigo">{{ p.nombre }}</option>
+        }
+      </select>
+      <p class="mt-1 text-xs text-grafito">Adzuna no cubre Irlanda.</p>
+    </div>
+    <label class="flex items-center gap-2 text-sm">
+      <input type="checkbox" name="remoto" class="accent-e3" [ngModel]="form().remoto" (ngModelChange)="campo('remoto', $event)" />
+      Solo ofertas en remoto
+    </label>
+    <div class="flex gap-2">
+      <button type="submit" class="boton-principal" [disabled]="!form().nombre.trim() || !form().palabras.trim()">
+        {{ editando() ? 'Guardar cambios' : 'Crear búsqueda' }}
+      </button>
+      @if (editando()) {
+        <button type="button" class="boton" (click)="cancelar()">Cancelar</button>
+      }
+    </div>
+  </form>
+</div>
