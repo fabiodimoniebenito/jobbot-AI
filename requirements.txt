@@ -7,3 +7,4 @@ playwright
 pypdf
 fastapi
 uvicorn
+pypdfium2

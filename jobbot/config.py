@@ -12,6 +12,9 @@ TEMPLATE_DIR = BASE / "plantilla"
 MASTER_CV = Path(os.getenv("MASTER_CV", BASE / "CV_Fabio_Dimonie_Junior_Backend.pdf"))  # CV maestro: manda sobre cv_base.json
 
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "anthropic").lower()  # "anthropic" | "ollama"
+# OCR de CVs escaneados (D49): ruta de tesseract.exe si no está en el PATH; idiomas de tessdata
+TESSERACT_CMD = os.getenv("TESSERACT_CMD", "")
+OCR_IDIOMAS = os.getenv("OCR_IDIOMAS", "spa+eng")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
 OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "6144"))  # cabe la carta con la descripción recortada; menos = más rápido
 _DEF_MODEL, _DEF_SCORE = (("qwen2.5:14b", "qwen2.5:7b") if LLM_PROVIDER == "ollama"

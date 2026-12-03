@@ -31,11 +31,11 @@
     <div class="space-y-3 rounded-lg border border-linea bg-white p-4">
       <h2 class="font-semibold">Subir un CV</h2>
       <label class="boton-principal inline-block cursor-pointer" [class.opacity-50]="ocupado()">
-        Elegir archivo (PDF, DOCX, TXT)
-        <input type="file" class="sr-only" accept=".pdf,.docx,.txt,.md" [disabled]="ocupado()" (change)="elegirArchivo($event)" />
+        Elegir archivo (PDF, DOCX, imagen, TXT)
+        <input type="file" class="sr-only" accept=".pdf,.docx,.png,.jpg,.jpeg,.txt,.md" [disabled]="ocupado()" (change)="elegirArchivo($event)" />
       </label>
       <p class="text-xs text-grafito">
-        Máximo 5 MB. Si el PDF es una imagen (p. ej. «impreso a PDF»), no tiene texto: pega el texto a mano.
+        Máximo 5 MB. Los PDF escaneados se leen con OCR local (Tesseract), más lento y menos fiable: revisa bien el resultado.
       </p>
       <button type="button" class="text-sm text-e3 underline" (click)="modoTexto.set(!modoTexto())">
         {{ modoTexto() ? 'Ocultar' : 'Pegar el texto del CV' }}

@@ -45,7 +45,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - `infra/`: `gmail.py` (`scan_gmail(procesar, todos)` recibe el callback; `send_mail`), `web.py` (`fetch_page`),
   `db.py` (conexión SQLite, esquema, `transaccion()` con `BEGIN IMMEDIATE`; copia a `data/copias/` antes de cambiar el
   esquema), `migracion.py` (`migrar`, `falta_migrar`), `cvs.py` (tabla `cvs`; `sincronizar_maestro`, `maestro_id`),
-  `tareas.py` (tabla `tareas`: progreso de tareas largas), `cv_archivo.py` (texto de un CV subido: txt, PDF con texto, DOCX), `busquedas.py` (búsquedas del radar), `geo.py`
+  `tareas.py` (tabla `tareas`: progreso de tareas largas), `cv_archivo.py` (texto de un CV subido: txt, PDF, DOCX; OCR con Tesseract si no hay texto, D49), `busquedas.py` (búsquedas del radar), `geo.py`
   (`geocodificar`: Nominatim ≤ 1 petición/s con caché en `geocache`), `fuentes/adzuna.py` (API oficial de Adzuna,
   `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`), `db.NoEncontrado` (la API lo devuelve como 404),
   `storage.py` (`log`, `record_offer`, `ya_vista`, `ofertas`, `pendientes`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright).

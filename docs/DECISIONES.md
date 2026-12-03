@@ -379,3 +379,16 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   `cv_id` del borrador (el maestro si no hay), y el nombre real del PDF como adjunto. `ofertas.html` busca `CV_*.pdf`.
 - **Por qué:** con varios CVs, un correo con el nombre y el email del maestro y el PDF de otro sería un error grave.
 - **Cuesta:** los borradores antiguos conservan `CV_Fabio_Dimonie.pdf`; siguen funcionando por el patrón `CV_*.pdf`.
+
+### D49. OCR local con Tesseract para CVs escaneados (dic-2026)
+- **Decisión:** si un PDF no tiene capa de texto (menos de 80 caracteres), `infra/cv_archivo.py` renderiza cada página a
+  300 dpi con `pypdfium2` y la lee con `tesseract.exe` por `subprocess` (`stdin` -> `stdout`, `OCR_IDIOMAS=spa+eng`).
+  También admite PNG/JPG. Máximo 4 páginas y 60 s por página. `TESSERACT_CMD` en `.env` fija la ruta; si no, busca en
+  el PATH y en `C:\Program Files\Tesseract-OCR`. El OCR se hace dentro de la tarea, no en la petición.
+- **Por qué (privacidad, coste y despliegue):** el CV no sale del equipo ni cuesta por llamada, y funciona con Ollama.
+  Solo se añade `pypdfium2` (sin `pytesseract`: una llamada a un ejecutable no necesita envoltorio).
+- **Descartado:** visión de Anthropic (mejor con dos columnas, pero cuesta, exige `LLM_PROVIDER=anthropic` y envía el
+  CV a una API) y RapidOCR (~100 MB de modelos y `onnxruntime`). Se puede añadir la visión como segundo motor si el
+  OCR local da mala calidad con algún CV.
+- **Cuesta:** hay que instalar Tesseract (con `spa` y `eng`) en cada equipo y en el Dockerfile de W5; en CVs de dos
+  columnas el orden del texto puede salir mezclado, por eso el CV importado sigue sin confirmar y con avisos (D47).

@@ -87,7 +87,8 @@ def test_importar_archivo_por_cuerpo_crudo(cliente, modelo):
     r = cliente.post("/api/cvs/importar-archivo?nombre=ana.docx", content=_docx(TEXTO_CV))
     assert r.status_code == 202 and _esperar(cliente, r.json()["tarea_id"])["estado"] == "hecha"
     assert cliente.post("/api/cvs/importar-archivo?nombre=ana.exe", content=b"x" * 300).status_code == 400
-    assert cliente.post("/api/cvs/importar-archivo?nombre=a.txt", content=b"corto").status_code == 400
+    t = _esperar(cliente, cliente.post("/api/cvs/importar-archivo?nombre=a.txt", content=b"corto").json()["tarea_id"])
+    assert t["estado"] == "error" and "No encuentro texto" in t["error"]
 
 
 def test_editar_deja_sin_confirmar_y_el_maestro_no_se_edita(cliente, modelo):
@@ -140,3 +141,36 @@ def test_busqueda_solo_con_cv_confirmado(cliente, modelo):
     assert cliente.post("/api/busquedas", json=b).status_code == 400
     cliente.post(f"/api/cvs/{cv_id}/confirmar")
     assert cliente.post("/api/busquedas", json=b).json()["cv_id"] == cv_id
+
+
+def _pdf_imagen(texto: str) -> bytes:
+    """PDF sin capa de texto: el texto va dibujado en una imagen, como un CV 'impreso a PDF'."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    img = Image.new("RGB", (1240, 700), "white")
+    d = ImageDraw.Draw(img)
+    try:
+        fuente = ImageFont.truetype("arial.ttf", 34)
+    except OSError:
+        fuente = ImageFont.load_default(size=34)
+    for i, linea in enumerate(texto.split("\n")):
+        d.text((40, 40 + i * 60), linea, fill="black", font=fuente)
+    b = io.BytesIO()
+    img.save(b, format="PDF", resolution=150)
+    return b.getvalue()
+
+
+@pytest.mark.skipif(not cv_archivo.disponible_ocr(), reason="Tesseract no instalado")
+def test_ocr_de_pdf_escaneado():
+    pdf = _pdf_imagen("Ana Perez desarrolladora backend\nExperiencia con Python y FastAPI en Acme\n"
+                      "Conocimientos de PostgreSQL y Docker")
+    texto = cv_archivo.extraer_texto("cv.pdf", pdf)
+    assert "Python" in texto and "PostgreSQL" in texto
+
+
+def test_pdf_de_imagen_sin_tesseract_pide_pegar_el_texto(monkeypatch):
+    monkeypatch.setattr(cv_archivo, "TESSERACT_CMD", r"C:\no\existe\tesseract.exe")
+    monkeypatch.setattr(cv_archivo.shutil, "which", lambda _: None)
+    monkeypatch.setattr(cv_archivo.Path, "is_file", lambda self: False)
+    with pytest.raises(ValueError, match="pega el texto"):
+        cv_archivo.extraer_texto("cv.pdf", _pdf_imagen("x" * 5))
