@@ -33,6 +33,10 @@ ADZUNA_APP_KEY = os.getenv("ADZUNA_APP_KEY", "")
 # Geocodificación por ciudad con caché (D28). Política de uso de Nominatim: máx. 1 petición/s, sin consultas masivas,
 # User-Agent propio: https://operations.osmfoundation.org/policies/nominatim/
 GEOCODER_URL = os.getenv("GEOCODER_URL", "https://nominatim.openstreetmap.org/search")
+# Teselas del mapa de la web (D28): configurable; con el servidor de OpenStreetMap, solo uso personal y ligero
+MAPA_TESELAS = os.getenv("MAPA_TESELAS", "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
+MAPA_ATRIBUCION = os.getenv("MAPA_ATRIBUCION", '&copy; <a href="https://www.openstreetmap.org/copyright">'
+                            "OpenStreetMap</a>")
 GEOCODER_USER_AGENT = os.getenv("GEOCODER_USER_AGENT", "jobbot/0.1 (+https://github.com/fabiodimoniebenito/jobbot-AI)")
 
 DATA_DIR = BASE / "data"

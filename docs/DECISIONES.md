@@ -301,3 +301,41 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   tareas en segundo plano capturan también `SystemExit` (p. ej. faltan credenciales de Gmail) y quedan en `error`.
 - **Por qué:** la interfaz necesita distinguir "no existe" de "dato mal puesto" y de "el servicio externo falló"; y un
   `sys.exit` pensado para la CLI no puede matar el hilo sin dejar rastro.
+
+### D41. Identidad visual de la web: papel de mapa, tinta azul y escala de encaje de un solo tono (dic-2026)
+- **Decisión:** fondo gris verdoso de papel de mapa (`#eef2f0`), texto en tinta azul oscura (`#18324a`) y el encaje en
+  una escala de un solo tono, de azul pálido a ultramar (`#d3dde9` → `#1b3e99`). Ocre solo para avisos y huecos, rojo
+  solo para descartar. Marcadores en forma de anillo de radar; fuente Geologica servida desde el propio paquete.
+- **Por qué:** el mapa es la pieza central y la escala tiene que leerse sobre él sin competir con las teselas; un solo
+  tono se distingue también con daltonismo (rojo/verde no). Servir la fuente localmente evita pedir nada a Google (D23).
+- **Descartado:** semáforo rojo/amarillo/verde (accesibilidad y ruido sobre el mapa) y un tema oscuro por defecto.
+
+### D42. La interfaz se compila y la sirve el mismo FastAPI (dic-2026)
+- **Decisión:** `npm run build` deja la SPA en `jobbot/web/static/` y FastAPI la sirve: archivo si existe, si no
+  `index.html`; `/api/...` inexistente da 404. Sin compilar, `/` explica cómo hacerlo.
+- **Por qué (recursos y despliegue):** un solo proceso y un solo puerto, sin CORS ni Nginx, y el mismo arranque en local
+  y en Railway/Render. La carpeta compilada no va a git: en el despliegue se compila en el build.
+- **Cuesta:** hace falta Node para compilar; en desarrollo se usa `npm start` con proxy.
+
+### D43. Cliente de la API generado desde OpenAPI (dic-2026)
+- **Decisión:** `ng-openapi-gen` genera tipos y funciones a partir del esquema de FastAPI; el `operationId` es el
+  nombre de la función Python.
+- **Por qué (tiempo y errores):** los modelos de Pydantic son la única fuente de verdad; si cambia un campo, la interfaz
+  deja de compilar en vez de fallar en ejecución. Nombres estables y legibles (`listarOfertas`) en vez de los largos por
+  defecto.
+- **Cuesta:** tras tocar rutas o esquemas hay que ejecutar `npm run api`.
+
+### D44. Teselas configurables y atribución siempre visible (dic-2026)
+- **Decisión:** `MAPA_TESELAS` y `MAPA_ATRIBUCION` en `.env` (por defecto OpenStreetMap); la API los da en
+  `/api/config`. La atribución y el zoom van a la izquierda para que la ficha no los tape.
+- **Por qué:** los servidores de OSM aceptan uso ligero pero no tráfico de una web pública; así se cambia de proveedor
+  (MapTiler, Stadia…) sin tocar código. La atribución es obligatoria en sus licencias.
+
+### D45. El radar enseña por defecto solo las ofertas activas (dic-2026)
+- **Decisión:** la vista inicial filtra `activas` (ni descartadas ni enviadas) y el mapa pide como mucho 1000 ofertas
+  de la zona visible, ordenadas por encaje; las remotas van en una tira aparte y las que no tienen coordenadas se
+  cuentan con un botón para situarlas.
+- **Por qué (rendimiento y uso):** lo que ya está decidido solo estorba en el mapa; limitar a la zona visible mantiene
+  la respuesta rápida aunque la base crezca. La agrupación (markercluster 1.5, compatible con Leaflet 1.9) evita miles
+  de marcadores superpuestos.
+

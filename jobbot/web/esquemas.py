@@ -153,6 +153,15 @@ class ResumenRadar(BaseModel):
     remotas: int
 
 
+class ConfigWeb(BaseModel):
+    """Lo que la interfaz necesita saber al arrancar."""
+    mapa_teselas: str
+    mapa_atribucion: str
+    adzuna_configurada: bool
+    proveedor_modelo: str
+    paises_adzuna: list[str]
+
+
 class Salud(BaseModel):
     ofertas: int
     proveedor_modelo: str

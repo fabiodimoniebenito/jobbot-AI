@@ -126,3 +126,40 @@ def test_tarea_gmail_sin_credenciales_falla_sin_tumbar_el_servidor(cliente, monk
     t = _esperar(cliente, cliente.post("/api/fuentes/gmail/scan").json()["tarea_id"])
     assert t["estado"] == "error" and "GMAIL_USER" in t["error"]
     assert cliente.get("/api/salud").status_code == 200
+
+
+def test_config_estados_y_filtros_de_mapa(cliente):
+    assert cliente.get("/api/config").json()["mapa_teselas"].startswith("https://")
+    storage.record_offer("nueva", {"empresa": "A", "puesto": "Java", "url": "", "lat": 40.4, "lon": -3.7})
+    storage.record_offer("nueva", {"empresa": "B", "puesto": "Java", "url": "", "remoto": 1})
+    storage.record_offer("apta", {"empresa": "C", "puesto": "Java", "url": ""})
+    assert cliente.get("/api/ofertas/estados").json() == {"nueva": 2, "apta": 1}
+    assert cliente.get("/api/ofertas", params={"remoto": True}).json()["total"] == 1
+    assert cliente.get("/api/ofertas", params={"en_mapa": True}).json()["total"] == 1
+
+
+def test_interfaz_sin_compilar_y_rutas_api_inexistentes(cliente, monkeypatch, tmp_path):
+    monkeypatch.setattr(web, "ESTATICOS", tmp_path / "vacio")  # aunque se haya compilado la interfaz
+    assert "npm run build" in cliente.get("/").json()["jobbot"]
+    assert cliente.get("/api/no-existe").status_code == 404
+
+
+def test_sirve_la_interfaz_compilada(cliente, monkeypatch, tmp_path):
+    estaticos = tmp_path / "static"
+    estaticos.mkdir()
+    (estaticos / "index.html").write_text("<app-root></app-root>", encoding="utf-8")
+    (estaticos / "main.js").write_text("console.log(1)", encoding="utf-8")
+    monkeypatch.setattr(web, "ESTATICOS", estaticos)
+    assert "app-root" in cliente.get("/").text
+    assert "app-root" in cliente.get("/busquedas").text  # ruta de Angular
+    assert cliente.get("/main.js").text == "console.log(1)"
+    assert "app-root" in cliente.get("/../../etc/passwd").text  # nunca sale de static
+
+
+def test_vista_activas_y_operation_ids(cliente):
+    storage.record_offer("nueva", {"empresa": "A", "puesto": "Java", "url": ""})
+    storage.record_offer("descartada", {"empresa": "B", "puesto": "Java", "url": ""})
+    storage.record_offer("enviada a mano", {"empresa": "C", "puesto": "Java", "url": ""})
+    assert cliente.get("/api/ofertas", params={"activas": True}).json()["total"] == 1
+    ids = {op["operationId"] for ruta in cliente.get("/openapi.json").json()["paths"].values() for op in ruta.values()}
+    assert {"listar_ofertas", "ver_oferta", "enviar"} <= ids

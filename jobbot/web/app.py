@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, FastAPI, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from jobbot.config import LLM_PROVIDER, OUT_DIR
+from jobbot.config import LLM_PROVIDER, MAPA_ATRIBUCION, MAPA_TESELAS, OUT_DIR
 from jobbot.domain.cv import CV
 from jobbot.infra import busquedas, cvs, db, storage, tareas
 from jobbot.infra.fuentes import adzuna
@@ -26,6 +26,7 @@ async def _vida(app: FastAPI):
 
 
 app = FastAPI(title="jobbot", version="0.1", lifespan=_vida,
+              generate_unique_id_function=lambda ruta: ruta.name,  # operationId legible en el cliente (D19)
               description="Radar de ofertas, análisis y candidaturas. Nada se envía sin confirmación explícita.")
 api = APIRouter(prefix="/api")
 
@@ -74,6 +75,13 @@ def _tarea(tipo: str, funcion, *args) -> dict:
 
 # --- general ------------------------------------------------------------------------------------------------------
 
+@api.get("/config", response_model=e.ConfigWeb)
+def config_web():
+    return {"mapa_teselas": MAPA_TESELAS, "mapa_atribucion": MAPA_ATRIBUCION,
+            "adzuna_configurada": adzuna.configurada(), "proveedor_modelo": LLM_PROVIDER,
+            "paises_adzuna": sorted(adzuna.PAISES)}
+
+
 @api.get("/salud", response_model=e.Salud)
 def salud():
     return {"ofertas": storage.consultar(limite=1)[1], "proveedor_modelo": LLM_PROVIDER,
@@ -87,10 +95,18 @@ def listar_ofertas(estado: str | None = None, q: str | None = None, min_encaje: 
                    fuente: str | None = None, busqueda_id: int | None = None,
                    bbox: str | None = Query(None, description="oeste,sur,este,norte"),
                    orden: str = Query("fecha", pattern="^(fecha|puntuacion|encaje)$"),
-                   limite: int = Query(100, ge=1, le=500), desplazamiento: int = Query(0, ge=0)):
+                   limite: int = Query(100, ge=1, le=1000), desplazamiento: int = Query(0, ge=0),
+                   remoto: bool | None = None, en_mapa: bool | None = None, activas: bool = False):
+    """`activas=true`: sin descartadas ni enviadas (la vista por defecto del radar)."""
     filas, total = storage.consultar(estado, q, min_encaje, fuente, busqueda_id, _bbox(bbox), orden, limite,
-                                     desplazamiento)
+                                     desplazamiento, remoto, en_mapa, activas)
     return {"total": total, "elementos": [_resumen(o) for o in filas]}
+
+
+@api.get("/ofertas/estados", response_model=dict[str, int])
+def contar_estados():
+    """Cuántas ofertas hay en cada estado (pestañas de la interfaz)."""
+    return storage.contar_por_estado()
 
 
 @api.get("/ofertas/{ident}", response_model=e.OfertaDetalle)
@@ -235,7 +251,19 @@ def listar_cvs():
 
 app.include_router(api)
 
+# Interfaz (Angular compilado con `npm run build` en frontend/): un solo origen, sin CORS (D18)
+ESTATICOS = Path(__file__).parent / "static"
 
-@app.get("/", include_in_schema=False)
-def inicio():
-    return {"jobbot": "API en /api; documentación en /docs. La interfaz llega en la fase W2."}
+
+@app.get("/{ruta:path}", include_in_schema=False)
+def interfaz(ruta: str):
+    if ruta.startswith("api/"):
+        raise db.NoEncontrado(f"No existe /{ruta}.")
+    indice = ESTATICOS / "index.html"
+    if not indice.exists():
+        return JSONResponse({"jobbot": "API en /api y documentación en /docs. Falta compilar la interfaz: "
+                                       "cd frontend && npm install && npm run build"})
+    archivo = (ESTATICOS / ruta).resolve()
+    if ruta and archivo.is_file() and archivo.is_relative_to(ESTATICOS.resolve()):
+        return FileResponse(archivo)
+    return FileResponse(indice)  # rutas de Angular (/busquedas...): las resuelve el navegador

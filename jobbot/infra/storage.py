@@ -111,7 +111,8 @@ _ORDEN = {"fecha": "fecha DESC, rowid DESC", "puntuacion": "COALESCE(puntuacion,
 def consultar(estado: str | None = None, q: str | None = None, min_encaje: int | None = None,
               fuente: str | None = None, busqueda_id: int | None = None,
               bbox: tuple[float, float, float, float] | None = None, orden: str = "fecha",
-              limite: int = 200, desplazamiento: int = 0) -> tuple[list[dict], int]:
+              limite: int = 200, desplazamiento: int = 0, remoto: bool | None = None,
+              en_mapa: bool | None = None, activas: bool = False) -> tuple[list[dict], int]:
     """Ofertas filtradas en SQL (lista y mapa de la web). `bbox` = (oeste, sur, este, norte). Devuelve (filas, total)."""
     where, params = [], []
     if estado:
@@ -133,6 +134,13 @@ def consultar(estado: str | None = None, q: str | None = None, min_encaje: int |
         oeste, sur, este, norte = bbox
         where.append("lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?")
         params += [sur, norte, oeste, este]
+    if remoto is not None:
+        where.append("COALESCE(remoto, 0) = ?")
+        params.append(1 if remoto else 0)
+    if en_mapa is not None:
+        where.append("lat IS NOT NULL" if en_mapa else "lat IS NULL")
+    if activas:
+        where.append("estado NOT LIKE 'descartada%' AND estado NOT LIKE 'enviada%'")
     sql_where = f"WHERE {' AND '.join(where)}" if where else ""
     with db.lectura() as con:
         total = con.execute(f"SELECT COUNT(*) FROM ofertas {sql_where}", params).fetchone()[0]
@@ -185,6 +193,11 @@ def resumen_por_ciudad(bbox: tuple[float, float, float, float] | None = None) ->
             "AVG(lon) AS lon, MAX(COALESCE(puntuacion, encaje_rapido, 0)) AS mejor "
             f"FROM ofertas WHERE {' AND '.join(where)} GROUP BY zona ORDER BY ofertas DESC", params).fetchall()
     return [dict(r) for r in rows]
+
+
+def contar_por_estado() -> dict[str, int]:
+    with db.lectura() as con:
+        return {r["estado"]: r["n"] for r in con.execute("SELECT estado, COUNT(*) AS n FROM ofertas GROUP BY estado")}
 
 
 def contar_remotas() -> int:

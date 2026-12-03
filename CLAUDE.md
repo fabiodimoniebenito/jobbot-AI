@@ -7,7 +7,10 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 ## Comandos (Windows; usar `py`, `python` puede no estar en el PATH)
 - `py -m pip install -r requirements.txt`
 - `py jobbot.py scan [--todos]`, `preparar <id>… | --todas`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … | --ubicar]`, `web [--puerto]` (también `py -m jobbot ...`)
-- API: `py jobbot.py web` → http://127.0.0.1:8000/docs (solo en este equipo, sin login hasta W5).
+- Web: `py jobbot.py web` → http://127.0.0.1:8000 (interfaz) y `/docs` (API); solo en este equipo, sin login hasta W5.
+- Interfaz (Angular, `frontend/`): `npm install`, `npm run build` (compila en `jobbot/web/static/`, ignorado por git),
+  `npm start` (desarrollo en :4200 con proxy de `/api` a :8000), `npm test` (vitest) y `npm run api` (regenera
+  `openapi.json` y el cliente `src/app/api/`: tras cambiar rutas o esquemas de la API).
 - Tests (sin red ni API): `py -m pip install -r requirements-dev.txt` y `py -m pytest`. Usan `cv_base.example.json`.
 - Salida generada en `data/`: `jobbot.db` (SQLite), `ofertas.html`, `registro.csv`, `salidas/`. Los JSON antiguos
   (`ofertas.json`, `pendientes.json`, `vistas.json`) solo los lee `migrar`.
@@ -50,7 +53,12 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   (consola), `tareas.py` (`lanzar`: función larga en un hilo con progreso en la base) y `radar.py`
   (`ejecutar_busqueda`, `ejecutar_activas`, `ubicar`). `pipeline.analizar()` puntúa con el modelo una oferta guardada.
 - `web/`: `app.py` (FastAPI; rutas en `/api`, errores 404/400/422/502) y `esquemas.py` (Pydantic; `Envio.confirmar` es
-  `StrictBool`). La web no lleva lógica: llama a `services/`.
+  `StrictBool`). La web no lleva lógica: llama a `services/`. `openapi.py` vuelca el esquema; el `operationId` de cada ruta
+  es el nombre de su función (no renombrarlas sin regenerar el cliente). Sirve la interfaz compilada de `web/static/` y
+  devuelve `index.html` en cualquier ruta que no sea `/api` (rutas de Angular).
+- `frontend/` (Angular 22, standalone, signals, Tailwind v4, Leaflet + markercluster 1.5): `nucleo/` (encaje y colores,
+  tareas con sondeo de `/api/tareas`, config), `radar/` (página, `mapa.component`, `ficha.component`) y `busquedas/`.
+  `src/app/api/` es generado: no editarlo a mano. Colores y fuente en `src/styles.css` (`@theme`, D41).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
 - `cli.py`: argparse. `jobbot.py` en la raíz es solo un wrapper.

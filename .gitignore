@@ -5,3 +5,6 @@ __pycache__/
 .pytest_cache/
 CV_Fabio_Dimonie_Junior_Backend.pdf
 cv_base.json.bak
+jobbot/web/static/
+frontend/node_modules/
+frontend/.angular/

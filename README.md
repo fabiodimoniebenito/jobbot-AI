@@ -43,6 +43,9 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
 5. Copia `cv_base.example.json` a `cv_base.json` y rellénalo con tus datos reales: es la única fuente de datos del
    CV. `cv_base.json` está en `.gitignore` y no debe subirse.
 
+6. **Web (opcional):** instala Node.js 20 o superior y compila la interfaz una vez (y tras cada cambio en `frontend/`):
+   `cd frontend`, `npm install` y `npm run build`. Deja el resultado en `jobbot/web/static/`, que sirve `py jobbot.py web`.
+
 ## Uso
 
 | Comando | Qué hace |
@@ -56,7 +59,7 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
 | `py jobbot.py list` | Pendientes y ruta de `ofertas.html`. |
 | `py jobbot.py radar --nueva "Java Madrid" --palabras "java junior" --lugar Madrid --radio 30` | Crea una búsqueda del radar (Adzuna; `--pais es/ch/gb…`, `--remoto`). |
 | `py jobbot.py radar` | Ejecuta las búsquedas activas: trae ofertas con ubicación y las puntúa sin modelo (encaje rápido). `--lista` las enseña; `--ubicar` sitúa en el mapa las de otras fuentes. |
-| `py jobbot.py web` | Arranca la API en http://127.0.0.1:8000 (documentación en `/docs`). La interfaz llega en la fase W2. |
+| `py jobbot.py web` | Arranca la web en http://127.0.0.1:8000: radar con mapa, ficha de cada oferta y búsquedas. La API está en `/api` y su documentación en `/docs`. |
 | `py jobbot.py migrar [--forzar]` | Una sola vez: pasa los JSON antiguos a `data/jobbot.db` (ver abajo). |
 
 `scan` marca un correo como leído **solo si se procesó bien**; si falla, se reintenta en el siguiente `scan`.

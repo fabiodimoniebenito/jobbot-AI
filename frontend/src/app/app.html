@@ -1,0 +1,31 @@
+<div class="flex h-dvh flex-col">
+  <header class="flex h-13 shrink-0 items-center gap-6 border-b border-linea bg-white px-4">
+    <a routerLink="/" class="flex items-center gap-2 text-tinta" aria-label="jobbot, ir al radar">
+      <svg viewBox="0 0 24 24" class="size-6" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" fill="none" stroke="#c9d3d1" stroke-width="1.5" />
+        <circle cx="12" cy="12" r="6" fill="none" stroke="#8fb0d9" stroke-width="1.5" />
+        <circle cx="12" cy="12" r="2.5" fill="#1b3e99" />
+      </svg>
+      <span class="text-lg font-semibold tracking-tight">jobbot</span>
+    </a>
+    <nav class="flex gap-1 text-sm" aria-label="Secciones">
+      <a routerLink="/" [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }" routerLinkActive="bg-papel text-tinta"
+         class="rounded-md px-3 py-1.5 text-grafito hover:text-tinta">Radar</a>
+      <a routerLink="/busquedas" routerLinkActive="bg-papel text-tinta"
+         class="rounded-md px-3 py-1.5 text-grafito hover:text-tinta">Búsquedas</a>
+    </nav>
+    <div class="ml-auto flex items-center gap-3 text-sm text-grafito" aria-live="polite">
+      @for (t of tareas.activas(); track t.id) {
+        <span class="flex items-center gap-2">
+          <span class="relative inline-block size-2.5 rounded-full bg-e2">
+            <span class="absolute inset-0 animate-ping rounded-full bg-e2 opacity-60"></span>
+          </span>
+          {{ t.titulo }}@if (t.tarea?.progreso) { · {{ t.tarea?.progreso }} % }
+        </span>
+      }
+    </div>
+  </header>
+  <main class="min-h-0 flex-1">
+    <router-outlet />
+  </main>
+</div>
