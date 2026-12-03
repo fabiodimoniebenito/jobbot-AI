@@ -1,0 +1,153 @@
+<div class="mx-auto grid max-w-6xl gap-8 p-6 lg:grid-cols-[20rem_1fr]">
+  <section class="space-y-4">
+    <div>
+      <h1 class="text-2xl font-semibold tracking-tight">Mis CVs</h1>
+      <p class="mt-1 text-sm text-grafito">
+        Sube un CV y jobbot lo pasa a su formato. Solo se usan CVs que hayas revisado y confirmado, y los hechos de cada
+        carta salen únicamente del CV elegido.
+      </p>
+    </div>
+
+    @if (aviso()) { <p class="text-sm text-grafito" role="status">{{ aviso() }}</p> }
+    @if (error()) {
+      <p class="rounded-md border border-peligro/30 px-3 py-2 text-sm text-peligro" role="alert">{{ error() }}</p>
+    }
+
+    <ul class="divide-y divide-linea border-y border-linea">
+      @for (c of lista(); track c.id) {
+        <li>
+          <button type="button" class="flex w-full items-center gap-2 py-2.5 text-left hover:bg-white"
+                  [class.font-semibold]="abierto()?.id === c.id" (click)="abrir(c.id)">
+            <span class="min-w-0 flex-1 truncate">{{ c.nombre }}</span>
+            @if (c.por_defecto) { <span class="rounded-full bg-papel px-2 py-0.5 text-xs text-e3">predeterminado</span> }
+            @if (!c.confirmado) { <span class="rounded-full bg-ocre-claro px-2 py-0.5 text-xs text-ocre">sin confirmar</span> }
+          </button>
+        </li>
+      } @empty {
+        <li class="py-4 text-sm text-grafito">Aún no hay CVs.</li>
+      }
+    </ul>
+
+    <div class="space-y-3 rounded-lg border border-linea bg-white p-4">
+      <h2 class="font-semibold">Subir un CV</h2>
+      <label class="boton-principal inline-block cursor-pointer" [class.opacity-50]="ocupado()">
+        Elegir archivo (PDF, DOCX, TXT)
+        <input type="file" class="sr-only" accept=".pdf,.docx,.txt,.md" [disabled]="ocupado()" (change)="elegirArchivo($event)" />
+      </label>
+      <p class="text-xs text-grafito">
+        Máximo 5 MB. Si el PDF es una imagen (p. ej. «impreso a PDF»), no tiene texto: pega el texto a mano.
+      </p>
+      <button type="button" class="text-sm text-e3 underline" (click)="modoTexto.set(!modoTexto())">
+        {{ modoTexto() ? 'Ocultar' : 'Pegar el texto del CV' }}
+      </button>
+      @if (modoTexto()) {
+        <div class="space-y-2">
+          <label class="etiqueta" for="nombre-nuevo">Nombre del CV</label>
+          <input id="nombre-nuevo" class="campo" [ngModel]="nombreNuevo()" (ngModelChange)="nombreNuevo.set($event)"
+                 placeholder="CV en inglés" maxlength="80" />
+          <label class="etiqueta" for="texto-nuevo">Texto</label>
+          <textarea id="texto-nuevo" class="campo h-40" [ngModel]="textoNuevo()" (ngModelChange)="textoNuevo.set($event)"></textarea>
+          <button type="button" class="boton-principal" (click)="importarTexto()"
+                  [disabled]="ocupado() || textoNuevo().trim().length < 80">Importar</button>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section>
+    @if (abierto(); as cv) {
+      <form class="space-y-5 rounded-lg border border-linea bg-white p-5" (ngSubmit)="guardar()">
+        <header class="flex flex-wrap items-center gap-3">
+          <h2 class="text-lg font-semibold">Revisar CV</h2>
+          <span class="rounded-full px-2 py-0.5 text-xs" [class]="cv.confirmado ? 'bg-papel text-e3' : 'bg-ocre-claro text-ocre'">
+            {{ cv.confirmado ? 'confirmado' : 'sin confirmar' }}
+          </span>
+          @if (esMaestro()) { <span class="text-xs text-grafito">CV maestro: su contenido se cambia con sync-cv</span> }
+        </header>
+
+        @if (avisos().length) {
+          <div class="rounded-md bg-ocre-claro px-3 py-2 text-sm">
+            <p class="font-medium text-ocre">Lo que jobbot no pudo comprobar en el texto original</p>
+            <ul class="mt-1 list-disc space-y-0.5 pl-4">@for (a of avisos(); track a) { <li>{{ a }}</li> }</ul>
+          </div>
+        }
+
+        <div>
+          <label class="etiqueta" for="nombre-cv">Nombre del CV</label>
+          <input id="nombre-cv" name="nombre-cv" class="campo" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" maxlength="80" />
+        </div>
+
+        <fieldset class="grid gap-3 sm:grid-cols-2" [disabled]="esMaestro()">
+          <legend class="mb-1 font-medium">Datos de contacto</legend>
+          @for (c of campos; track c[0]) {
+            <div>
+              <label class="etiqueta" [for]="'c-' + c[0]">{{ c[1] }}</label>
+              <input [id]="'c-' + c[0]" [name]="'c-' + c[0]" class="campo" [ngModel]="contacto()[c[0]] ?? ''"
+                     (ngModelChange)="setContacto(c[0], $event)" />
+            </div>
+          }
+        </fieldset>
+
+        <div>
+          <label class="etiqueta" for="perfil">Perfil</label>
+          <textarea id="perfil" name="perfil" class="campo h-28" [disabled]="esMaestro()" [ngModel]="perfil()"
+                    (ngModelChange)="perfil.set($event)"></textarea>
+        </div>
+
+        <fieldset class="space-y-3" [disabled]="esMaestro()">
+          <legend class="mb-1 font-medium">Competencias <span class="text-xs font-normal text-grafito">(separadas por comas)</span></legend>
+          @for (s of secciones; track s[0]) {
+            <div>
+              <label class="etiqueta" [for]="'s-' + s[0]">{{ s[1] }}</label>
+              <input [id]="'s-' + s[0]" [name]="'s-' + s[0]" class="campo" [ngModel]="competencias()[s[0]] ?? ''"
+                     (ngModelChange)="setComp(s[0], $event)" />
+            </div>
+          }
+        </fieldset>
+
+        <div>
+          <h3 class="font-medium">Experiencia</h3>
+          <ul class="mt-1 space-y-2 text-sm">
+            @for (e of experiencia(); track $index) {
+              <li>
+                <p class="font-medium">{{ e['puesto'] }} · {{ e['empresa'] }} <span class="font-normal text-grafito">({{ e['inicio'] }} – {{ e['fin'] }})</span></p>
+                <ul class="list-disc pl-5 text-grafito">@for (l of e['logros']; track l) { <li>{{ l }}</li> }</ul>
+              </li>
+            } @empty { <li class="text-grafito">Sin experiencia.</li> }
+          </ul>
+          <h3 class="mt-3 font-medium">Estudios</h3>
+          <ul class="mt-1 list-disc pl-5 text-sm text-grafito">
+            @for (e of educacion(); track $index) { <li>{{ e['titulo'] }} · {{ e['centro'] }}</li> } @empty { <li>Sin estudios.</li> }
+          </ul>
+          <p class="mt-2 text-xs text-grafito">
+            Experiencia y estudios se muestran tal cual se importaron. Si algo está mal, corrige el archivo y vuelve a importarlo.
+          </p>
+        </div>
+
+        <footer class="flex flex-wrap items-center gap-2 border-t border-linea pt-4">
+          <button type="submit" class="boton-principal" [disabled]="ocupado() || (!sinGuardar() && nombre() === cv.nombre)">Guardar cambios</button>
+          @if (!cv.confirmado) {
+            <button type="button" class="boton" (click)="confirmar()" [disabled]="ocupado() || sinGuardar()">
+              Está bien, confirmar
+            </button>
+          } @else if (!cv.por_defecto) {
+            <button type="button" class="boton" (click)="predeterminado(cv.id)" [disabled]="ocupado()">Usar por defecto</button>
+          }
+          @if (!esMaestro()) {
+            @if (borrar() === cv.id) {
+              <span class="ml-auto text-sm">¿Borrar este CV?</span>
+              <button type="button" class="boton-peligro" (click)="confirmarBorrado(cv.id)">Borrar</button>
+              <button type="button" class="boton" (click)="borrar.set(null)">Cancelar</button>
+            } @else {
+              <button type="button" class="boton-peligro ml-auto" (click)="borrar.set(cv.id)">Borrar</button>
+            }
+          }
+        </footer>
+      </form>
+    } @else {
+      <p class="rounded-lg border border-dashed border-linea p-8 text-center text-sm text-grafito">
+        Elige un CV de la lista para revisarlo, o sube uno nuevo.
+      </p>
+    }
+  </section>
+</div>

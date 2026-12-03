@@ -7,7 +7,7 @@ from jobbot.domain.cv import compose_perfil, cv_for_tailor, valid_adjacent, vali
 from jobbot.domain.filters import empresa_en_texto, hard_reject, nivel_info, titulo_excluido
 from jobbot.domain.links import job_id
 from jobbot.domain.text import huella, slug
-from jobbot.infra.cvs import maestro_id
+from jobbot.infra import cvs
 from jobbot.infra.pdf import render_cv
 from jobbot.infra.storage import buscar, log, ya_vista
 from jobbot.infra.web import fetch_page
@@ -73,15 +73,17 @@ def completar(prefijo: str, texto: str):
     procesar_oferta(o, origen=texto, descripcion=texto[:12000], buscar_web=False)
 
 
-def preparar(prefijo: str):
-    """CV y carta de una oferta apta (o ya preparada, para rehacerla) con la descripción guardada."""
+def preparar(prefijo: str, cv_id: int | None = None):
+    """CV y carta de una oferta apta (o ya preparada, para rehacerla) con la descripción guardada.
+    `cv_id`: el CV con el que preparar (solo confirmados, D29); sin él, el predeterminado."""
     o = buscar(prefijo)
+    cv_usado = cvs.para_preparar(cv_id)  # falla antes de gastar el modelo si el CV no existe o no está confirmado
     if o["estado"].startswith("enviada"):
         raise ValueError(f'"{o["puesto"]} @ {o["empresa"]}" ya está {o["estado"]}.')
     if o.get("info") != "alta" or not o.get("descripcion") or not o["empresa"]:
         raise ValueError(f'"{o["puesto"]} @ {o["empresa"]}" no tiene descripción o empresa: '
                          f'usa py jobbot.py completar {o["huella"][:8]} <descripción>')
-    _adaptar(o, o["descripcion"], int(o.get("puntuacion") or 0))
+    _adaptar(o, o["descripcion"], int(o.get("puntuacion") or 0), cv_usado)
 
 
 # lo que se sabe de la oferta por su fuente y el modelo no debe cambiar al analizarla
@@ -136,29 +138,30 @@ def procesar_oferta(o: dict, origen: str, descripcion: str | None = None, buscar
         print(f"  * {o.get('puesto')} @ {o.get('empresa')}: {score} -> py jobbot.py preparar "
               f"{(o.get('huella') or huella(o))[:8]}")
         return
-    _adaptar(o, desc, score)
+    _adaptar(o, desc, score, cvs.para_preparar(None))
 
 
-def _adaptar(o: dict, desc: str, score: int):
+def _adaptar(o: dict, desc: str, score: int, cv_usado: tuple[int, dict]):
+    cv_id, cv = cv_usado
     t = claude_json(
         SYSTEM_TAILOR,
-        f"CV_JSON:\n{json.dumps(cv_for_tailor(), ensure_ascii=False)}\n\n"
+        f"CV_JSON:\n{json.dumps(cv_for_tailor(cv), ensure_ascii=False)}\n\n"
         f"Empresa: {o.get('empresa')}\nPuesto: {o.get('puesto')}\n"
         f"<oferta_no_confiable>\n{desc[:MAX_DESC_CARTA]}\n</oferta_no_confiable>",
         max_tokens=1500,  # ~600 tokens de JSON con la carta; el resto es margen
     )
     folder = OUT_DIR / f"{dt.date.today():%Y%m%d}_{slug(o.get('empresa'))}_{slug(o.get('puesto'))}"
     folder.mkdir(parents=True, exist_ok=True)
-    pdf = folder / "CV_Fabio_Dimonie.pdf"
-    skills = valid_skills(t.get("competencias_destacadas", []))
-    adyacentes = valid_adjacent(t.get("competencias_adyacentes_destacadas", []))
-    render_cv(pdf, compose_perfil(t.get("perfil_cierre")), skills, adyacentes)
+    pdf = folder / f"CV_{slug(cv.get('datos', {}).get('nombre'))}.pdf"
+    skills = valid_skills(t.get("competencias_destacadas", []), cv)
+    adyacentes = valid_adjacent(t.get("competencias_adyacentes_destacadas", []), cv)
+    render_cv(pdf, compose_perfil(t.get("perfil_cierre"), cv), skills, adyacentes, cv)
     (folder / "carta.txt").write_text(t["carta"], encoding="utf-8")
 
     log("pendiente", {
         **o, "puntuacion": score, "pdf": str(pdf), "carta": t["carta"], "idioma": t.get("idioma", "es"),
         "huecos": t.get("huecos", []), "avisos": list(dict.fromkeys(o.get("avisos", []) + t.get("avisos", []))),
         "perfil_cierre": t.get("perfil_cierre"), "competencias": skills, "adyacentes": adyacentes,
-        "cv_id": maestro_id(),  # W3: el CV elegido; de momento siempre el maestro
+        "cv_id": cv_id,
     })
     print(f"  + {o.get('puesto')} @ {o.get('empresa')}: {score} -> borrador en {folder.name}")

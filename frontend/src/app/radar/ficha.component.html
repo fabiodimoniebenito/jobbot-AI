@@ -39,6 +39,16 @@
     @if (o(); as o) {
       <!-- Acciones según el estado -->
       @if (!cerrada()) {
+        @if ((o.estado === 'apta' || o.estado === 'pendiente') && cvs().length > 1) {
+          <div>
+            <label class="etiqueta" for="cv-elegido">CV con el que preparar</label>
+            <select id="cv-elegido" class="campo" [ngModel]="cvElegido()" (ngModelChange)="cvElegido.set($event)"
+                    [disabled]="!!ocupado()">
+              <option [ngValue]="null">El predeterminado</option>
+              @for (c of cvs(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
+            </select>
+          </div>
+        }
         <div class="flex flex-wrap gap-2">
           @switch (o.estado) {
             @case ('nueva') {

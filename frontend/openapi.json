@@ -439,6 +439,7 @@
     "/api/ofertas/{ident}/preparar": {
       "post": {
         "summary": "Preparar Oferta",
+        "description": "Carta y CV con el CV elegido (`cv_id`, confirmado) o el predeterminado.",
         "operationId": "preparar_oferta",
         "parameters": [
           {
@@ -451,6 +452,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Preparacion"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Datos"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "Successful Response",
@@ -1035,6 +1053,320 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Crear Cv",
+        "description": "CV rellenado a mano (sin confirmar hasta que lo apruebes).",
+        "operationId": "crear_cv",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvDetalle"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cvs/importar": {
+      "post": {
+        "summary": "Importar Cv Texto",
+        "description": "El modelo convierte el texto de un CV al formato de jobbot. Queda sin confirmar. Resultado de la tarea: {cv_id, avisos}.",
+        "operationId": "importar_cv_texto",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvTexto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cvs/importar-archivo": {
+      "post": {
+        "summary": "Importar Cv Archivo",
+        "description": "Cuerpo = bytes del archivo (PDF con texto, DOCX o TXT, máx. 5 MB); `nombre` es el nombre del archivo.",
+        "operationId": "importar_cv_archivo",
+        "parameters": [
+          {
+            "name": "nombre",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "title": "Nombre"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cvs/{cv_id}": {
+      "get": {
+        "summary": "Ver Cv",
+        "operationId": "ver_cv",
+        "parameters": [
+          {
+            "name": "cv_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Cv Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvDetalle"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Editar Cv",
+        "description": "Editar el contenido lo deja sin confirmar.",
+        "operationId": "editar_cv",
+        "parameters": [
+          {
+            "name": "cv_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Cv Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvCambio"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvDetalle"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Borrar Cv",
+        "operationId": "borrar_cv",
+        "parameters": [
+          {
+            "name": "cv_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Cv Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cvs/{cv_id}/confirmar": {
+      "post": {
+        "summary": "Confirmar Cv",
+        "description": "El usuario ha revisado el CV: desde ahora se puede usar para preparar ofertas.",
+        "operationId": "confirmar_cv",
+        "parameters": [
+          {
+            "name": "cv_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Cv Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvDetalle"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cvs/{cv_id}/predeterminado": {
+      "post": {
+        "summary": "Cv Predeterminado",
+        "operationId": "cv_predeterminado",
+        "parameters": [
+          {
+            "name": "cv_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Cv Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvDetalle"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -1414,6 +1746,120 @@
         "title": "ConfigWeb",
         "description": "Lo que la interfaz necesita saber al arrancar."
       },
+      "CvCambio": {
+        "properties": {
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "idioma": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idioma"
+          },
+          "datos": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datos"
+          }
+        },
+        "type": "object",
+        "title": "CvCambio"
+      },
+      "CvDetalle": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "idioma": {
+            "type": "string",
+            "title": "Idioma"
+          },
+          "origen": {
+            "type": "string",
+            "title": "Origen"
+          },
+          "confirmado": {
+            "type": "boolean",
+            "title": "Confirmado"
+          },
+          "por_defecto": {
+            "type": "boolean",
+            "title": "Por Defecto"
+          },
+          "datos": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Datos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "idioma",
+          "origen",
+          "confirmado",
+          "por_defecto",
+          "datos"
+        ],
+        "title": "CvDetalle"
+      },
+      "CvEntrada": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "idioma": {
+            "type": "string",
+            "maxLength": 5,
+            "title": "Idioma",
+            "default": "es"
+          },
+          "datos": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Datos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "datos"
+        ],
+        "title": "CvEntrada"
+      },
       "CvResumen": {
         "properties": {
           "id": {
@@ -1451,6 +1897,34 @@
           "por_defecto"
         ],
         "title": "CvResumen"
+      },
+      "CvTexto": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Nombre",
+            "default": "CV subido"
+          },
+          "texto": {
+            "type": "string",
+            "maxLength": 30000,
+            "minLength": 80,
+            "title": "Texto"
+          },
+          "idioma": {
+            "type": "string",
+            "maxLength": 5,
+            "title": "Idioma",
+            "default": "es"
+          }
+        },
+        "type": "object",
+        "required": [
+          "texto"
+        ],
+        "title": "CvTexto"
       },
       "Envio": {
         "properties": {
@@ -2069,6 +2543,23 @@
           "elementos"
         ],
         "title": "PaginaOfertas"
+      },
+      "Preparacion": {
+        "properties": {
+          "cv_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cv Id"
+          }
+        },
+        "type": "object",
+        "title": "Preparacion"
       },
       "ResumenRadar": {
         "properties": {

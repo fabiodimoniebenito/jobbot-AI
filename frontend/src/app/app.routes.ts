@@ -7,5 +7,10 @@ export const routes: Routes = [
     loadComponent: () => import('./busquedas/busquedas.page').then((m) => m.BusquedasPage),
     title: 'Búsquedas · jobbot',
   },
+  {
+    path: 'cvs',
+    loadComponent: () => import('./cvs/cvs.page').then((m) => m.CvsPage),
+    title: 'Mis CVs · jobbot',
+  },
   { path: '**', redirectTo: '' },
 ];

@@ -7,16 +7,19 @@ import { filter, map } from 'rxjs/operators';
 import { StrictHttpResponse } from '../../strict-http-response';
 import { RequestBuilder } from '../../request-builder';
 
+import { Preparacion } from '../../models/preparacion';
 import { TareaLanzada } from '../../models/tarea-lanzada';
 
 export interface PrepararOferta$Params {
   ident: string;
+      body?: (Preparacion | null)
 }
 
 export function prepararOferta(http: HttpClient, rootUrl: string, params: PrepararOferta$Params, context?: HttpContext): Observable<StrictHttpResponse<TareaLanzada>> {
   const rb = new RequestBuilder(rootUrl, prepararOferta.PATH, 'post');
   if (params) {
     rb.path('ident', params.ident, {});
+    rb.body(params.body, 'application/json');
   }
 
   return http.request(

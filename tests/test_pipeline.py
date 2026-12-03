@@ -18,7 +18,7 @@ def modelo(monkeypatch, tmp_path):
     monkeypatch.setattr(storage, "LOG_FILE", tmp_path / "registro.csv")
     monkeypatch.setattr(pipeline, "OUT_DIR", tmp_path / "salidas")
     monkeypatch.setattr(pipeline, "MIN_SCORE", 50)
-    monkeypatch.setattr(pipeline, "render_cv", lambda pdf, *a: pdf.write_bytes(b"%PDF"))
+    monkeypatch.setattr(pipeline, "render_cv", lambda pdf, *a, **k: pdf.write_bytes(b"%PDF"))
     monkeypatch.setattr(pipeline, "fetch_page", lambda url: "")
 
     class Modelo:

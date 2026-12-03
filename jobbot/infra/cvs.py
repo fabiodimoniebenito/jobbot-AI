@@ -45,3 +45,84 @@ def listar() -> list[dict]:
     with db.lectura() as con:
         filas = con.execute("SELECT * FROM cvs ORDER BY por_defecto DESC, nombre").fetchall()
     return [_dict(f) for f in filas]
+
+
+def crear(nombre: str, datos: dict, idioma: str = "es", origen: str = "subido") -> int:
+    """Un CV nuevo entra sin confirmar (D29): no se puede usar hasta que el usuario lo revise."""
+    with db.transaccion() as con:
+        cur = con.execute("INSERT INTO cvs (nombre, idioma, datos, origen, confirmado, por_defecto) "
+                          "VALUES (?, ?, ?, ?, 0, 0)",
+                          (nombre, idioma, json.dumps(datos, ensure_ascii=False), origen))
+        return cur.lastrowid
+
+
+def actualizar(cv_id: int, nombre: str | None = None, idioma: str | None = None, datos: dict | None = None) -> dict:
+    """Editar el contenido de un CV lo deja sin confirmar: lo revisado ya no es lo guardado. El maestro solo se
+    cambia desde el PDF maestro (sync-cv), no desde aquí."""
+    actual = obtener(cv_id)
+    if actual["origen"] == "maestro" and datos is not None:
+        raise ValueError("El CV maestro se actualiza con sync-cv desde el PDF maestro, no desde aquí.")
+    sets, vals = [], []
+    if nombre is not None:
+        sets.append("nombre = ?")
+        vals.append(nombre)
+    if idioma is not None:
+        sets.append("idioma = ?")
+        vals.append(idioma)
+    if datos is not None:
+        sets += ["datos = ?", "confirmado = 0"]
+        vals.append(json.dumps(datos, ensure_ascii=False))
+    if sets:
+        with db.transaccion() as con:
+            con.execute(f"UPDATE cvs SET {', '.join(sets)}, actualizado = datetime('now', 'localtime') WHERE id = ?",
+                        (*vals, cv_id))
+    return obtener(cv_id)
+
+
+def confirmar(cv_id: int) -> dict:
+    obtener(cv_id)
+    with db.transaccion() as con:
+        con.execute("UPDATE cvs SET confirmado = 1, actualizado = datetime('now', 'localtime') WHERE id = ?", (cv_id,))
+    return obtener(cv_id)
+
+
+def marcar_por_defecto(cv_id: int) -> dict:
+    if not obtener(cv_id)["confirmado"]:
+        raise ValueError("Confirma el CV antes de marcarlo como predeterminado.")
+    with db.transaccion() as con:
+        con.execute("UPDATE cvs SET por_defecto = (id = ?)", (cv_id,))
+    return obtener(cv_id)
+
+
+def borrar(cv_id: int):
+    """No se borra el maestro ni un CV con el que ya hay borradores o búsquedas: dejarían de poder rehacerse."""
+    cv = obtener(cv_id)
+    if cv["origen"] == "maestro":
+        raise ValueError("El CV maestro no se puede borrar.")
+    with db.transaccion() as con:
+        usos = con.execute("SELECT (SELECT COUNT(*) FROM ofertas WHERE cv_id = ?) + "
+                           "(SELECT COUNT(*) FROM busquedas WHERE cv_id = ?)", (cv_id, cv_id)).fetchone()[0]
+        if usos:
+            raise ValueError(f"Este CV se usa en {usos} oferta(s) o búsqueda(s): no se puede borrar.")
+        con.execute("DELETE FROM cvs WHERE id = ?", (cv_id,))
+        if cv["por_defecto"]:  # el predeterminado vuelve a ser el maestro
+            con.execute("UPDATE cvs SET por_defecto = 1 WHERE origen = 'maestro'")
+
+
+def para_preparar(cv_id: int | None) -> tuple[int, dict]:
+    """(id, datos) del CV con el que preparar una oferta: el elegido, o el predeterminado. Solo confirmados."""
+    if cv_id is None:
+        with db.lectura() as con:
+            fila = con.execute("SELECT id FROM cvs WHERE por_defecto = 1 AND confirmado = 1").fetchone()
+        if fila is None:  # base sin maestro todavía (p. ej. un comando que no pasó por el arranque): se crea
+            from jobbot.domain.cv import CV
+            sincronizar_maestro(CV)
+            with db.lectura() as con:
+                fila = con.execute("SELECT id FROM cvs WHERE por_defecto = 1 AND confirmado = 1").fetchone()
+            if fila is None:
+                raise ValueError("No hay un CV predeterminado confirmado.")
+        cv_id = fila["id"]
+    cv = obtener(cv_id)
+    if not cv["confirmado"]:
+        raise ValueError(f'El CV "{cv["nombre"]}" no está confirmado: revísalo y confírmalo antes de usarlo.')
+    return cv["id"], cv["datos"]

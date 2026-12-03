@@ -140,6 +140,37 @@ class CvResumen(BaseModel):
     por_defecto: bool
 
 
+class CvDetalle(CvResumen):
+    datos: dict
+
+
+class CvEntrada(BaseModel):
+    nombre: str = Field(min_length=1, max_length=80)
+    idioma: str = Field("es", max_length=5)
+    datos: dict
+
+
+class CvCambio(BaseModel):
+    nombre: str | None = Field(None, min_length=1, max_length=80)
+    idioma: str | None = Field(None, max_length=5)
+    datos: dict | None = None
+
+
+class CvTexto(BaseModel):
+    nombre: str = Field("CV subido", min_length=1, max_length=80)
+    texto: str = Field(min_length=80, max_length=30000)
+    idioma: str = Field("es", max_length=5)
+
+
+class CvImportado(BaseModel):
+    cv_id: int
+    avisos: list[str]
+
+
+class Preparacion(BaseModel):
+    cv_id: int | None = None  # sin él, el CV predeterminado
+
+
 class Zona(BaseModel):
     zona: str
     ofertas: int

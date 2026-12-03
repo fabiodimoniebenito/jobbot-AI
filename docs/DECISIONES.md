@@ -339,3 +339,43 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   la respuesta rápida aunque la base crezca. La agrupación (markercluster 1.5, compatible con Leaflet 1.9) evita miles
   de marcadores superpuestos.
 
+
+---
+
+## Fase W3 (varios CVs)
+
+### D46. El CV es un parámetro, no un global; solo se usan CVs confirmados (dic-2026)
+- **Decisión:** `domain/cv.py` (`valid_skills`, `valid_adjacent`, `cv_for_tailor`, `compose_perfil`…) y `render_cv` reciben
+  el CV como argumento opcional; sin él usan el maestro (`CV`), así la CLI y los tests antiguos siguen igual.
+  `pipeline.preparar(id, cv_id)` y `POST /api/ofertas/{id}/preparar {cv_id}` eligen el CV; sin `cv_id` se usa el
+  predeterminado. Un CV nuevo o editado queda `confirmado = 0` y no se puede usar (ni como predeterminado ni en una
+  búsqueda) hasta que el usuario lo confirme. El maestro solo cambia con `sync-cv`; no se borra ni se edita desde la API;
+  un CV con borradores o búsquedas no se borra (no se podrían rehacer).
+- **Por qué:** las reglas anti-invención del CV valen para cualquier CV si los filtros usan el CV elegido y no
+  el maestro. La confirmación es la garantía de que nada entra en una candidatura sin el visto bueno del usuario (D29).
+  Se comprueba el CV **antes** de lanzar la tarea, para no gastar el modelo en un 400.
+- **Descartado:** un CV global que se cambia con una variable (no es seguro con tareas en hilos) y dejar usar CVs sin
+  confirmar con un aviso.
+- **Cuesta:** `render_cv` y el pipeline tienen un argumento más; el predeterminado se crea si falta (`para_preparar`).
+
+### D47. Importar un CV: el modelo lo convierte y Python comprueba que no inventó nada (dic-2026)
+- **Decisión:** `POST /api/cvs/importar` (texto) y `/api/cvs/importar-archivo?nombre=` (el cuerpo son los bytes del
+  archivo) lanzan una tarea: `infra/cv_archivo.py` saca el texto (TXT/MD, PDF con texto vía `pypdf`, DOCX leyendo el zip
+  con la biblioteca estándar; máx. 5 MB) → `SYSTEM_IMPORT` lo pasa al formato de `cv_base.json` →
+  `domain/cv_import.normalizar()` quita lo que **no aparece en el texto original** (competencias, y el email, LinkedIn y
+  GitHub si no están literalmente) y avisa de lo dudoso (empresas, falta de nombre o perfil). Resultado: un CV
+  `origen = 'subido'`, sin confirmar, y la lista de avisos.
+- **Por qué:** es el mismo principio que en el resto del proyecto: el modelo propone, Python verifica. Un CV con una competencia
+  inventada acabaría en una carta enviada a una empresa. Subir el archivo como cuerpo crudo evita añadir
+  `python-multipart`; DOCX con `zipfile` evita `python-docx`: cero dependencias nuevas.
+- **Descartado (por ahora):** OCR / modelo con visión para PDF escaneados o "impresos a imagen" como el maestro (hay que
+  elegir motor: Tesseract exige instalarlo y la visión de Anthropic no la tiene Ollama). Si no hay texto, la API dice que
+  se pegue a mano.
+- **Cuesta:** una llamada al modelo (~4000 tokens de salida como máximo) por CV importado; la validación por texto puede
+  quitar una competencia legítima escrita de otra forma, y el usuario la añade en la revisión.
+
+### D48. El PDF y el correo llevan los datos del CV con el que se preparó (dic-2026)
+- **Decisión:** el PDF se llama `CV_<nombre-del-CV>.pdf` y `send_mail` usa los datos de contacto del CV guardado en
+  `cv_id` del borrador (el maestro si no hay), y el nombre real del PDF como adjunto. `ofertas.html` busca `CV_*.pdf`.
+- **Por qué:** con varios CVs, un correo con el nombre y el email del maestro y el PDF de otro sería un error grave.
+- **Cuesta:** los borradores antiguos conservan `CV_Fabio_Dimonie.pdf`; siguen funcionando por el patrón `CV_*.pdf`.
