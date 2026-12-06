@@ -129,5 +129,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - No subir nunca archivos al repositorio por tu cuenta sin antes preguntar.
 - No crear pull request.
 - No tocar archivos sql sin consentimiento y preguntar siempre antes de tocar nada que pueda poner en riesgo los datos.
+- No poner en los commits Co-Authored-By: <Modelo>
+
 
   
