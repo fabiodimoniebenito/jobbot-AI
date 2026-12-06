@@ -1,0 +1,22 @@
+#yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+#language es el idioma de los comentarios. Por defecto es en-US. 
+#tone_instructions es una indicación libre sobre cómo quieres que te hable, de 250 caracteres como máximo.
+language: es-ES
+tone_instructions: "Explica el por qué de cada sugerencia y correción, soy un dev junior y quiero aprender lo máximo posible no solo de código sino de arquitectura y diseño de sistemas. Quiero que me enseñes también buenas prácticas de Python. "
+reviews:
+  profile: assertive  
+  path_filters:
+    - "!data/**"
+  #path_instructions son reglas específicas por carpeta. Es lo que hace que la review se adapte a tu proyecto:
+  path_instructions:
+    - path: "jobbot/domain/**"
+      instructions: |
+        Capa de dominio: funciones puras.
+        Marca cualquier import de infra/, llm/ o acceso a red, disco o base de datos.
+    - path: "jobbot/web/**"
+      instructions: "La web no lleva lógica: solo llama a services/."
+  #code_guidelines.filePatterns sirve para añadir archivos de guía: 
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      - "CLAUDE.md"
