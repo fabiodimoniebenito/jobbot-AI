@@ -446,3 +446,20 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   4. Limpiar `data/salidas/rapido/`: borrar las adaptaciones de más de N días (con confirmación o configurable, porque
      son archivos del usuario).
   5. Medir con Ollama real y un CV de verdad antes de elegir; hoy solo hay medidas con CVs ficticios.
+
+### D53. La lista de ofertas es la vista principal y el mapa la secundaria (dic-2026)
+- **Decisión:** la interfaz pasa de "un mapa con una lista de lo que se ve en él" (D41-D45) a dos vistas: **Ofertas**
+  (`/`, lista de todas las ofertas que cumplen los filtros) y **Mapa** (`/mapa`). Los filtros (texto, búsqueda, estado,
+  encaje) y la oferta abierta van en la URL (`?q=&busqueda=&estado=&min=&oferta=`), así se comparten entre las dos
+  vistas, sobreviven a una recarga y el botón "Ver en el mapa" de una oferta lleva al mapa con ella elegida. La ficha es
+  un panel lateral en las dos; en pantallas estrechas ocupa la pantalla entera con "Volver" (antes tapaba el mapa).
+  Búsquedas y Adaptación rápida salen del menú y se abren desde **Herramientas** (`/herramientas`); sus rutas siguen
+  funcionando. Es un cambio de funcionamiento: el estilo visual (D41) se mantiene; la maqueta de `preview/` es solo un
+  boceto de concepto.
+- **Por qué:** con el mapa como entrada, la lista solo enseñaba la zona visible: las ofertas sin coordenadas (las de
+  Gmail, a menudo las mejor puntuadas) y las remotas quedaban fuera o en una franja aparte. Lo que más se hace es
+  repasar ofertas por encaje, y eso es una lista; el mapa sirve para mirar por zonas.
+- **Descartado:** guardar los filtros en un servicio en memoria (se pierden al recargar y no se pueden compartir) y
+  una sola página con interruptor lista/mapa (mezcla la carga por zona del mapa con la paginación de la lista).
+- **Cuesta:** dos páginas que comparten filtros y ficha; la lista necesita paginación y filtros nuevos en la API
+  (ubicación, nivel de encaje), que llegan en R2.

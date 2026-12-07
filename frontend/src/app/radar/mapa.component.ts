@@ -37,6 +37,8 @@ export class MapaComponent implements AfterViewInit, OnDestroy {
   private mapa?: Leaflet.Map;
   private grupo?: Leaflet.MarkerClusterGroup;
   private marcadores = new Map<string, MarcadorOferta>();
+  private pendiente?: OfertaResumen;
+  private observador?: ResizeObserver;
 
   constructor() {
     effect(() => this.pintar(this.ofertas()));
@@ -62,11 +64,17 @@ export class MapaComponent implements AfterViewInit, OnDestroy {
     });
     this.mapa.addLayer(this.grupo);
     this.mapa.on('moveend', () => this.emitirZona());
+    // Leaflet solo mira el tamaño de la ventana: si el hueco cambia (se ocultan los filtros), hay que avisarle
+    this.observador = new ResizeObserver(() => this.mapa?.invalidateSize());
+    this.observador.observe(this.lienzo().nativeElement);
     this.pintar(this.ofertas());
     this.emitirZona();
+    if (this.pendiente) this.centrar(this.pendiente);
+    this.pendiente = undefined;
   }
 
   ngOnDestroy() {
+    this.observador?.disconnect();
     this.mapa?.remove();
   }
 
@@ -139,9 +147,13 @@ export class MapaComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  /** Centra el mapa en una oferta (al elegirla en la lista). */
+  /** Centra el mapa en una oferta (al llegar desde la lista). Si Leaflet aún carga, lo hace al terminar. */
   centrar(o: OfertaResumen) {
-    if (!this.mapa || o.lat == null || o.lon == null) return;
+    if (o.lat == null || o.lon == null) return;
+    if (!this.mapa) {
+      this.pendiente = o;
+      return;
+    }
     const m = [...this.marcadores.values()].find((x) => x.options.id === o.id);
     if (m && this.grupo) this.grupo.zoomToShowLayer(m, () => this.aLaVista(m.getLatLng()));
     else {

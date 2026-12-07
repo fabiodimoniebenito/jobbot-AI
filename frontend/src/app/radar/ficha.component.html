@@ -25,8 +25,10 @@
     } @else {
       <p class="flex-1 text-sm text-grafito">Cargando…</p>
     }
-    <button type="button" class="rounded-md p-1 text-grafito hover:bg-papel" (click)="cerrar.emit()"
-            aria-label="Cerrar la ficha">
+    <!-- En pantallas estrechas la ficha ocupa toda la pantalla: "Volver" se entiende mejor que una cruz -->
+    <button type="button" class="flex items-center gap-1 rounded-md p-1 text-sm text-grafito hover:bg-papel"
+            (click)="cerrar.emit()" aria-label="Volver y cerrar la ficha">
+      <span class="md:hidden" aria-hidden="true">Volver</span>
       <svg viewBox="0 0 20 20" class="size-5" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" /></svg>
     </button>
   </div>

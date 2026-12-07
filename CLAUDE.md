@@ -60,7 +60,10 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   es el nombre de su función (no renombrarlas sin regenerar el cliente). Sirve la interfaz compilada de `web/static/` y
   devuelve `index.html` en cualquier ruta que no sea `/api` (rutas de Angular).
 - `frontend/` (Angular 22, standalone, signals, Tailwind v4, Leaflet + markercluster 1.5): `nucleo/` (encaje y colores,
-  tareas con sondeo de `/api/tareas`, config), `radar/` (página, `mapa.component`, `ficha.component`), `busquedas/`, `cvs/` (Mis CVs: importar, revisar, confirmar) y `rapido/` (adaptación rápida).
+  tareas con sondeo de `/api/tareas`, config), `ofertas/` (Ofertas en `/`, la vista principal: lista; `filtros.ts` lleva
+  los filtros a la URL y los comparte con el mapa, D53), `radar/` (`mapa.page` en `/mapa`, `mapa.component`,
+  `ficha.component`), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
+  `busquedas/` (`/herramientas/busquedas`) y `rapido/` (`/herramientas/rapido`, adaptación rápida).
   `src/app/api/` es generado: no editarlo a mano. Colores y fuente en `src/styles.css` (`@theme`, D41).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
@@ -104,6 +107,10 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 ## Convenciones y trampas
 - Código y comentarios en español; nombres de datos en español (`puesto`, `empresa`, `puntuacion`, `motivo`).
 - Comentarios breves, solo cuando explican un porqué. Mantener el estilo y respetar el sentido de las dependencias entre capas.
+- **Frontend: toda consulta que se pueda relanzar** (filtros, zona del mapa, búsqueda al teclear, recarga manual)
+  **descarta las respuestas antiguas**: número de petición comprobado antes de tocar el estado (como `mapa.page.ts`),
+  `switchMap` o `resource()`. El debounce no basta: reduce llamadas pero no impide que se crucen. Y un error por cada
+  origen (arranque, consulta…): una carga correcta no debe borrar el error de otra.
 - **No editar `data/jobbot.db` a mano** ni borrar filas sin preguntar: es la única copia de los datos. Las transacciones
   evitan que dos procesos se pisen, pero una limpieza manual se hace con `scan` parado y tras copiar la base.
 - Los tests nunca tocan la base real: parchean `db.DB_FILE` con una ruta temporal. Tampoco usan red: Adzuna, Nominatim
