@@ -155,6 +155,27 @@ class Busqueda(BusquedaEntrada):
     creada: str
 
 
+class EmpresaEntrada(BaseModel):
+    """Una empresa a vigilar: la URL de su página de empleo (Greenhouse, Lever, Ashby o Personio, D61)."""
+    url: str = Field(min_length=8, max_length=300)
+    nombre: str | None = Field(None, max_length=80)
+
+
+class EmpresaCambio(BaseModel):
+    nombre: str | None = Field(None, min_length=1, max_length=80)
+    activa: bool | None = None
+
+
+class Empresa(BaseModel):
+    id: int
+    nombre: str
+    ats: Literal["greenhouse", "lever", "ashby", "personio"]
+    token: str
+    activa: bool
+    ultima_ejecucion: str | None = None
+    creada: str
+
+
 class TareaLanzada(BaseModel):
     tarea_id: int
 

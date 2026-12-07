@@ -576,3 +576,33 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   (llega por año, mes u hora según la oferta); comparar por URL entre fuentes (no coincide nunca).
 - **Cuesta:** dos ofertas reales con la misma empresa, puesto y ciudad se quedan en una; una oferta que una fuente
   escribe con otra ciudad (o con la empresa abreviada) entra dos veces. F3 (páginas de empleo de empresas) queda pendiente.
+
+### D60. Cada clave de Jooble va a la web de su país (dic-2026)
+- **Decisión:** completa lo que D59 dejó sin verificar. Probado con una clave real de Irlanda: `POST
+  https://ie.jooble.org/api/<clave>` responde 200 y `https://jooble.org/api/<clave>` responde 403. `JOOBLE_URL` pasa a
+  ser `https://{pais}.jooble.org/api/{clave}`: cada búsqueda usa la web del país de su clave.
+- **Por qué:** con una sola dirección para todas, como mucho funcionaba un país.
+- **Cuesta:** nada; si alguien tenía `JOOBLE_URL` en `.env` con una dirección fija, debe quitarla o usar `{pais}`.
+
+### D61. Páginas de empleo de empresas elegidas: Greenhouse, Lever, Ashby y Personio (F3, dic-2026)
+- **Decisión:** lista propia de empresas vigiladas (tabla `empresas`, paso 6 de migración: nombre, plataforma, token,
+  activa). Se añaden pegando la URL de su página de empleo; `ats.detectar` saca la plataforma y el token
+  (`boards.greenhouse.io/<t>`, `jobs.lever.co/<t>` o `jobs.eu.lever.co/<t>`, `jobs.ashbyhq.com/<t>`,
+  `<t>.jobs.personio.de|com`). `infra/fuentes/ats.py` lee sus APIs públicas sin clave (Greenhouse Job Board, Lever
+  Postings, Ashby Job Posting y el XML de Personio): una petición por empresa, que trae todas sus ofertas. Solo se
+  guardan las que cumplen alguna búsqueda activa (`filters.cumple_busqueda`): todas las palabras en el puesto o la
+  descripción y al menos una en el puesto; con ciudad, la misma ciudad o remota en ese país (sin radio, no hay
+  coordenadas); sin ciudad, el país; "solo remoto", remotas. Cada oferta va con la primera búsqueda que cumple (su CV
+  puntúa el encaje). "Buscar ofertas nuevas" y `radar` consultan, tras las búsquedas, las empresas activas; cada una
+  tiene también "Consultar ahora" (`POST /api/empresas/{id}/ejecutar`). Una empresa que falla no para las demás.
+- **Por qué:** son las ofertas de primera mano, con descripción entera, de las empresas que más interesan; sin clave
+  ni cupo. Filtrar con las búsquedas porque una empresa grande publica cientos de ofertas en todo el mundo. Lista
+  propia (y no dentro de cada búsqueda) para no repetir una empresa en varias búsquedas.
+- **Condiciones (7-dic-2026):** las cuatro APIs son públicas, hechas para que la empresa muestre sus ofertas en su web;
+  Lever dice que lo publicado puede leerlo cualquiera. Ninguna publica límites concretos ni exige atribución. Se lee
+  una vez por consulta, sin rastrear webs. No verificado sin probar en vivo: `id` en Ashby (si falta, se usa el final
+  de `jobUrl`), `createdAt` en Lever y el host `.com` de Personio.
+- **Descartado:** Workable, SmartRecruiters, Teamtailor… (se añaden igual si hacen falta); guardar todas las ofertas
+  de la empresa (llenaría la lista de ruido); una columna de empresas en cada búsqueda.
+- **Cuesta:** una migración (con copia de la base antes, como todas). Sin búsquedas activas no entra nada (se avisa).
+  Las palabras se buscan como palabras sueltas: "AI engineer" también encaja con "Engineer" + "AI" en la descripción.

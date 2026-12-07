@@ -68,10 +68,11 @@ def test_buscar_en_jooble(base):
     [o] = jooble.buscar("java", "ES", "Madrid", 30, sesion=s)
     assert o["puesto"] == "Junior Java Developer"
     [post] = s.posts
-    assert post["url"] == "https://jooble.org/api/clave-es"
+    assert post["url"] == "https://es.jooble.org/api/clave-es"  # cada clave, en la web de su país (D60)
     assert post["json"] == {"keywords": "java", "location": "Madrid", "page": 1, "ResultOnPage": 50, "radius": "40"}
     jooble.buscar("java", "ie", sesion=s)
     assert s.posts[-1]["json"]["location"] == "Ireland" and "radius" not in s.posts[-1]["json"]  # sin ciudad, el país
+    assert s.posts[-1]["url"] == "https://ie.jooble.org/api/clave-ie"
 
 
 @pytest.mark.parametrize("resp, error", [(Resp(403), "rechaza la clave"), (Resp(429), "Límite diario"),

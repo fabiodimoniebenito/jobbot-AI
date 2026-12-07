@@ -34,3 +34,12 @@ def _geocodificador_sin_red(monkeypatch):
 
     monkeypatch.setattr(geo.geocodificar, "__defaults__", (None, _SinRed()))
     monkeypatch.setattr(geo, "_INTERVALO", 0)
+
+
+@pytest.fixture(autouse=True)
+def _jooble_sin_claves(monkeypatch):
+    """Ni las claves de Jooble del .env de quien ejecuta los tests ni su JOOBLE_URL: cada test pone las suyas."""
+    from jobbot.infra.fuentes import jooble
+
+    monkeypatch.setattr(jooble, "JOOBLE_CLAVES", {})
+    monkeypatch.setattr(jooble, "JOOBLE_URL", "https://{pais}.jooble.org/api/{clave}")

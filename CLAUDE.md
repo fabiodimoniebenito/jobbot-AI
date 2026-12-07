@@ -6,7 +6,7 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 
 ## Comandos (Windows; usar `py`, `python` puede no estar en el PATH)
 - `py -m pip install -r requirements.txt`
-- `py jobbot.py scan [--todos]`, `preparar <id>… | --todas`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … | --ubicar]`, `web [--puerto]` (también `py -m jobbot ...`)
+- `py jobbot.py scan [--todos]`, `preparar <id>… | --todas`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … [--fuentes adzuna jooble] | --empresa URL [--nombre N] | --ubicar]`, `web [--puerto]` (también `py -m jobbot ...`)
 - Web: `py jobbot.py web` → http://127.0.0.1:8000 (interfaz) y `/docs` (API); solo en este equipo, sin login hasta W5.
 - Interfaz (Angular, `frontend/`): `npm install`, `npm run build` (compila en `jobbot/web/static/`, ignorado por git),
   `npm start` (desarrollo en :4200 con proxy de `/api` a :8000), `npm test` (vitest) y `npm run api` (regenera
@@ -49,10 +49,11 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - `infra/`: `gmail.py` (`scan_gmail(procesar, todos)` recibe el callback; `send_mail`), `web.py` (`fetch_page`),
   `db.py` (conexión SQLite, esquema, `transaccion()` con `BEGIN IMMEDIATE`; copia a `data/copias/` antes de cambiar el
   esquema), `migracion.py` (`migrar`, `falta_migrar`), `cvs.py` (tabla `cvs`; `sincronizar_maestro`, `maestro_id`),
-  `tareas.py` (tabla `tareas`: progreso de tareas largas), `cv_archivo.py` (texto de un CV subido: txt, PDF, DOCX; OCR con Tesseract si no hay texto, D49), `busquedas.py` (búsquedas del radar), `geo.py`
+  `tareas.py` (tabla `tareas`: progreso de tareas largas), `cv_archivo.py` (texto de un CV subido: txt, PDF, DOCX; OCR con Tesseract si no hay texto, D49), `busquedas.py` (búsquedas del radar), `empresas.py` (empresas vigiladas, D61), `geo.py`
   (`geocodificar`: Nominatim ≤ 1 petición/s con caché en `geocache`), `fuentes/adzuna.py` (API oficial de Adzuna,
   `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`), `fuentes/jooble.py` (API de Jooble, una clave por país en `JOOBLE_CLAVES`, D59;
-  `fuentes.FuenteError` es el error común: 502), `db.NoEncontrado` (la API lo devuelve como 404),
+  `fuentes.FuenteError` es el error común: 502), `fuentes/ats.py` (Greenhouse, Lever, Ashby y Personio sin clave;
+  `detectar(url)`, D61), `db.NoEncontrado` (la API lo devuelve como 404),
   `storage.py` (`log`, `record_offer`, `ya_vista`, `ofertas`, `pendientes`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta; `fila_oferta` rellena
   ciudad/país/modalidad con `lugares.ubicar`; `Filtros` + `construir_filtro` son el **único** sitio donde los filtros
   de la lista pasan a SQL, y los usan `listar`, `ubicaciones` y `consultar`, D54), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright).
@@ -71,7 +72,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   de 50 en 50 con "Cargar más"; `/` redirige ahí; `filtros.ts` pasa los filtros de la URL a la API y vuelta y
   `filtros.service.ts` es lo único que escribe la URL; la lista y el mapa los comparten, D53, D54), `radar/` (`mapa.page` en `/mapa`, que pide
   `/api/ofertas/puntos`; `mapa.component`, lo único que carga Leaflet y su `leaflet.css`, D57; `ficha.component`), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
-  `busquedas/` (`/herramientas/busquedas`) y `rapido/` (`/herramientas/rapido`, adaptación rápida).
+  `busquedas/` (`/herramientas/busquedas`), `empresas/` (`/herramientas/empresas`, D61) y `rapido/` (`/herramientas/rapido`, adaptación rápida).
   `src/app/api/` es generado: no editarlo a mano. Colores y fuente en `src/styles.css` (`@theme`, D41).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
@@ -102,7 +103,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `geocache`, `tareas`. **v4-v5** (D54): `modalidad` (presencial/hibrido/remoto; `remoto` se mantiene a juego),
   `encaje_competencias` (JSON), índices de ciudad, encaje y `publicada`, y relleno de ciudad/país/modalidad de las
   ofertas anteriores. "El encaje" es `COALESCE(puntuacion, encaje_rapido)` (`storage.ENCAJE`) en filtro, orden y
-  contadores; niveles en `storage.NIVELES` (alto ≥ 70, medio 40-69, bajo < 40). Ningún comentario SQL de `MIGRACIONES` puede llevar `;` (se separan sentencias por `;`; hay test).
+  contadores; niveles en `storage.NIVELES` (alto ≥ 70, medio 40-69, bajo < 40). **v6** (D61): tabla `empresas`. Ningún comentario SQL de `MIGRACIONES` puede llevar `;` (se separan sentencias por `;`; hay test).
 - **Base**: tabla `ofertas` (clave `huella` = sha1 de empresa|puesto|url, `domain.text.huella`; los pendientes son
   `estado = 'pendiente'` con `pdf`) y tabla `vistas`. `upsert_oferta()` conserva la fecha de alta y no pisa un campo
   con un valor vacío.
@@ -115,7 +116,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   → dedup por `(fuente, id_externo)`, por `text.identidad` (empresa + puesto + ciudad: la misma oferta en dos fuentes,
   D59) y por huella (URL sin query) → `hard_reject` →
   `encaje_rapido` → estado `nueva` (o `descartada`), guardadas en lote (`storage.guardar_lote`, sin `registro.csv`).
-  El modelo solo entra con "Analizar" (`pipeline.analizar`) y "Preparar".
+  El modelo solo entra con "Analizar" (`pipeline.analizar`) y "Preparar". Empresas (D61): `radar.ejecutar_empresa` lee
+  su página de empleo y guarda solo lo que cumple alguna búsqueda activa (`filters.cumple_busqueda`); `ejecutar_activas`
+  hace búsquedas y luego empresas. El guardado común (repetidas, filtro duro, encaje) es `radar._guardar`.
 - **Ubicar** (D56): `radar.ubicar` agrupa las ofertas sin coordenadas por (ciudad, país) (`storage.lugares_sin_coordenadas`,
   `poner_coordenadas_lugar`) y geocodifica una vez por grupo con caché. La web lo encadena (`app._y_ubicar`, misma tarea)
   tras una búsqueda, un scan, una oferta pegada o una descripción completada; una sola pasada a la vez (`en_curso`).
@@ -131,7 +134,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - **No editar `data/jobbot.db` a mano** ni borrar filas sin preguntar: es la única copia de los datos. Las transacciones
   evitan que dos procesos se pisen, pero una limpieza manual se hace con `scan` parado y tras copiar la base.
 - Los tests nunca tocan la base real: parchean `db.DB_FILE` con una ruta temporal. Tampoco usan red (`conftest.py` deja el
-  geocodificador sin red por defecto): Adzuna, Jooble, Nominatim
+  geocodificador sin red y Jooble sin claves por defecto): Adzuna, Jooble, Nominatim
   y el modelo se simulan (`tests/test_fuentes.py`, `test_jooble.py`, `test_radar.py`, `test_api.py`). `conftest.py` fija la lista de
   exclusiones por defecto (no la del `.env`).
 - El CV solo puede variar por oferta en el orden de competencias y en `perfil_cierre` (última frase del perfil, validada por
@@ -149,6 +152,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 ## Workflows
 - **Registrar en `DECISIONES.md` toda decisión de diseño importante** (qué, por qué —recursos, tiempo, escalabilidad,
   coste—, qué se descartó y qué cuesta), en el mismo cambio que la implementa. Las nuevas van al final con su número.
+- **Al terminar una fase o un cambio significativo**, con las pruebas en verde y antes de proponer el commit, pasar la
+  revisión de CodeRabbit con la skill `revision-coderabbit` (`.claude/skills/`) y tratar sus hallazgos.
 - **No hacer commits por iniciativa propia** (tampoco merges ni rebases): deja los cambios sin
   commit y pregunta. Solo se hace commit cuando el usuario lo pide en ese momento.
 - No subir nunca archivos al repositorio por tu cuenta sin antes preguntar.

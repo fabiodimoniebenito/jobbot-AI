@@ -75,6 +75,7 @@ tecnologías que no tienes), se usa la del maestro.
 |---|---|---|
 | `py jobbot.py scan` | Lee los correos **sin leer** de la etiqueta y puntúa las ofertas. Las que encajan quedan **aptas** (todavía sin carta). Marca el correo como leído solo si se procesó bien. | Cada día, o automatizado. |
 | `py jobbot.py radar --nueva "Java Madrid" --palabras "java junior" --lugar Madrid --radio 30` | Crea una búsqueda del radar. Necesita tu clave gratuita de Adzuna en `.env` (`ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, de developer.adzuna.com) o, con `--fuentes jooble`, la de Jooble de ese país (`JOOBLE_CLAVES=es:clave`, de es.jooble.org/api/about; 100 búsquedas al día). | Una vez por cada búsqueda que quieras vigilar. |
+| `py jobbot.py radar --empresa https://jobs.lever.co/empresa` | Vigila la página de empleo de una empresa (Greenhouse, Lever, Ashby o Personio; sin clave). De lo que publica, solo entran las ofertas que cumplen alguna búsqueda activa. También en Herramientas › Empresas. | Una vez por empresa. |
 | `py jobbot.py radar` | Trae ofertas nuevas de tus búsquedas y les da una puntuación rápida, sin gastar modelo. Quedan como **nuevas**. | Cuando quieras ver ofertas frescas. |
 | `py jobbot.py preparar <id>` | Genera el CV (PDF) y la carta de una oferta apta. Puedes poner varios ids, o `--todas`. | Cuando decides a qué ofertas aplicar. |
 | `py jobbot.py scan --todos` | Igual, pero incluye correos ya leídos. Las ofertas ya vistas se saltan. | Primera vez, o si quieres reprocesar. |

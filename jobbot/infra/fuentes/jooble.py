@@ -1,4 +1,5 @@
-"""Conector de la API REST de Jooble (D59). Una clave por país (la de es.jooble.org da ofertas de España), gratis,
+"""Conector de la API REST de Jooble (D59, D60). Una clave por país, que solo vale en la web de ese país
+(`https://ie.jooble.org/api/<clave>`; en jooble.org da 403), gratis,
 100 peticiones al día cada una. Solo trae un fragmento de la descripción y ninguna coordenada: las ofertas entran con
 información baja (hay que completarlas para preparar la carta) y las sitúa en el mapa la geocodificación (D56).
 No hay condiciones de la API publicadas: uso personal, sin volver a publicar los anuncios, enlazando a Jooble."""
@@ -78,7 +79,7 @@ def buscar(palabras: str, pais: str, lugar: str | None = None, radio_km: int | N
     if lugar and radio_km is not None:
         cuerpo["radius"] = str(_radio(radio_km))
     try:
-        r = sesion.post(JOOBLE_URL.format(clave=JOOBLE_CLAVES[pais]), json=cuerpo, timeout=30)
+        r = sesion.post(JOOBLE_URL.format(pais=pais, clave=JOOBLE_CLAVES[pais]), json=cuerpo, timeout=30)
     except requests.RequestException as ex:
         raise JoobleError(f"No pude conectar con Jooble: {ex}") from ex
     if r.status_code == 403:

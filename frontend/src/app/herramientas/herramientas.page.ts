@@ -30,6 +30,11 @@ export class HerramientasPage {
       texto: 'Qué ofertas trae el radar: palabras, lugar, radio y CV de cada búsqueda.',
     },
     {
+      ruta: '/herramientas/empresas',
+      nombre: 'Empresas',
+      texto: 'Páginas de empleo de empresas concretas (Greenhouse, Lever, Ashby, Personio), filtradas con tus búsquedas.',
+    },
+    {
       ruta: '/herramientas/rapido',
       nombre: 'Adaptación rápida',
       texto: 'Un CV y una oferta suelta: carta, CV en PDF y lo que te falta, sin guardar nada.',

@@ -43,6 +43,16 @@ export type { CambiarBusqueda$Params as CambiarBusqueda$Params } from './fn/oper
 export { cambiarBusqueda as cambiarBusqueda } from './fn/operations/cambiar-busqueda';
 export type { EjecutarBusqueda$Params as EjecutarBusqueda$Params } from './fn/operations/ejecutar-busqueda';
 export { ejecutarBusqueda as ejecutarBusqueda } from './fn/operations/ejecutar-busqueda';
+export type { ListarEmpresas$Params as ListarEmpresas$Params } from './fn/operations/listar-empresas';
+export { listarEmpresas as listarEmpresas } from './fn/operations/listar-empresas';
+export type { CrearEmpresa$Params as CrearEmpresa$Params } from './fn/operations/crear-empresa';
+export { crearEmpresa as crearEmpresa } from './fn/operations/crear-empresa';
+export type { BorrarEmpresa$Params as BorrarEmpresa$Params } from './fn/operations/borrar-empresa';
+export { borrarEmpresa as borrarEmpresa } from './fn/operations/borrar-empresa';
+export type { CambiarEmpresa$Params as CambiarEmpresa$Params } from './fn/operations/cambiar-empresa';
+export { cambiarEmpresa as cambiarEmpresa } from './fn/operations/cambiar-empresa';
+export type { EjecutarEmpresa$Params as EjecutarEmpresa$Params } from './fn/operations/ejecutar-empresa';
+export { ejecutarEmpresa as ejecutarEmpresa } from './fn/operations/ejecutar-empresa';
 export type { EjecutarRadar$Params as EjecutarRadar$Params } from './fn/operations/ejecutar-radar';
 export { ejecutarRadar as ejecutarRadar } from './fn/operations/ejecutar-radar';
 export type { Ubicar$Params as Ubicar$Params } from './fn/operations/ubicar';

@@ -123,6 +123,19 @@ MIGRACIONES = [
     """,
     # 5: ciudad, país y modalidad de las ofertas anteriores (es Python: hay que normalizar el texto)
     lambda con: _rellenar_ubicacion(con),
+    # 6: páginas de empleo de empresas elegidas (Greenhouse, Lever, Ashby, Personio, D61)
+    """
+    CREATE TABLE IF NOT EXISTS empresas (
+        id               INTEGER PRIMARY KEY,
+        nombre           TEXT NOT NULL,
+        ats              TEXT NOT NULL,            -- greenhouse | lever | ashby | personio
+        token            TEXT NOT NULL,            -- lo que identifica la página en esa plataforma
+        activa           INTEGER NOT NULL DEFAULT 1,
+        ultima_ejecucion TEXT,
+        creada           TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        UNIQUE (ats, token)
+    );
+    """,
 ]
 VERSION = len(MIGRACIONES)
 

@@ -37,7 +37,8 @@ ADZUNA_APP_KEY = os.getenv("ADZUNA_APP_KEY", "")
 # Jooble (D59): una clave por país, gratis en <país>.jooble.org/api/about. Formato "es:CLAVE,ie:CLAVE"
 JOOBLE_CLAVES = {p.strip().lower(): c.strip() for p, _, c in
                  (x.partition(":") for x in os.getenv("JOOBLE_CLAVES", "").split(",")) if p.strip() and c.strip()}
-JOOBLE_URL = os.getenv("JOOBLE_URL", "https://jooble.org/api/{clave}")
+# cada clave solo vale en la web de su país (la de Irlanda, en ie.jooble.org): {pais} y {clave} se rellenan (D60)
+JOOBLE_URL = os.getenv("JOOBLE_URL", "https://{pais}.jooble.org/api/{clave}")
 # Geocodificación por ciudad con caché (D28). Política de uso de Nominatim: máx. 1 petición/s, sin consultas masivas,
 # User-Agent propio: https://operations.osmfoundation.org/policies/nominatim/
 GEOCODER_URL = os.getenv("GEOCODER_URL", "https://nominatim.openstreetmap.org/search")

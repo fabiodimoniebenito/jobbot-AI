@@ -11,8 +11,8 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from jobbot.config import LLM_PROVIDER, MAPA_ATRIBUCION, MAPA_TESELAS, OUT_DIR
 from jobbot.domain.cv import CV
-from jobbot.infra import busquedas, cv_archivo, cvs, db, storage, tareas
-from jobbot.infra.fuentes import FuenteError, adzuna, jooble
+from jobbot.infra import busquedas, cv_archivo, cvs, db, empresas, storage, tareas
+from jobbot.infra.fuentes import FuenteError, adzuna, ats, jooble
 from jobbot.infra.gmail import scan_gmail
 from jobbot.services import acciones, pipeline, radar, rapido
 from jobbot.services import cvs as servicio_cvs
@@ -272,6 +272,36 @@ def ejecutar_busqueda(busqueda_id: int):
     busquedas.obtener(busqueda_id)
     return {"tarea_id": lanzar("radar", _y_ubicar(lambda i, informar: radar.ejecutar_busqueda(i, informar)),
                                busqueda_id)}
+
+
+@api.get("/empresas", response_model=list[e.Empresa])
+def listar_empresas():
+    return empresas.listar()
+
+
+@api.post("/empresas", response_model=e.Empresa, status_code=201)
+def crear_empresa(datos: e.EmpresaEntrada):
+    """La plataforma y el identificador salen de la URL; el nombre, si no se da, del identificador."""
+    plataforma, token = ats.detectar(datos.url)  # ValueError -> 400
+    nombre = (datos.nombre or "").strip() or ats.nombre_sugerido(plataforma, token)
+    return empresas.obtener(empresas.crear({"nombre": nombre, "ats": plataforma, "token": token}))
+
+
+@api.patch("/empresas/{empresa_id}", response_model=e.Empresa)
+def cambiar_empresa(empresa_id: int, datos: e.EmpresaCambio):
+    return empresas.actualizar(empresa_id, datos.model_dump(exclude_unset=True, exclude_none=True))  # null = no cambiar
+
+
+@api.delete("/empresas/{empresa_id}", status_code=204)
+def borrar_empresa(empresa_id: int):
+    empresas.borrar(empresa_id)
+
+
+@api.post("/empresas/{empresa_id}/ejecutar", response_model=e.TareaLanzada, status_code=202)
+def ejecutar_empresa(empresa_id: int):
+    empresas.obtener(empresa_id)
+    return {"tarea_id": lanzar("radar", _y_ubicar(lambda i, informar: radar.ejecutar_empresa(i, informar)),
+                               empresa_id)}
 
 
 @api.post("/radar/ejecutar", response_model=e.TareaLanzada, status_code=202)

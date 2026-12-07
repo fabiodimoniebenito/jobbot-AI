@@ -21,6 +21,11 @@ export const routes: Routes = [
     title: 'Búsquedas · jobbot',
   },
   {
+    path: 'herramientas/empresas',
+    loadComponent: () => import('./empresas/empresas.page').then((m) => m.EmpresasPage),
+    title: 'Empresas · jobbot',
+  },
+  {
     path: 'herramientas/rapido',
     loadComponent: () => import('./rapido/rapido.page').then((m) => m.RapidoPage),
     title: 'Adaptación rápida · jobbot',
