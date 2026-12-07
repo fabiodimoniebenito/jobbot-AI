@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, StrictBool, field_validator, model_validator
 
-from jobbot.infra.fuentes.adzuna import PAISES
+from jobbot.infra.fuentes import adzuna, jooble
 
 
 class OfertaResumen(BaseModel):
@@ -127,15 +127,16 @@ class BusquedaCambio(BaseModel):
     pais: str | None = None
     radio_km: int | None = Field(None, ge=0, le=200)
     remoto: bool | None = None
-    fuentes: list[Literal["adzuna"]] | None = None
+    fuentes: list[Literal["adzuna", "jooble"]] | None = Field(None, min_length=1)
     cv_id: int | None = None
     activa: bool | None = None
 
     @field_validator("pais")
     @classmethod
     def pais_valido(cls, v):
-        if v is not None and v.lower() not in PAISES:
-            raise ValueError(f"País no disponible en Adzuna. Países: {', '.join(sorted(PAISES))}.")
+        paises = adzuna.PAISES | set(jooble.paises())
+        if v is not None and v.lower() not in paises:
+            raise ValueError(f"País no disponible en Adzuna ni con clave de Jooble. Países: {', '.join(sorted(paises))}.")
         return v.lower() if v else v
 
 
@@ -144,7 +145,7 @@ class BusquedaEntrada(BusquedaCambio):
     palabras: str = Field(min_length=1, max_length=200)
     pais: str = "es"
     remoto: bool = False
-    fuentes: list[Literal["adzuna"]] = ["adzuna"]
+    fuentes: list[Literal["adzuna", "jooble"]] = Field(["adzuna"], min_length=1)
     activa: bool = True
 
 
@@ -262,6 +263,7 @@ class ConfigWeb(BaseModel):
     adzuna_configurada: bool
     proveedor_modelo: str
     paises_adzuna: list[str]
+    paises_jooble: list[str]  # los que tienen clave en JOOBLE_CLAVES
 
 
 class Salud(BaseModel):

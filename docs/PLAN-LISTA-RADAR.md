@@ -182,13 +182,13 @@ M1 y M2 ya dejan la herramienta completa. M3–M5 se pueden aplazar sin bloquear
 | Teselas | Siguen en `.env` (D44) hasta W4 |
 | e2e | En M5 |
 | Diseño | Estilo actual (D41); el boceto de `preview/` solo da la estructura |
-| Fuentes | Fase F después de M1: Jooble la primera (D55) |
+| Fuentes | Fase F después de M1: Jooble la primera (D55; hecha, D59) |
 
 Desviación del plan: `construir_filtro` está en `infra/storage.py` (no en `services/ofertas.py`), porque es SQL.
 
 ## 7. Riesgos y pendientes
 
-- **Irlanda:** Adzuna no la cubre; el mapa de Irlanda saldrá casi vacío hasta añadir Jooble (fase F2, D55).
+- **Irlanda:** Adzuna no la cubre; el mapa de Irlanda saldrá casi vacío hasta añadir Jooble (fase F2, D55; hecha con D59: hace falta la clave de ie).
 - **Ciudades ambiguas** ("Madrid" en EE. UU., "Santiago"): geocodificar siempre con `pais` y, si falta, con el país de la
   búsqueda.
 - **Condiciones de las teselas:** elegir el proveedor y leer sus condiciones en M4, no antes.

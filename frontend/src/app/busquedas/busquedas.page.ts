@@ -1,9 +1,9 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api/api';
 import { borrarBusqueda, cambiarBusqueda, crearBusqueda, ejecutarBusqueda, listarBusquedas } from '../api/functions';
-import { Busqueda, BusquedaEntrada } from '../api/models';
+import { Busqueda, BusquedaEntrada, ConfigWeb } from '../api/models';
 import { ConfigService } from '../nucleo/config.service';
 import { TareasService, mensajeError } from '../nucleo/tareas.service';
 
@@ -11,10 +11,18 @@ const NOMBRES_PAIS: Record<string, string> = {
   es: 'España', ch: 'Suiza', gb: 'Reino Unido', de: 'Alemania', nl: 'Países Bajos', fr: 'Francia', it: 'Italia',
   at: 'Austria', be: 'Bélgica', pl: 'Polonia', us: 'Estados Unidos', ca: 'Canadá', au: 'Australia',
   nz: 'Nueva Zelanda', sg: 'Singapur', in: 'India', br: 'Brasil', mx: 'México', za: 'Sudáfrica',
+  ie: 'Irlanda', pt: 'Portugal',
 };
 
+type Fuente = 'adzuna' | 'jooble';
+/** En este orden se consultan: si la misma oferta está en las dos, se queda la de la primera (D59). */
+const FUENTES: { id: Fuente; nombre: string }[] = [
+  { id: 'adzuna', nombre: 'Adzuna' },
+  { id: 'jooble', nombre: 'Jooble' },
+];
+
 function vacia(): BusquedaEntrada {
-  return { nombre: '', palabras: '', lugar: '', pais: 'es', radio_km: 30, remoto: false, activa: true };
+  return { nombre: '', palabras: '', lugar: '', pais: 'es', radio_km: 30, remoto: false, activa: true, fuentes: ['adzuna'] };
 }
 
 @Component({
@@ -37,12 +45,36 @@ export class BusquedasPage implements OnInit {
   protected borrar = signal<number | null>(null);
 
   protected paises = signal<{ codigo: string; nombre: string }[]>([]);
+  private config = signal<ConfigWeb | null>(null);
+  protected readonly fuentes = FUENTES;
+
+  /** Si una fuente da ofertas del país elegido (Adzuna no tiene Irlanda; Jooble, solo los países con clave). */
+  protected cubre(fuente: Fuente, pais = this.form().pais): boolean {
+    const c = this.config();
+    if (!c || !pais) return false;
+    return (fuente === 'adzuna' ? c.paises_adzuna : c.paises_jooble).includes(pais);
+  }
+
+  /** Lo que se guarda: las fuentes marcadas que cubren el país. */
+  private utiles = computed(() => (this.form().fuentes ?? []).filter((f) => this.cubre(f)));
+  protected sinFuente = computed(() => this.utiles().length === 0);
+
+  protected marcarFuente(fuente: Fuente, marcada: boolean) {
+    const actuales = this.form().fuentes ?? [];
+    this.campo('fuentes', marcada ? FUENTES.map((f) => f.id).filter((f) => f === fuente || actuales.includes(f))
+                                  : actuales.filter((f) => f !== fuente));
+  }
+
+  protected nombresFuentes(b: Busqueda) {
+    return FUENTES.filter((f) => b.fuentes?.includes(f.id)).map((f) => f.nombre).join(' y ');
+  }
 
   async ngOnInit() {
     try {
       const c = await this.configuracion.cargar();
+      this.config.set(c);
       this.paises.set(
-        c.paises_adzuna
+        [...new Set([...c.paises_adzuna, ...c.paises_jooble])]
           .map((codigo) => ({ codigo, nombre: NOMBRES_PAIS[codigo] ?? codigo.toUpperCase() }))
           .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
       );
@@ -62,8 +94,8 @@ export class BusquedasPage implements OnInit {
 
   protected editar(b: Busqueda) {
     this.editando.set(b.id);
-    const { nombre, palabras, lugar, pais, radio_km, remoto, activa } = b;
-    this.form.set({ nombre, palabras, lugar, pais, radio_km, remoto, activa });
+    const { nombre, palabras, lugar, pais, radio_km, remoto, activa, fuentes } = b;
+    this.form.set({ nombre, palabras, lugar, pais, radio_km, remoto, activa, fuentes });
     this.error.set(null);
   }
 
@@ -73,7 +105,7 @@ export class BusquedasPage implements OnInit {
   }
 
   protected async guardar() {
-    const f = { ...this.form(), lugar: this.form().lugar?.trim() || null };
+    const f = { ...this.form(), lugar: this.form().lugar?.trim() || null, fuentes: this.utiles() };
     if (!f.lugar) f.radio_km = null;
     this.error.set(null);
     try {
@@ -98,8 +130,9 @@ export class BusquedasPage implements OnInit {
     this.error.set(null);
     try {
       const t = await this.tareas.seguir(`Buscando: ${b.nombre}`, this.api.invoke(ejecutarBusqueda, { busqueda_id: b.id }));
-      const r = t.resultado as { nuevas: number; repetidas: number; descartadas: number };
-      this.aviso.set(`${b.nombre}: ${r.nuevas} nuevas, ${r.repetidas} ya vistas, ${r.descartadas} descartadas.`);
+      const r = t.resultado as { nuevas: number; repetidas: number; descartadas: number; errores?: string[] };
+      const fallos = r.errores?.length ? ` No respondió: ${r.errores.join('; ')}` : '';
+      this.aviso.set(`${b.nombre}: ${r.nuevas} nuevas, ${r.repetidas} ya vistas, ${r.descartadas} descartadas.${fallos}`);
       await this.recargar();
     } catch (e) {
       this.error.set(mensajeError(e));

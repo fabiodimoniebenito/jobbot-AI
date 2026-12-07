@@ -5,7 +5,8 @@ from jobbot.domain.cv import CV
 from jobbot.domain.encaje import coincidencias, encaje_rapido
 from jobbot.domain.filters import hard_reject, nivel_info
 from jobbot.infra import busquedas, cvs, geo, storage
-from jobbot.infra.fuentes import adzuna
+from jobbot.domain.text import identidad
+from jobbot.infra.fuentes import FuenteError, adzuna, jooble
 
 NUEVA = "nueva"  # vista en el radar, sin analizar con el modelo
 
@@ -18,28 +19,50 @@ def _cv(b: dict) -> dict:
     return cvs.obtener(b["cv_id"])["datos"] if b.get("cv_id") else CV
 
 
-def _de_fuentes(b: dict, informar, sesion) -> list[dict]:
-    encontradas = []
-    if "adzuna" in b["fuentes"]:
-        informar(f'Adzuna: "{b["palabras"]}" en {b["lugar"] or b["pais"]}', progreso=10)
+# orden en que se consultan: la primera que trae una oferta se queda con ella (Adzuna trae descripción entera y
+# coordenadas; Jooble, un fragmento)
+FUENTES = {"adzuna": adzuna, "jooble": jooble}
+
+
+def _de_fuentes(b: dict, informar, sesion) -> tuple[list[dict], list[str]]:
+    """Ofertas de las fuentes de la búsqueda y errores. Una fuente que falla no para las demás; si fallan todas, error."""
+    encontradas, errores = [], []
+    pais = b["pais"] or "es"
+    elegidas = [f for f in FUENTES if f in b["fuentes"]]
+    for n, nombre in enumerate(elegidas):
+        informar(f'{nombre.capitalize()}: "{b["palabras"]}" en {b["lugar"] or pais}',
+                 progreso=10 + 60 * n // max(1, len(elegidas)))
         kw = {"sesion": sesion} if sesion else {}
-        encontradas += adzuna.buscar(b["palabras"], b["pais"] or "es", b["lugar"], b["radio_km"], **kw)
-    return encontradas
+        try:
+            encontradas += FUENTES[nombre].buscar(b["palabras"], pais, b["lugar"], b["radio_km"], **kw)
+        except FuenteError as ex:
+            if len(elegidas) == 1:
+                raise
+            errores.append(f"{nombre.capitalize()}: {ex}")
+            informar(errores[-1])
+    if elegidas and len(errores) == len(elegidas):
+        raise FuenteError("; ".join(errores))
+    return encontradas, errores
 
 
 def ejecutar_busqueda(busqueda_id: int, informar=_nada, sesion=None) -> dict:
     b = busquedas.obtener(busqueda_id)
     cv = _cv(b)
-    encontradas = _de_fuentes(b, informar, sesion)
+    encontradas, errores = _de_fuentes(b, informar, sesion)
     if b["remoto"]:
         encontradas = [o for o in encontradas if o.get("remoto") == 1]
     filas, vistas, repetidas, descartadas = [], set(), 0, 0
+    guardadas = storage.identidades()
     for o in encontradas:
         clave = (o["fuente"], o["id_externo"])
-        if clave in vistas or storage.huella_externa(*clave) or storage.ya_vista(o):
+        ident = identidad(o)
+        if (clave in vistas or (ident and ident in guardadas) or storage.huella_externa(*clave)
+                or storage.ya_vista(o)):
             repetidas += 1
             continue
         vistas.add(clave)
+        if ident:
+            guardadas.add(ident)  # la misma oferta de otra fuente en esta misma búsqueda
         o.update(busqueda_id=b["id"], analizada=0, info=nivel_info(o.get("descripcion")))
         o["encaje_rapido"], razones = encaje_rapido(o, cv)
         o["encaje_competencias"] = coincidencias(o, cv)
@@ -53,6 +76,8 @@ def ejecutar_busqueda(busqueda_id: int, informar=_nada, sesion=None) -> dict:
     busquedas.marcar_ejecutada(b["id"])
     resumen = {"busqueda": b["nombre"], "encontradas": len(encontradas), "nuevas": len(filas) - descartadas,
                "repetidas": repetidas, "descartadas": descartadas}
+    if errores:
+        resumen["errores"] = errores
     informar(f'{b["nombre"]}: {resumen["nuevas"]} nuevas, {repetidas} ya vistas, {descartadas} descartadas',
              progreso=100)
     return resumen
@@ -65,7 +90,7 @@ def ejecutar_activas(informar=_nada, sesion=None) -> list[dict]:
         informar(f'[{i + 1}/{len(activas)}] {b["nombre"]}', progreso=int(100 * i / max(1, len(activas))))
         try:
             resultados.append(ejecutar_busqueda(b["id"], sesion=sesion))
-        except adzuna.AdzunaError as ex:  # una búsqueda mala no para las demás
+        except FuenteError as ex:  # una búsqueda mala no para las demás
             informar(f'{b["nombre"]}: {ex}')
             resultados.append({"busqueda": b["nombre"], "error": str(ex)})
     return resultados

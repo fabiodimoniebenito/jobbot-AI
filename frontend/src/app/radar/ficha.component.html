@@ -185,6 +185,8 @@
         Vista el {{ o.fecha }}@if (o.publicada) {, publicada el {{ o.publicada.slice(0, 10) }}}.
         @if (o.fuente === 'adzuna') {
           <a class="underline" href="https://www.adzuna.es" target="_blank" rel="noopener">Empleos por Adzuna</a>
+        } @else if (o.fuente === 'jooble') {
+          <a class="underline" href="https://jooble.org" target="_blank" rel="noopener">Vía Jooble</a>
         } @else if (o.fuente) {
           Fuente: {{ o.fuente }}.
         }

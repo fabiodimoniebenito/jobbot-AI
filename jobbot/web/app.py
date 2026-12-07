@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from jobbot.config import LLM_PROVIDER, MAPA_ATRIBUCION, MAPA_TESELAS, OUT_DIR
 from jobbot.domain.cv import CV
 from jobbot.infra import busquedas, cv_archivo, cvs, db, storage, tareas
-from jobbot.infra.fuentes import adzuna
+from jobbot.infra.fuentes import FuenteError, adzuna, jooble
 from jobbot.infra.gmail import scan_gmail
 from jobbot.services import acciones, pipeline, radar, rapido
 from jobbot.services import cvs as servicio_cvs
@@ -43,8 +43,8 @@ async def _invalido(request: Request, ex: ValueError):
     return JSONResponse(status_code=400, content={"detail": str(ex)})
 
 
-@app.exception_handler(adzuna.AdzunaError)
-async def _adzuna(request: Request, ex: adzuna.AdzunaError):
+@app.exception_handler(FuenteError)
+async def _fuente(request: Request, ex: FuenteError):
     return JSONResponse(status_code=502, content={"detail": str(ex)})
 
 
@@ -96,7 +96,7 @@ def _y_ubicar(funcion):
 def config_web():
     return {"mapa_teselas": MAPA_TESELAS, "mapa_atribucion": MAPA_ATRIBUCION,
             "adzuna_configurada": adzuna.configurada(), "proveedor_modelo": LLM_PROVIDER,
-            "paises_adzuna": sorted(adzuna.PAISES)}
+            "paises_adzuna": sorted(adzuna.PAISES), "paises_jooble": jooble.paises()}
 
 
 @api.get("/salud", response_model=e.Salud)

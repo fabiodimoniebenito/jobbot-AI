@@ -552,3 +552,27 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   tamaño con `--stats-json` y un script (el presupuesto ya lo hace sin código).
 - **Cuesta:** la e2e prueba la interfaz **compilada**: tras cambiar el frontend hay que `npm run build` antes de
   `py -m pytest`, o prueba la versión anterior. Tarda unos 7 s.
+
+### D59. Jooble como segunda fuente y la misma oferta de dos fuentes, una sola vez (F1-F2, dic-2026)
+- **Decisión:** conector `infra/fuentes/jooble.py` sobre la API REST de Jooble (`POST {JOOBLE_URL}` con la clave en la
+  ruta). Jooble da **una clave por país** (la de es.jooble.org, ofertas de España), gratis y con 100 peticiones al día
+  cada una: `JOOBLE_CLAVES=es:clave,ie:clave` en `.env`, y una sola petición de 50 ofertas por búsqueda. Solo trae un
+  fragmento de la descripción (las ofertas entran con información baja: hay que completarlas para la carta), el salario
+  como texto (va a la descripción, no a `salario_min/max`) y ninguna coordenada (las sitúa D56). Cada búsqueda elige
+  sus fuentes (`fuentes`, en la web y con `radar --fuentes`); se consultan en orden fijo, Adzuna primero, y una fuente
+  que falla o no cubre el país no para las demás (el resumen lleva `errores`; si fallan todas, error). La misma oferta
+  en dos fuentes se reconoce por `text.identidad` (empresa + puesto + ciudad, sin tildes, mayúsculas ni forma jurídica)
+  y se queda la primera. `FuenteError` es el error común de las fuentes (502 en la API).
+- **Por qué:** Jooble cubre Irlanda, que Adzuna no tiene, y otros portales que Adzuna no agrega. Adzuna primero porque
+  trae descripción entera y coordenadas. Comparar por empresa + puesto + ciudad porque cada agregador da su propio
+  enlace y su propio número.
+- **Condiciones (comprobadas el 7-dic-2026):** la documentación de la API (help.jooble.org) no publica condiciones de
+  uso propias ni exige logotipo; las condiciones generales de jooble.org prohíben volver a publicar su contenido sin
+  permiso. Se usa como el resto de jobbot: **uso personal, en local**, enlazando a la oferta en Jooble y con "Vía
+  Jooble" en la ficha. Antes de desplegar la web para más gente (W5) hay que pedirle a Jooble sus condiciones.
+  No verificado sin clave real: si la clave de otro país se usa con `jooble.org/api/` o con `<país>.jooble.org/api/`
+  (por eso `JOOBLE_URL` es configurable) y qué países devuelven ofertas.
+- **Descartado:** varias páginas por búsqueda (gastaría el cupo de 100 al día); convertir el salario en números
+  (llega por año, mes u hora según la oferta); comparar por URL entre fuentes (no coincide nunca).
+- **Cuesta:** dos ofertas reales con la misma empresa, puesto y ciudad se quedan en una; una oferta que una fuente
+  escribe con otra ciudad (o con la empresa abreviada) entra dos veces. F3 (páginas de empleo de empresas) queda pendiente.

@@ -22,7 +22,7 @@ from jobbot.config import CV_FILE, DB_FILE, LOG_FILE, MASTER_CV, OFFERS_HTML
 from jobbot.domain.cv import CV
 from jobbot.infra import busquedas
 from jobbot.infra.cvs import sincronizar_maestro
-from jobbot.infra.fuentes import adzuna
+from jobbot.infra.fuentes import adzuna, jooble
 from jobbot.infra.gmail import scan_gmail
 from jobbot.infra.master_cv import sync_cv
 from jobbot.infra.migracion import MigracionError, falta_migrar, migrar
@@ -53,10 +53,13 @@ def _radar(args):
     if args.nueva:
         if not args.palabras:
             sys.exit("Indica --palabras para la búsqueda.")
-        if args.pais.lower() not in adzuna.PAISES:
-            sys.exit(f"Adzuna no cubre '{args.pais}'. Países: {', '.join(sorted(adzuna.PAISES))}.")
-        i = busquedas.crear({"nombre": args.nueva, "palabras": args.palabras, "pais": args.pais.lower(),
-                             "lugar": args.lugar, "radio_km": args.radio, "remoto": args.remoto})
+        pais = args.pais.lower()
+        cubren = {"adzuna": pais in adzuna.PAISES, "jooble": jooble.configurada(pais)}
+        if not any(cubren[f] for f in args.fuentes):
+            sys.exit(f"Ninguna fuente elegida cubre '{pais}': Adzuna cubre {', '.join(sorted(adzuna.PAISES))}; "
+                     f"Jooble, los países con clave en JOOBLE_CLAVES ({', '.join(jooble.paises()) or 'ninguno'}).")
+        i = busquedas.crear({"nombre": args.nueva, "palabras": args.palabras, "pais": pais, "lugar": args.lugar,
+                             "radio_km": args.radio, "remoto": args.remoto, "fuentes": args.fuentes})
         print(f"Búsqueda {i} creada. Ejecútala con: py jobbot.py radar")
         return
     if args.ubicar:
@@ -89,7 +92,9 @@ def main():
     ra.add_argument("--lista", action="store_true", help="muestra las búsquedas")
     ra.add_argument("--nueva", metavar="NOMBRE", help="crea una búsqueda (con --palabras, --pais...)")
     ra.add_argument("--palabras", help='p. ej. "java junior"')
-    ra.add_argument("--pais", default="es", help="código de país de Adzuna (es, ch, gb...; no hay Irlanda)")
+    ra.add_argument("--pais", default="es", help="código de país (es, ch, gb...; Adzuna no tiene Irlanda, Jooble sí)")
+    ra.add_argument("--fuentes", nargs="+", choices=["adzuna", "jooble"], default=["adzuna"],
+                    help="de dónde traer las ofertas (por defecto adzuna)")
     ra.add_argument("--lugar", help="ciudad o región")
     ra.add_argument("--radio", type=int, help="km alrededor del lugar")
     ra.add_argument("--remoto", action="store_true", help="solo ofertas en remoto")

@@ -51,7 +51,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   esquema), `migracion.py` (`migrar`, `falta_migrar`), `cvs.py` (tabla `cvs`; `sincronizar_maestro`, `maestro_id`),
   `tareas.py` (tabla `tareas`: progreso de tareas largas), `cv_archivo.py` (texto de un CV subido: txt, PDF, DOCX; OCR con Tesseract si no hay texto, D49), `busquedas.py` (búsquedas del radar), `geo.py`
   (`geocodificar`: Nominatim ≤ 1 petición/s con caché en `geocache`), `fuentes/adzuna.py` (API oficial de Adzuna,
-  `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`), `db.NoEncontrado` (la API lo devuelve como 404),
+  `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`), `fuentes/jooble.py` (API de Jooble, una clave por país en `JOOBLE_CLAVES`, D59;
+  `fuentes.FuenteError` es el error común: 502), `db.NoEncontrado` (la API lo devuelve como 404),
   `storage.py` (`log`, `record_offer`, `ya_vista`, `ofertas`, `pendientes`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta; `fila_oferta` rellena
   ciudad/país/modalidad con `lugares.ubicar`; `Filtros` + `construir_filtro` son el **único** sitio donde los filtros
   de la lista pasan a SQL, y los usan `listar`, `ubicaciones` y `consultar`, D54), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright).
@@ -110,7 +111,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - **Scan**: `scan_gmail()` descarga todos los correos (UID + `BODY.PEEK[]`) y cierra la conexión antes de procesar
   (Gmail la corta si el modelo tarda); al final reconecta y marca `\Seen` solo los que `process_text` no falló.
   Una oferta sin empresa no genera carta: queda en `falta descripción` y `completar` rellena la empresa.
-- **Radar**: búsqueda → Adzuna → dedup por `(fuente, id_externo)` y huella (URL sin query) → `hard_reject` →
+- **Radar**: búsqueda → sus fuentes (`radar.FUENTES`, en orden: Adzuna y luego Jooble; una que falla no para la otra)
+  → dedup por `(fuente, id_externo)`, por `text.identidad` (empresa + puesto + ciudad: la misma oferta en dos fuentes,
+  D59) y por huella (URL sin query) → `hard_reject` →
   `encaje_rapido` → estado `nueva` (o `descartada`), guardadas en lote (`storage.guardar_lote`, sin `registro.csv`).
   El modelo solo entra con "Analizar" (`pipeline.analizar`) y "Preparar".
 - **Ubicar** (D56): `radar.ubicar` agrupa las ofertas sin coordenadas por (ciudad, país) (`storage.lugares_sin_coordenadas`,
@@ -128,8 +131,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - **No editar `data/jobbot.db` a mano** ni borrar filas sin preguntar: es la única copia de los datos. Las transacciones
   evitan que dos procesos se pisen, pero una limpieza manual se hace con `scan` parado y tras copiar la base.
 - Los tests nunca tocan la base real: parchean `db.DB_FILE` con una ruta temporal. Tampoco usan red (`conftest.py` deja el
-  geocodificador sin red por defecto): Adzuna, Nominatim
-  y el modelo se simulan (`tests/test_fuentes.py`, `test_radar.py`, `test_api.py`). `conftest.py` fija la lista de
+  geocodificador sin red por defecto): Adzuna, Jooble, Nominatim
+  y el modelo se simulan (`tests/test_fuentes.py`, `test_jooble.py`, `test_radar.py`, `test_api.py`). `conftest.py` fija la lista de
   exclusiones por defecto (no la del `.env`).
 - El CV solo puede variar por oferta en el orden de competencias y en `perfil_cierre` (última frase del perfil, validada por
   `compose_perfil()`). Los dos se guardan en la base (`perfil_cierre`, `competencias`, `adyacentes`); falta el comando

@@ -10,7 +10,7 @@ from xml.sax.saxutils import escape
 from jobbot.config import LOG_FILE, OFFERS_HTML, OUT_DIR
 from jobbot.domain import lugares
 from jobbot.domain.links import job_id
-from jobbot.domain.text import huella
+from jobbot.domain.text import huella, identidad
 from jobbot.infra import db
 
 _TEXTO = ("empresa", "puesto", "ubicacion", "url", "motivo", "detalle", "carpeta")
@@ -261,6 +261,13 @@ def huella_externa(fuente: str, id_externo: str) -> str | None:
         fila = con.execute("SELECT huella FROM ofertas WHERE fuente = ? AND id_externo = ?",
                            (fuente, id_externo)).fetchone()
     return fila["huella"] if fila else None
+
+
+def identidades() -> set[str]:
+    """`text.identidad` de todas las ofertas guardadas: el radar no guarda dos veces la misma oferta de dos fuentes."""
+    with db.lectura() as con:
+        rows = con.execute("SELECT empresa, puesto, ciudad, ubicacion FROM ofertas").fetchall()
+    return {i for r in rows if (i := identidad(dict(r)))}
 
 
 def guardar_lote(filas: list[tuple[str, dict, str]]):

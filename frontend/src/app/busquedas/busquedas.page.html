@@ -2,7 +2,7 @@
   <section>
     <h1 class="text-2xl font-semibold tracking-tight">Búsquedas</h1>
     <p class="mt-1 max-w-prose text-sm text-grafito">
-      Cada búsqueda trae ofertas de Adzuna con su ubicación y las añade a tu <a routerLink="/ofertas" class="text-e3 underline">lista de ofertas</a>
+      Cada búsqueda trae ofertas de Adzuna o Jooble con su ubicación y las añade a tu <a routerLink="/ofertas" class="text-e3 underline">lista de ofertas</a>
       (y al <a routerLink="/mapa" class="text-e3 underline">mapa</a>).
       Se puntúan al momento sin gastar modelo; el análisis completo lo pides tú en cada oferta.
     </p>
@@ -19,7 +19,7 @@
               {{ b.nombre }}@if (!b.activa) { <span class="text-xs font-normal"> (en pausa)</span> }
             </p>
             <p class="text-sm text-grafito">
-              «{{ b.palabras }}» en {{ b.lugar || nombrePais(b.pais) }}@if (b.lugar && b.radio_km) { a {{ b.radio_km }}&nbsp;km}@if (b.remoto) {, solo en remoto}.
+              «{{ b.palabras }}» en {{ b.lugar || nombrePais(b.pais) }}@if (b.lugar && b.radio_km) { a {{ b.radio_km }}&nbsp;km}@if (b.remoto) {, solo en remoto}, de {{ nombresFuentes(b) }}.
               {{ b.ultima_ejecucion ? 'Última búsqueda: ' + b.ultima_ejecucion : 'Aún no se ha ejecutado.' }}
             </p>
           </div>
@@ -77,14 +77,29 @@
           <option [value]="p.codigo">{{ p.nombre }}</option>
         }
       </select>
-      <p class="mt-1 text-xs text-grafito">Adzuna no cubre Irlanda.</p>
     </div>
+    <fieldset>
+      <legend class="etiqueta">De dónde</legend>
+      @for (f of fuentes; track f.id) {
+        <label class="flex items-center gap-2 text-sm" [class.text-grafito]="!cubre(f.id)">
+          <input type="checkbox" [name]="'fuente-' + f.id" class="accent-e3"
+                 [ngModel]="form().fuentes?.includes(f.id)" (ngModelChange)="marcarFuente(f.id, $event)" />
+          {{ f.nombre }}
+          @if (!cubre(f.id)) {
+            <span class="text-xs">{{ f.id === 'jooble' ? '(sin clave para este país en JOOBLE_CLAVES)' : '(no cubre este país)' }}</span>
+          }
+        </label>
+      }
+      @if (sinFuente()) {
+        <p class="mt-1 text-xs text-peligro">Elige una fuente que cubra el país.</p>
+      }
+    </fieldset>
     <label class="flex items-center gap-2 text-sm">
       <input type="checkbox" name="remoto" class="accent-e3" [ngModel]="form().remoto" (ngModelChange)="campo('remoto', $event)" />
       Solo ofertas en remoto
     </label>
     <div class="flex gap-2">
-      <button type="submit" class="boton-principal" [disabled]="!form().nombre.trim() || !form().palabras.trim()">
+      <button type="submit" class="boton-principal" [disabled]="!form().nombre.trim() || !form().palabras.trim() || sinFuente()">
         {{ editando() ? 'Guardar cambios' : 'Crear búsqueda' }}
       </button>
       @if (editando()) {

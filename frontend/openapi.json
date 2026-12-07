@@ -2159,9 +2159,13 @@
           "fuentes": {
             "items": {
               "type": "string",
-              "const": "adzuna"
+              "enum": [
+                "adzuna",
+                "jooble"
+              ]
             },
             "type": "array",
+            "minItems": 1,
             "title": "Fuentes",
             "default": [
               "adzuna"
@@ -2292,9 +2296,13 @@
               {
                 "items": {
                   "type": "string",
-                  "const": "adzuna"
+                  "enum": [
+                    "adzuna",
+                    "jooble"
+                  ]
                 },
-                "type": "array"
+                "type": "array",
+                "minItems": 1
               },
               {
                 "type": "null"
@@ -2380,9 +2388,13 @@
           "fuentes": {
             "items": {
               "type": "string",
-              "const": "adzuna"
+              "enum": [
+                "adzuna",
+                "jooble"
+              ]
             },
             "type": "array",
+            "minItems": 1,
             "title": "Fuentes",
             "default": [
               "adzuna"
@@ -2497,6 +2509,13 @@
             },
             "type": "array",
             "title": "Paises Adzuna"
+          },
+          "paises_jooble": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paises Jooble"
           }
         },
         "type": "object",
@@ -2505,7 +2524,8 @@
           "mapa_atribucion",
           "adzuna_configurada",
           "proveedor_modelo",
-          "paises_adzuna"
+          "paises_adzuna",
+          "paises_jooble"
         ],
         "title": "ConfigWeb",
         "description": "Lo que la interfaz necesita saber al arrancar."

@@ -57,7 +57,7 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
 | `py jobbot.py completar <id> "<url \| .txt \| texto>"` | Para una oferta en "falta descripción": la vuelve a puntuar con la descripción completa y, si pasa, prepara CV y carta. `<id>`: los 8 caracteres que enseñan `list` y `ofertas.html`. |
 | `py jobbot.py review` | Revisa borradores: `[e]` editar carta, `[s]` enviar, `[n]` descartar, `[m]` enviada a mano, Enter para luego. |
 | `py jobbot.py list` | Pendientes y ruta de `ofertas.html`. |
-| `py jobbot.py radar --nueva "Java Madrid" --palabras "java junior" --lugar Madrid --radio 30` | Crea una búsqueda del radar (Adzuna; `--pais es/ch/gb…`, `--remoto`). |
+| `py jobbot.py radar --nueva "Java Madrid" --palabras "java junior" --lugar Madrid --radio 30` | Crea una búsqueda del radar (`--fuentes adzuna jooble`, `--pais es/ie/ch…`, `--remoto`). |
 | `py jobbot.py radar` | Ejecuta las búsquedas activas: trae ofertas con ubicación y las puntúa sin modelo (encaje rápido). `--lista` las enseña; `--ubicar` sitúa en el mapa las de otras fuentes. |
 | `py jobbot.py web` | Arranca la web en http://127.0.0.1:8000: radar con mapa, ficha de cada oferta y búsquedas. La API está en `/api` y su documentación en `/docs`. |
 | `py jobbot.py migrar [--forzar]` | Una sola vez: pasa los JSON antiguos a `data/jobbot.db` (ver abajo). |
