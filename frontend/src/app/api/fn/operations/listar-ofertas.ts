@@ -10,11 +10,6 @@ import { RequestBuilder } from '../../request-builder';
 import { PaginaOfertas } from '../../models/pagina-ofertas';
 
 export interface ListarOfertas$Params {
-  estado?: (string | null);
-  q?: (string | null);
-  min_encaje?: (number | null);
-  fuente?: (string | null);
-  busqueda_id?: (number | null);
 
 /**
  * oeste,sur,este,norte
@@ -23,26 +18,49 @@ export interface ListarOfertas$Params {
   orden?: string;
   limite?: number;
   desplazamiento?: number;
-  remoto?: (boolean | null);
-  en_mapa?: (boolean | null);
+  estado?: (string | null);
   activas?: boolean;
+  q?: (string | null);
+
+/**
+ * alto ≥ 70, medio 40-69, bajo < 40
+ */
+  encaje?: Array<'alto' | 'medio' | 'bajo'>;
+  min_encaje?: (number | null);
+  fuente?: (string | null);
+  busqueda_id?: (number | null);
+  ciudad?: Array<string>;
+  pais?: Array<string>;
+  sin_ubicacion?: boolean;
+
+/**
+ * true: suma las remotas a las ciudades; false: las quita
+ */
+  remoto?: (boolean | null);
+  hibrido?: boolean;
+  en_mapa?: (boolean | null);
 }
 
 export function listarOfertas(http: HttpClient, rootUrl: string, params?: ListarOfertas$Params, context?: HttpContext): Observable<StrictHttpResponse<PaginaOfertas>> {
   const rb = new RequestBuilder(rootUrl, listarOfertas.PATH, 'get');
   if (params) {
-    rb.query('estado', params.estado, {});
-    rb.query('q', params.q, {});
-    rb.query('min_encaje', params.min_encaje, {});
-    rb.query('fuente', params.fuente, {});
-    rb.query('busqueda_id', params.busqueda_id, {});
     rb.query('bbox', params.bbox, {});
     rb.query('orden', params.orden, {});
     rb.query('limite', params.limite, {});
     rb.query('desplazamiento', params.desplazamiento, {});
-    rb.query('remoto', params.remoto, {});
-    rb.query('en_mapa', params.en_mapa, {});
+    rb.query('estado', params.estado, {});
     rb.query('activas', params.activas, {});
+    rb.query('q', params.q, {});
+    rb.query('encaje', params.encaje, {});
+    rb.query('min_encaje', params.min_encaje, {});
+    rb.query('fuente', params.fuente, {});
+    rb.query('busqueda_id', params.busqueda_id, {});
+    rb.query('ciudad', params.ciudad, {});
+    rb.query('pais', params.pais, {});
+    rb.query('sin_ubicacion', params.sin_ubicacion, {});
+    rb.query('remoto', params.remoto, {});
+    rb.query('hibrido', params.hibrido, {});
+    rb.query('en_mapa', params.en_mapa, {});
   }
 
   return http.request(

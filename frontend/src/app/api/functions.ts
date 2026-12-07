@@ -9,6 +9,10 @@ export type { ListarOfertas$Params as ListarOfertas$Params } from './fn/operatio
 export { listarOfertas as listarOfertas } from './fn/operations/listar-ofertas';
 export type { AnadirOferta$Params as AnadirOferta$Params } from './fn/operations/anadir-oferta';
 export { anadirOferta as anadirOferta } from './fn/operations/anadir-oferta';
+export type { PuntosOfertas$Params as PuntosOfertas$Params } from './fn/operations/puntos-ofertas';
+export { puntosOfertas as puntosOfertas } from './fn/operations/puntos-ofertas';
+export type { ContarUbicaciones$Params as ContarUbicaciones$Params } from './fn/operations/contar-ubicaciones';
+export { contarUbicaciones as contarUbicaciones } from './fn/operations/contar-ubicaciones';
 export type { ContarEstados$Params as ContarEstados$Params } from './fn/operations/contar-estados';
 export { contarEstados as contarEstados } from './fn/operations/contar-estados';
 export type { VerOferta$Params as VerOferta$Params } from './fn/operations/ver-oferta';

@@ -1,8 +1,9 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
-  // Ofertas (lista) es la vista principal; el mapa, la secundaria (D53)
-  { path: '', loadComponent: () => import('./ofertas/ofertas.page').then((m) => m.OfertasPage), title: 'Ofertas · jobbot' },
+  // Ofertas (lista) es la vista principal; el mapa, la secundaria y se carga solo al abrirlo (D53, D54)
+  { path: '', pathMatch: 'full', redirectTo: 'ofertas' },
+  { path: 'ofertas', loadComponent: () => import('./ofertas/ofertas.page').then((m) => m.OfertasPage), title: 'Ofertas · jobbot' },
   { path: 'mapa', loadComponent: () => import('./radar/mapa.page').then((m) => m.MapaPage), title: 'Mapa · jobbot' },
   {
     path: 'cvs',
@@ -27,5 +28,5 @@ export const routes: Routes = [
   // rutas de antes del rediseño
   { path: 'busquedas', redirectTo: 'herramientas/busquedas' },
   { path: 'rapido', redirectTo: 'herramientas/rapido' },
-  { path: '**', redirectTo: '' },
+  { path: '**', redirectTo: 'ofertas' },
 ];

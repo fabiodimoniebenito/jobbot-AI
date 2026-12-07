@@ -4,8 +4,9 @@ Arranque: `py jobbot.py web` y documentación interactiva en http://127.0.0.1:80
 """
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
-from fastapi import APIRouter, FastAPI, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from jobbot.config import LLM_PROVIDER, MAPA_ATRIBUCION, MAPA_TESELAS, OUT_DIR
@@ -74,6 +75,21 @@ def _tarea(tipo: str, funcion, *args) -> dict:
     return {"tarea_id": lanzar(tipo, lambda *a, informar: funcion(*a), *args)}
 
 
+def _y_ubicar(funcion):
+    """Tras traer ofertas, sitúa en el mapa las que llegaron sin coordenadas, en la misma tarea (D56). Un fallo al
+    ubicar no estropea lo ya hecho: se avisa y se reintenta en la siguiente."""
+    def envuelta(*args, informar):
+        resultado = funcion(*args, informar=informar)
+        try:
+            radar.ubicar(informar=lambda mensaje=None, progreso=None: mensaje and informar(mensaje))
+        except tareas.Cancelada:
+            raise
+        except Exception as ex:
+            informar(f"No pude situarlas en el mapa: {ex}")
+        return resultado
+    return envuelta
+
+
 # --- general ------------------------------------------------------------------------------------------------------
 
 @api.get("/config", response_model=e.ConfigWeb)
@@ -91,17 +107,49 @@ def salud():
 
 # --- ofertas ------------------------------------------------------------------------------------------------------
 
+def _filtros(estado: str | None = None, activas: bool = False, q: str | None = Query(None, max_length=200),
+             encaje: list[Literal["alto", "medio", "bajo"]] = Query([], description="alto ≥ 70, medio 40-69, bajo < 40"),
+             min_encaje: int | None = Query(None, ge=0, le=100), fuente: str | None = None,
+             busqueda_id: int | None = None, ciudad: list[str] = Query([]),
+             pais: list[str] = Query([]), sin_ubicacion: bool = False,
+             remoto: bool | None = Query(None, description="true: suma las remotas a las ciudades; false: las quita"),
+             hibrido: bool = False, en_mapa: bool | None = None) -> storage.Filtros:
+    """Los filtros de la lista, comunes a las rutas de ofertas (D54)."""
+    return storage.Filtros(estado=estado, activas=activas, q=q, encaje=tuple(encaje), min_encaje=min_encaje,
+                           fuente=fuente, busqueda_id=busqueda_id, ciudades=tuple(ciudad), paises=tuple(pais),
+                           sin_ubicacion=sin_ubicacion, remoto=remoto, hibrido=hibrido, en_mapa=en_mapa)
+
+
 @api.get("/ofertas", response_model=e.PaginaOfertas)
-def listar_ofertas(estado: str | None = None, q: str | None = None, min_encaje: int | None = Query(None, ge=0, le=100),
-                   fuente: str | None = None, busqueda_id: int | None = None,
+def listar_ofertas(filtros: storage.Filtros = Depends(_filtros),
                    bbox: str | None = Query(None, description="oeste,sur,este,norte"),
                    orden: str = Query("fecha", pattern="^(fecha|puntuacion|encaje)$"),
-                   limite: int = Query(100, ge=1, le=1000), desplazamiento: int = Query(0, ge=0),
-                   remoto: bool | None = None, en_mapa: bool | None = None, activas: bool = False):
-    """`activas=true`: sin descartadas ni enviadas (la vista por defecto del radar)."""
-    filas, total = storage.consultar(estado, q, min_encaje, fuente, busqueda_id, _bbox(bbox), orden, limite,
-                                     desplazamiento, remoto, en_mapa, activas)
+                   limite: int = Query(100, ge=1, le=1000), desplazamiento: int = Query(0, ge=0)):
+    """`activas=true`: sin descartadas ni enviadas (la vista por defecto). `ciudad` y `pais` se pueden repetir.
+    `orden=fecha`: por fecha de publicación (si falta, la de alta)."""
+    filtros.bbox = _bbox(bbox)
+    filas, total = storage.listar(filtros, orden, limite, desplazamiento)
     return {"total": total, "elementos": [_resumen(o) for o in filas]}
+
+
+TOPE_PUNTOS = 2000
+
+
+@api.get("/ofertas/puntos", response_model=e.Puntos)
+def puntos_ofertas(filtros: storage.Filtros = Depends(_filtros),
+                   bbox: str | None = Query(None, description="oeste,sur,este,norte")):
+    """Solo para el mapa: las ofertas con posición de la zona visible, con los mismos filtros que la lista. Como mucho
+    2000 (las de mejor encaje); `truncado` avisa de que hay más."""
+    filtros.bbox = _bbox(bbox)
+    lista, total = storage.puntos(filtros, TOPE_PUNTOS)
+    return {"puntos": lista, "total": total, "truncado": total > len(lista)}
+
+
+@api.get("/ofertas/ubicaciones", response_model=e.Ubicaciones)
+def contar_ubicaciones(filtros: storage.Filtros = Depends(_filtros)):
+    """Botones de ubicación con su número, con los mismos filtros que la lista salvo los de ubicación (que se
+    ignoran: ciudad, pais, sin_ubicacion, remoto e hibrido)."""
+    return storage.ubicaciones(filtros)
 
 
 @api.get("/ofertas/estados", response_model=dict[str, int])
@@ -126,8 +174,9 @@ def anadir_oferta(datos: e.OfertaNueva):
             if not texto:
                 raise ValueError("No pude leer esa web (suelen bloquearlo): pega el texto de la oferta.")
             pipeline.process_text(f"URL: {url}\n\n{texto}", "web", origen="manual")
-        return _tarea("anadir", leer_y_procesar, datos.url)
-    return _tarea("anadir", lambda t: pipeline.process_text(t, "web", origen="manual"), datos.texto)
+        return {"tarea_id": lanzar("anadir", _y_ubicar(lambda u, informar: leer_y_procesar(u)), datos.url)}
+    return {"tarea_id": lanzar("anadir", _y_ubicar(lambda t, informar: pipeline.process_text(t, "web", origen="manual")),
+                               datos.texto)}
 
 
 @api.post("/ofertas/{ident}/analizar", response_model=e.TareaLanzada, status_code=202)
@@ -145,7 +194,8 @@ def completar_oferta(ident: str, datos: e.OfertaNueva):
         texto = fetch_page(datos.url) or ""
         if not texto:
             raise ValueError("No pude leer esa web: pega el texto de la oferta.")
-    return _tarea("completar", pipeline.completar, o["huella"], texto)
+    return {"tarea_id": lanzar("completar", _y_ubicar(lambda h, t, informar: pipeline.completar(h, t)), o["huella"],
+                               texto)}
 
 
 @api.post("/ofertas/{ident}/preparar", response_model=e.TareaLanzada, status_code=202)
@@ -220,12 +270,13 @@ def borrar_busqueda(busqueda_id: int):
 @api.post("/busquedas/{busqueda_id}/ejecutar", response_model=e.TareaLanzada, status_code=202)
 def ejecutar_busqueda(busqueda_id: int):
     busquedas.obtener(busqueda_id)
-    return {"tarea_id": lanzar("radar", lambda i, informar: radar.ejecutar_busqueda(i, informar), busqueda_id)}
+    return {"tarea_id": lanzar("radar", _y_ubicar(lambda i, informar: radar.ejecutar_busqueda(i, informar)),
+                               busqueda_id)}
 
 
 @api.post("/radar/ejecutar", response_model=e.TareaLanzada, status_code=202)
 def ejecutar_radar():
-    return {"tarea_id": lanzar("radar", lambda informar: radar.ejecutar_activas(informar))}
+    return {"tarea_id": lanzar("radar", _y_ubicar(lambda informar: radar.ejecutar_activas(informar)))}
 
 
 @api.post("/radar/ubicar", response_model=e.TareaLanzada, status_code=202)
@@ -244,7 +295,7 @@ def resumen_radar(bbox: str | None = Query(None, description="oeste,sur,este,nor
 def scan():
     """El `scan` de siempre (alertas de Gmail), como herramienta opcional (D24)."""
     procesar = lambda texto, asunto, tarjetas: pipeline.process_text(texto, asunto, tarjetas, origen="gmail")  # noqa: E731
-    return _tarea("gmail", scan_gmail, procesar)
+    return {"tarea_id": lanzar("gmail", _y_ubicar(lambda informar: scan_gmail(procesar)))}
 
 
 @api.get("/tareas/{tarea_id}", response_model=e.Tarea)

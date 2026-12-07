@@ -463,3 +463,78 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   una sola página con interruptor lista/mapa (mezcla la carga por zona del mapa con la paginación de la lista).
 - **Cuesta:** dos páginas que comparten filtros y ficha; la lista necesita paginación y filtros nuevos en la API
   (ubicación, nivel de encaje), que llegan en R2.
+
+### D54. Ubicación normalizada y filtros de la lista en un solo sitio (dic-2026)
+- **Decisión:** `domain/lugares.py` deduce de cada oferta la **ciudad** (sin región, código postal ni "remoto"; alias
+  como "Pozuelo de Alarcón" → "Pozuelo"; un distrito cuenta como su ciudad solo si la fuente dice de cuál es), el
+  **país** y la **modalidad** (presencial / híbrido / remoto; columna nueva, y `remoto` se mantiene a juego).
+  `storage.fila_oferta` lo aplica a toda oferta que se guarda, venga de Adzuna, Gmail o pegada, sin llamar al modelo.
+  Las ofertas anteriores se rellenan con un paso de migración en Python (los pasos de `MIGRACIONES` pueden ser
+  funciones). `storage.Filtros` + `construir_filtro` traducen los filtros a SQL en un solo sitio, que usan
+  `GET /api/ofertas` y `GET /api/ofertas/ubicaciones` (y usará `/puntos`): ciudad y país repetibles, `sin_ubicacion`,
+  `remoto=1` (suma las remotas), `hibrido=1` (se queda con las híbridas), nivel de encaje, texto también en la
+  descripción. "El encaje" es la puntuación del modelo si la hay y, si no, el encaje rápido, en filtro, orden y
+  contadores (antes el filtro y el orden usaban órdenes distintos). "Más recientes" ordena por `publicada` (si falta,
+  por la fecha de alta). El encaje rápido guarda las competencias que vio (`encaje_competencias`) para las tarjetas.
+- **Por qué:** filtrar por varias ciudades exige que "Madrid", "MADRID (Híbrido)" y "Madrid, Comunidad de Madrid" sean
+  la misma; si la lista, los contadores y el mapa construyeran su SQL por separado, acabarían contradiciéndose.
+  Deducirlo en Python es gratis y funciona igual con Ollama.
+- **Descartado:** pedir ciudad y modalidad al modelo (cambia el prompt y no sirve para Adzuna ni el radar);
+  `construir_filtro` en `services/` (es SQL: va en `infra/`); agrupar el área metropolitana en su ciudad (Getafe va
+  aparte, es más predecible); un mapa de alias editable desde la web (llega con Ajustes, W4).
+- **Cuesta:** la detección por palabras falla en textos raros (queda `NULL` y la oferta sale en "Sin ubicación"); en la
+  descripción solo cuentan palabras claras ("remote team" en inglés no hace remota una oferta); las listas de alias y
+  distritos hay que ampliarlas a mano. `min_encaje` sigue en la API (la interfaz ya no lo usa).
+- **Interfaz (M2):** la lista vive en `/ofertas` (`/` redirige). `FiltrosService` es lo único que escribe la URL
+  (`?ciudad=&pais=&remoto=1&hibrido=1&sin_ubicacion=1&encaje=&q=&orden=fecha&busqueda=&estado=&oferta=`); los
+  valores por defecto no aparecen (sin `encaje` = alto y medio). Botones de ubicación: países si hay más de uno, las
+  8 ciudades con más ofertas (y las elegidas) y el resto en "Más ciudades", con buscador. En pantallas estrechas
+  solo se ve el buscador y un botón "Filtros" (con cuántos hay puestos) que despliega el resto. El texto espera 300 ms; cada
+  consulta lleva número de petición y se descarta la respuesta de una anterior. Los colores del encaje pasan a ser
+  los tres niveles (antes cortaban en 80/60/40, D41), para que el color diga lo mismo que el filtro.
+
+### D55. Más fuentes de ofertas sin Gmail: Jooble la primera (dic-2026)
+- **Decisión:** la web debe traer ofertas de varios sitios sin pasar por Gmail. Cada fuente es un conector en
+  `infra/fuentes/` con la forma de `adzuna.py` y el mismo formato de oferta; cada búsqueda elige sus fuentes. Fase F, tras
+  M1: F1 detectar la misma oferta en dos fuentes (por empresa + puesto + ciudad, no solo por URL) y varias fuentes por
+  búsqueda; F2 **Jooble** (API con clave gratuita; cubre Irlanda, que Adzuna no tiene); F3 páginas de empleo de
+  empresas elegidas (Greenhouse, Lever, Ashby…). Las condiciones de cada API se comprueban antes de implementarla.
+- **Por qué:** Gmail depende de alertas truncadas de terceros; las APIs oficiales dan ofertas con empresa, enlace y
+  ubicación sin coste de modelo (el encaje rápido es gratis). La ubicación normalizada (D54) vale para todas.
+- **Descartado:** scraping de LinkedIn, InfoJobs o Indeed (D27). InfoJobs (API oficial con registro), Careerjet y los
+  portales de remoto (Remotive, Arbeitnow…) quedan como siguientes candidatos.
+- **Cuesta:** los agregadores suelen dar solo un fragmento de la descripción (la oferta entra con encaje rápido y hay
+  que completarla para preparar la carta) y casi ninguno trae coordenadas (pesa más la geocodificación, M3).
+
+### D56. Geocodificación por ciudad, sin tope y lanzada sola (M3, dic-2026)
+- **Decisión:** `radar.ubicar` agrupa las ofertas sin coordenadas (no remotas ni descartadas) por (ciudad, país) y hace
+  una consulta por grupo, sin el tope de 50. La ciudad es la normalizada (D54) o, si no la hay, el texto de la ubicación;
+  el país, el de la oferta o el de la búsqueda que la trajo. Sigue la caché `geocache` (también los "no encontrado") y
+  Nominatim a 1 petición/s con User-Agent propio (D28). La web la lanza **en la misma tarea**, al terminar una búsqueda
+  del radar, un scan de Gmail, una oferta pegada o una descripción completada; si ya hay una pasada en curso, la nueva
+  devuelve `en_curso` y la que corre da otra vuelta para recoger lo que acaba de llegar. Un fallo al ubicar se avisa
+  sin estropear lo ya hecho.
+- **Por qué:** una ciudad con 40 ofertas es una sola petición (antes, hasta 50 por pasada y repetidas); el usuario no
+  tiene que acordarse de pulsar "Situar en el mapa". En la misma tarea porque una tarea aparte seguiría escribiendo en
+  la base después de que el que la lanzó diera por terminado el trabajo (y en los tests, después de soltar la base temporal).
+- **Descartado:** geocodificar al guardar cada oferta (frenaría el radar 1 s por ciudad nueva dentro de la
+  transacción); una cola o un hilo permanente (D20).
+- **Cuesta:** la tarea de la búsqueda o del scan tarda algo más la primera vez que aparecen ciudades nuevas (1 s cada
+  una); después todo sale de la caché. Los tests parchean el geocodificador para que nunca salga a la red (`conftest.py`).
+
+### D57. El mapa pide puntos, no ofertas, y carga Leaflet solo al abrirse (M4, dic-2026)
+- **Decisión:** `GET /api/ofertas/puntos?bbox=&<filtros de la lista>` devuelve solo `{id, lat, lon, encaje, nivel,
+  titulo}` de las ofertas con posición de la zona visible, con los mismos filtros que la lista (`construir_filtro`),
+  `total` y `truncado`. Tope de 2000 (`app.TOPE_PUNTOS`): si hay más, salen las de mejor encaje y el mapa avisa "Acerca el
+  mapa para ver todas". La ficha se pide aparte al pulsar un punto. Los puntos dicen el nivel también con la forma (alto
+  relleno, medio a medias, bajo hueco), no solo con el color. Los estilos de Leaflet y markercluster salen del CSS global:
+  van en `leaflet.css` (`angular.json`, `inject: false`), que el componente del mapa pide al arrancar junto con Leaflet;
+  los puntos y grupos van en `mapa.component.css`.
+- **Por qué:** el mapa pedía hasta 1000 ofertas completas (descripción incluida) en cada movimiento; ahora unos cientos
+  de bytes por punto. La lista no paga nada del mapa (antes cargaba 11 kB de CSS de Leaflet en todas las páginas).
+- **Descartado:** `circleMarker` en canvas (lo propone el plan): con markercluster los iconos de siempre funcionan y
+  el grupo ya limita cuántos hay en el DOM; se revisa si se notan lentos. Agrupar en el servidor
+  (`/api/radar/resumen`, que se mantiene) hasta que haya varios miles de puntos por zona. Las teselas siguen en `.env`
+  (`MAPA_TESELAS`, `MAPA_ATRIBUCION`) hasta Ajustes (W4).
+- **Cuesta:** con más de 2000 ofertas en la zona no se ven todas hasta acercar el mapa; el CSS de Leaflet es una
+  petición más la primera vez que se abre el mapa.

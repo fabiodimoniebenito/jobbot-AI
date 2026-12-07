@@ -2,11 +2,13 @@
 import csv
 import datetime as dt
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 from xml.sax.saxutils import escape
 
 from jobbot.config import LOG_FILE, OFFERS_HTML, OUT_DIR
+from jobbot.domain import lugares
 from jobbot.domain.links import job_id
 from jobbot.domain.text import huella
 from jobbot.infra import db
@@ -14,10 +16,10 @@ from jobbot.infra import db
 _TEXTO = ("empresa", "puesto", "ubicacion", "url", "motivo", "detalle", "carpeta")
 _BORRADOR = ("seniority", "anios_requeridos", "info", "descripcion", "pdf", "carta", "email_contacto", "idioma", "huecos", "avisos",
              "perfil_cierre", "competencias", "adyacentes")
-_LISTAS = ("huecos", "avisos", "competencias", "adyacentes")
+_LISTAS = ("huecos", "avisos", "competencias", "adyacentes", "encaje_competencias")
 # esquema v3: se copian tal cual si vienen en la oferta
 _EXTRA = ("fuente", "id_externo", "lat", "lon", "ciudad", "pais", "remoto", "salario_min", "salario_max", "publicada",
-          "encaje_rapido", "analizada", "cv_id", "busqueda_id")
+          "encaje_rapido", "analizada", "cv_id", "busqueda_id", "modalidad", "encaje_competencias")
 
 
 def load_json(path: Path, default):
@@ -49,7 +51,9 @@ def fila_oferta(estado: str, o: dict, detalle: str) -> dict:
         v = o.get(c, o.get(alias.get(c, c)))
         f[c] = json.dumps(v, ensure_ascii=False) if c in _LISTAS and v is not None else v
     for c in _EXTRA:
-        f[c] = o.get(c)
+        v = o.get(c)
+        f[c] = json.dumps(v, ensure_ascii=False) if c in _LISTAS and v is not None else v
+    f.update(lugares.ubicar(o))  # ciudad normalizada, país y modalidad, vengan de donde vengan (D54)
     return f
 
 
@@ -104,8 +108,141 @@ def buscar(prefijo: str) -> dict:
     return _dict(rows[0])
 
 
-_ORDEN = {"fecha": "fecha DESC, rowid DESC", "puntuacion": "COALESCE(puntuacion, -1) DESC, fecha DESC",
-          "encaje": "COALESCE(encaje_rapido, puntuacion, -1) DESC, fecha DESC"}
+# "El encaje" en filtro, orden, colores y contadores: la puntuación del modelo si la hay, si no el encaje rápido (D54)
+ENCAJE = "COALESCE(puntuacion, encaje_rapido, 0)"
+NIVELES = {"alto": (70, 101), "medio": (40, 70), "bajo": (0, 40)}  # [desde, hasta)
+_SIN_UBICACION = "(COALESCE(ciudad, '') = '' AND COALESCE(modalidad, '') != 'remoto')"
+_ORDEN = {"fecha": "COALESCE(substr(publicada, 1, 10), fecha) DESC, rowid DESC",  # publicada; si falta, alta
+          "puntuacion": "COALESCE(puntuacion, -1) DESC, fecha DESC",
+          "encaje": f"{ENCAJE} DESC, fecha DESC, rowid DESC"}
+
+
+@dataclass
+class Filtros:
+    """Filtros de la lista, los contadores de ubicación y el mapa: los tres usan `construir_filtro` y no se contradicen.
+    Ubicación: las ciudades, "sin ubicación" y `remoto=True` se suman (Madrid + Remoto = las de Madrid y las remotas);
+    `hibrido` se queda solo con las híbridas de lo demás; `paises` acota todo. `remoto=False` quita las remotas."""
+    estado: str | None = None
+    activas: bool = False
+    q: str | None = None
+    encaje: tuple[str, ...] = ()
+    min_encaje: int | None = None
+    fuente: str | None = None
+    busqueda_id: int | None = None
+    bbox: tuple[float, float, float, float] | None = None
+    en_mapa: bool | None = None
+    ciudades: tuple[str, ...] = ()
+    paises: tuple[str, ...] = ()
+    sin_ubicacion: bool = False
+    remoto: bool | None = None
+    hibrido: bool = False
+
+
+def _en(columna: str, valores, params: list) -> str:
+    params += list(valores)
+    return f"{columna} IN ({', '.join('?' * len(valores))})"
+
+
+def construir_filtro(f: Filtros, sin_lugar: bool = False) -> tuple[str, list]:
+    """WHERE y parámetros. `sin_lugar`: sin los filtros de ubicación (para contar cuántas hay en cada una)."""
+    where, params = [], []
+    if f.estado:
+        where.append("estado = ?")
+        params.append(f.estado)
+    if f.activas:
+        where.append("estado NOT LIKE 'descartada%' AND estado NOT LIKE 'enviada%'")
+    if f.q and f.q.strip():
+        where.append("(puesto LIKE ? OR empresa LIKE ? OR ubicacion LIKE ? OR ciudad LIKE ? OR descripcion LIKE ?)")
+        params += [f"%{f.q.strip()}%"] * 5
+    if niveles := [NIVELES[n] for n in dict.fromkeys(f.encaje) if n in NIVELES]:
+        where.append("(" + " OR ".join(f"({ENCAJE} >= ? AND {ENCAJE} < ?)" for _ in niveles) + ")")
+        params += [x for rango in niveles for x in rango]
+    if f.min_encaje is not None:
+        where.append(f"{ENCAJE} >= ?")
+        params.append(f.min_encaje)
+    if f.fuente:
+        where.append("fuente = ?")
+        params.append(f.fuente)
+    if f.busqueda_id is not None:
+        where.append("busqueda_id = ?")
+        params.append(f.busqueda_id)
+    if f.bbox:
+        oeste, sur, este, norte = f.bbox
+        where.append("lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?")
+        params += [sur, norte, oeste, este]
+    if f.en_mapa is not None:
+        where.append("lat IS NOT NULL" if f.en_mapa else "lat IS NULL")
+    if not sin_lugar:
+        _filtro_lugar(f, where, params)
+    return (f"WHERE {' AND '.join(where)}" if where else ""), params
+
+
+def _filtro_lugar(f: Filtros, where: list, params: list):
+    if f.paises:
+        where.append(_en("pais", [p.lower() for p in f.paises], params))
+    sitios, resto = [], []
+    if ciudades := list(dict.fromkeys(lugares.normalizar_ciudad(c) or c for c in f.ciudades)):
+        sitios.append(_en("ciudad", ciudades, params))
+    if f.sin_ubicacion:
+        sitios.append(_SIN_UBICACION)
+    if sitios:
+        resto.append("(" + " OR ".join(sitios) + ")")
+    if f.hibrido:
+        resto.append("modalidad = 'hibrido'")
+    if f.remoto is True:
+        where.append(f"(({' AND '.join(resto)}) OR modalidad = 'remoto')" if resto else "modalidad = 'remoto'")
+        return
+    where += resto
+    if f.remoto is False:
+        where.append("COALESCE(modalidad, '') != 'remoto'")
+
+
+def listar(f: Filtros, orden: str = "fecha", limite: int = 200, desplazamiento: int = 0) -> tuple[list[dict], int]:
+    sql_where, params = construir_filtro(f)
+    with db.lectura() as con:
+        total = con.execute(f"SELECT COUNT(*) FROM ofertas {sql_where}", params).fetchone()[0]
+        rows = con.execute(f"SELECT * FROM ofertas {sql_where} ORDER BY {_ORDEN.get(orden, _ORDEN['fecha'])} "
+                           "LIMIT ? OFFSET ?", params + [limite, desplazamiento]).fetchall()
+    return [_dict(r) for r in rows], total
+
+
+def nivel(encaje: float | None) -> str:
+    e = encaje or 0
+    return next(n for n, (desde, hasta) in NIVELES.items() if desde <= e < hasta)
+
+
+def puntos(f: Filtros, tope: int = 2000) -> tuple[list[dict], int]:
+    """Lo justo para pintar el mapa (D57): las ofertas con posición que cumplen los filtros, las de mejor encaje
+    primero si hay más que `tope`. Devuelve (puntos, total)."""
+    sql_where, params = construir_filtro(f)
+    y = "AND" if sql_where else "WHERE"
+    with db.lectura() as con:
+        total = con.execute(f"SELECT COUNT(*) FROM ofertas {sql_where} {y} lat IS NOT NULL AND lon IS NOT NULL",
+                            params).fetchone()[0]
+        rows = con.execute(
+            f"SELECT huella, lat, lon, {ENCAJE} AS encaje, puesto, empresa FROM ofertas {sql_where} {y} "
+            f"lat IS NOT NULL AND lon IS NOT NULL ORDER BY {_ORDEN['encaje']} LIMIT ?", params + [tope]).fetchall()
+    return [{"id": r["huella"][:8], "lat": r["lat"], "lon": r["lon"], "encaje": round(r["encaje"]),
+             "nivel": nivel(r["encaje"]), "titulo": f'{r["puesto"]} · {r["empresa"]}'.strip(" ·")} for r in rows], total
+
+
+def ubicaciones(f: Filtros) -> dict:
+    """Botones de ubicación con su número: con los demás filtros, pero sin los de ubicación. Cada número es lo que
+    sale en la lista al pulsar solo ese botón."""
+    sql_where, params = construir_filtro(f, sin_lugar=True)
+    y = "AND" if sql_where else "WHERE"
+    with db.lectura() as con:
+        ciudades = con.execute(
+            f"SELECT ciudad, MAX(pais) AS pais, COUNT(*) AS n FROM ofertas {sql_where} {y} COALESCE(ciudad, '') != '' "
+            "GROUP BY ciudad ORDER BY n DESC, ciudad", params).fetchall()
+        paises = con.execute(
+            f"SELECT pais, COUNT(*) AS n FROM ofertas {sql_where} {y} COALESCE(pais, '') != '' "
+            "GROUP BY pais ORDER BY n DESC, pais", params).fetchall()
+        n = con.execute(
+            "SELECT COUNT(*) AS total, "
+            "COALESCE(SUM(modalidad = 'remoto'), 0) AS remoto, COALESCE(SUM(modalidad = 'hibrido'), 0) AS hibrido, "
+            f"COALESCE(SUM({_SIN_UBICACION}), 0) AS sin_ubicacion FROM ofertas {sql_where}", params).fetchone()
+    return {"ciudades": [dict(r) for r in ciudades], "paises": [dict(r) for r in paises], **dict(n)}
 
 
 def consultar(estado: str | None = None, q: str | None = None, min_encaje: int | None = None,
@@ -113,40 +250,9 @@ def consultar(estado: str | None = None, q: str | None = None, min_encaje: int |
               bbox: tuple[float, float, float, float] | None = None, orden: str = "fecha",
               limite: int = 200, desplazamiento: int = 0, remoto: bool | None = None,
               en_mapa: bool | None = None, activas: bool = False) -> tuple[list[dict], int]:
-    """Ofertas filtradas en SQL (lista y mapa de la web). `bbox` = (oeste, sur, este, norte). Devuelve (filas, total)."""
-    where, params = [], []
-    if estado:
-        where.append("estado = ?")
-        params.append(estado)
-    if q:
-        where.append("(puesto LIKE ? OR empresa LIKE ? OR ubicacion LIKE ?)")
-        params += [f"%{q}%"] * 3
-    if min_encaje is not None:
-        where.append("COALESCE(puntuacion, encaje_rapido, 0) >= ?")
-        params.append(min_encaje)
-    if fuente:
-        where.append("fuente = ?")
-        params.append(fuente)
-    if busqueda_id is not None:
-        where.append("busqueda_id = ?")
-        params.append(busqueda_id)
-    if bbox:
-        oeste, sur, este, norte = bbox
-        where.append("lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?")
-        params += [sur, norte, oeste, este]
-    if remoto is not None:
-        where.append("COALESCE(remoto, 0) = ?")
-        params.append(1 if remoto else 0)
-    if en_mapa is not None:
-        where.append("lat IS NOT NULL" if en_mapa else "lat IS NULL")
-    if activas:
-        where.append("estado NOT LIKE 'descartada%' AND estado NOT LIKE 'enviada%'")
-    sql_where = f"WHERE {' AND '.join(where)}" if where else ""
-    with db.lectura() as con:
-        total = con.execute(f"SELECT COUNT(*) FROM ofertas {sql_where}", params).fetchone()[0]
-        rows = con.execute(f"SELECT * FROM ofertas {sql_where} ORDER BY {_ORDEN.get(orden, _ORDEN['fecha'])} "
-                           "LIMIT ? OFFSET ?", params + [limite, desplazamiento]).fetchall()
-    return [_dict(r) for r in rows], total
+    """Atajo de `listar` con los filtros de antes de D54. `bbox` = (oeste, sur, este, norte). Devuelve (filas, total)."""
+    return listar(Filtros(estado=estado, q=q, min_encaje=min_encaje, fuente=fuente, busqueda_id=busqueda_id, bbox=bbox,
+                          remoto=remoto, en_mapa=en_mapa, activas=activas), orden, limite, desplazamiento)
 
 
 def huella_externa(fuente: str, id_externo: str) -> str | None:
@@ -172,12 +278,28 @@ def poner_coordenadas(huella_: str, lat: float, lon: float):
         con.execute("UPDATE ofertas SET lat = ?, lon = ? WHERE huella = ?", (lat, lon, huella_))
 
 
-def sin_coordenadas(limite: int = 50) -> list[dict]:
-    """Ofertas con ubicación de texto pero sin lat/lon (Gmail, pegadas), que no sean remotas."""
+# lugar y país con que se geocodifica una oferta: la ciudad normalizada (o el texto si no la hay) y su país (o el de
+# la búsqueda que la trajo)
+_LUGAR = "COALESCE(NULLIF(o.ciudad, ''), NULLIF(o.ubicacion, ''))"
+_PAIS = "COALESCE(NULLIF(o.pais, ''), (SELECT NULLIF(b.pais, '') FROM busquedas b WHERE b.id = o.busqueda_id))"
+_SIN_COORDENADAS = (f"o.lat IS NULL AND {_LUGAR} IS NOT NULL AND COALESCE(o.remoto, 0) = 0 "
+                    "AND COALESCE(o.modalidad, '') != 'remoto' AND o.estado NOT LIKE 'descartada%'")
+
+
+def lugares_sin_coordenadas() -> list[dict]:
+    """Ofertas con ubicación de texto pero sin lat/lon (Gmail, pegadas…), no remotas, agrupadas por (lugar, país):
+    una sola consulta al geocodificador por grupo. De más a menos ofertas."""
     with db.lectura() as con:
-        rows = con.execute("SELECT * FROM ofertas WHERE lat IS NULL AND ubicacion != '' AND COALESCE(remoto, 0) = 0 "
-                           "AND estado NOT LIKE 'descartada%' ORDER BY fecha DESC LIMIT ?", (limite,)).fetchall()
-    return [_dict(r) for r in rows]
+        rows = con.execute(f"SELECT {_LUGAR} AS lugar, {_PAIS} AS pais, COUNT(*) AS n FROM ofertas o "
+                           f"WHERE {_SIN_COORDENADAS} GROUP BY lugar, pais ORDER BY n DESC, lugar").fetchall()
+    return [dict(r) for r in rows]
+
+
+def poner_coordenadas_lugar(lugar: str, pais: str | None, lat: float, lon: float) -> int:
+    """Pone la posición a todas las ofertas sin coordenadas de ese (lugar, país). Devuelve cuántas."""
+    with db.transaccion() as con:
+        return con.execute(f"UPDATE ofertas AS o SET lat = ?, lon = ? WHERE {_SIN_COORDENADAS} "
+                           f"AND {_LUGAR} = ? AND {_PAIS} IS ?", (lat, lon, lugar, pais)).rowcount
 
 
 def resumen_por_ciudad(bbox: tuple[float, float, float, float] | None = None) -> list[dict]:

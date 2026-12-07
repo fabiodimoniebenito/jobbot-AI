@@ -1,50 +1,71 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Busqueda } from '../api/models';
-import { ORDEN_ESTADOS, nombreEstado } from '../nucleo/encaje';
-import { Filtros } from './filtros';
+import { Busqueda, CiudadContada, Ubicaciones } from '../api/models';
+import { ORDEN_ESTADOS, nombreEstado, nombrePais } from '../nucleo/encaje';
+import { Filtros, NIVELES, Nivel, Orden } from './filtros';
+
+/** Cuántas ciudades se ven como botón; el resto va en "Más…". */
+const VISIBLES = 8;
+
+const NOMBRE_NIVEL: Record<Nivel, string> = { alto: 'Alto', medio: 'Medio', bajo: 'Bajo' };
+const RANGO_NIVEL: Record<Nivel, string> = { alto: '70 o más', medio: 'de 40 a 69', bajo: 'menos de 40' };
 
 /** Panel de filtros, el mismo en la lista y en el mapa. No guarda estado: la página los lleva a la URL. */
 @Component({
   selector: 'app-filtros',
   imports: [FormsModule],
-  template: `
-    <div class="grid gap-2">
-      <label class="sr-only" for="texto">Buscar en puesto, empresa o lugar</label>
-      <input id="texto" class="campo" type="search" placeholder="Buscar puesto, empresa o lugar"
-             [ngModel]="filtros().q" (ngModelChange)="cambio.emit({ q: $event })" />
-      <label class="sr-only" for="busqueda">Búsqueda</label>
-      <select id="busqueda" class="campo" [ngModel]="filtros().busqueda" (ngModelChange)="cambio.emit({ busqueda: $event })">
-        <option [ngValue]="null">Todas las búsquedas</option>
-        @for (b of busquedas(); track b.id) {
-          <option [ngValue]="b.id">{{ b.nombre }}</option>
-        }
-      </select>
-    </div>
-    <div>
-      <label class="etiqueta" for="minimo">Encaje mínimo: {{ filtros().min }}</label>
-      <input id="minimo" type="range" min="0" max="90" step="10" class="w-full accent-e3"
-             [ngModel]="filtros().min" (ngModelChange)="cambio.emit({ min: +$event })" />
-    </div>
-    <div class="-mx-1 flex flex-wrap gap-1" role="tablist" aria-label="Estado de las ofertas">
-      @for (p of pestanas(); track p.valor) {
-        <button type="button" role="tab" [attr.aria-selected]="filtros().estado === p.valor"
-                class="rounded-full px-2.5 py-1 text-xs"
-                [class]="filtros().estado === p.valor ? 'bg-tinta text-white' : 'text-grafito hover:bg-papel'"
-                (click)="cambio.emit({ estado: p.valor })">
-          {{ p.nombre }} <span class="opacity-70">{{ p.n }}</span>
-        </button>
-      }
-    </div>
-  `,
-  host: { class: 'block space-y-3' },
+  templateUrl: './filtros.component.html',
+  host: { class: 'block space-y-4' },
 })
 export class FiltrosComponent {
   readonly filtros = input.required<Filtros>();
   readonly busquedas = input<Busqueda[]>([]);
   /** Ofertas por estado (`contarEstados`). */
   readonly estados = input<Record<string, number>>({});
+  /** Botones de ubicación con su número (`contarUbicaciones`); null mientras carga. */
+  readonly ubicaciones = input<Ubicaciones | null>(null);
+  /** El orden solo tiene sentido en la lista. */
+  readonly conOrden = input(false);
   readonly cambio = output<Partial<Filtros>>();
+  readonly limpiar = output<void>();
+
+  protected readonly niveles = NIVELES;
+  protected readonly nombreNivel = NOMBRE_NIVEL;
+  protected readonly rangoNivel = RANGO_NIVEL;
+  protected readonly nombrePais = nombrePais;
+
+  /** En pantallas estrechas los filtros (salvo el buscador) van plegados; en md y más, siempre a la vista. */
+  protected abierto = signal(false);
+
+  /** Cuántos filtros hay puestos, sin contar el texto (que se ve siempre): para el botón "Filtros". */
+  protected activos = computed(() => {
+    const f = this.filtros();
+    const encajeDistinto = f.encaje.length !== 2 || !f.encaje.includes('alto') || !f.encaje.includes('medio');
+    return (
+      f.ciudades.length +
+      f.paises.length +
+      [f.remoto, f.hibrido, f.sinUbicacion, !!f.busqueda, !!f.estado, encajeDistinto, f.orden !== 'encaje'].filter(Boolean)
+        .length
+    );
+  });
+
+  /** Texto del buscador de "Más…" (solo filtra la lista de ciudades, no las ofertas). */
+  protected buscarCiudad = signal('');
+  private espera?: ReturnType<typeof setTimeout>;
+  /** Último texto que emitió el buscador. */
+  private enviado: string | null = null;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.espera));
+    // si el texto cambia desde fuera (botón Atrás, otra pestaña de la app) mientras se teclea, manda la URL
+    // (el texto que emitimos nosotros no cuenta: si no, se perdería lo tecleado justo después)
+    effect(() => {
+      const q = this.filtros().q;
+      untracked(() => {
+        if (q !== this.enviado) clearTimeout(this.espera);
+      });
+    });
+  }
 
   protected pestanas = computed(() => {
     const c = this.estados();
@@ -57,4 +78,82 @@ export class FiltrosComponent {
       { valor: 'descartada', nombre: 'Descartadas', n: c['descartada'] ?? 0 },
     ];
   });
+
+  /** Ciudades de los países elegidos (o de todos), de más a menos ofertas. */
+  private ciudades = computed(() => {
+    const paises = this.filtros().paises;
+    const todas = this.ubicaciones()?.ciudades ?? [];
+    return paises.length ? todas.filter((c) => c.pais && paises.includes(c.pais)) : todas;
+  });
+
+  /** Las 8 con más ofertas y, además, las elegidas aunque tengan menos (para que se vea qué filtra). */
+  protected visibles = computed(() => {
+    const elegidas = this.filtros().ciudades;
+    const arriba = this.ciudades().slice(0, VISIBLES);
+    const extra = elegidas
+      .filter((n) => !arriba.some((c) => c.ciudad === n))
+      .map((n) => this.ciudades().find((c) => c.ciudad === n) ?? { ciudad: n, pais: null, n: 0 });
+    return [...arriba, ...extra];
+  });
+
+  /** El resto, por país, para "Más…". */
+  protected resto = computed(() => {
+    const visibles = new Set(this.visibles().map((c) => c.ciudad));
+    const texto = this.buscarCiudad().trim().toLocaleLowerCase('es');
+    const grupos = new Map<string, CiudadContada[]>();
+    for (const c of this.ciudades()) {
+      if (visibles.has(c.ciudad) || (texto && !c.ciudad.toLocaleLowerCase('es').includes(texto))) continue;
+      const pais = c.pais ?? '';
+      grupos.set(pais, [...(grupos.get(pais) ?? []), c]);
+    }
+    return [...grupos.entries()].map(([pais, ciudades]) => ({ pais, ciudades }));
+  });
+
+  protected cuantasMas = computed(() => Math.max(0, this.ciudades().length - VISIBLES));
+
+  /** Los países solo se enseñan si hay más de uno (o si ya hay uno elegido). */
+  protected paises = computed(() => {
+    const p = this.ubicaciones()?.paises ?? [];
+    return p.length > 1 || this.filtros().paises.length ? p : [];
+  });
+
+  protected hayFiltros = computed(() => !!this.filtros().q.trim() || this.activos() > 0);
+
+  /** El buscador espera 300 ms sin teclear antes de filtrar. */
+  protected teclear(q: string) {
+    clearTimeout(this.espera);
+    this.espera = setTimeout(() => {
+      this.enviado = q;
+      this.cambio.emit({ q });
+    }, 300);
+  }
+
+  /** Limpiar cancela lo que se estaba tecleando: si no, volvería a filtrar 300 ms después. */
+  protected limpiarTodo(texto: HTMLInputElement) {
+    clearTimeout(this.espera);
+    texto.value = '';
+    this.limpiar.emit();
+  }
+
+  protected alternarCiudad(ciudad: string) {
+    const actuales = this.filtros().ciudades;
+    this.cambio.emit({
+      ciudades: actuales.includes(ciudad) ? actuales.filter((c) => c !== ciudad) : [...actuales, ciudad],
+    });
+  }
+
+  protected alternarPais(pais: string) {
+    const actuales = this.filtros().paises;
+    this.cambio.emit({ paises: actuales.includes(pais) ? actuales.filter((p) => p !== pais) : [...actuales, pais] });
+  }
+
+  protected alternarNivel(n: Nivel) {
+    const actuales = this.filtros().encaje;
+    if (actuales.includes(n) && actuales.length === 1) return; // siempre queda al menos uno
+    this.cambio.emit({ encaje: actuales.includes(n) ? actuales.filter((x) => x !== n) : [...actuales, n] });
+  }
+
+  protected ordenar(orden: Orden) {
+    this.cambio.emit({ orden });
+  }
 }

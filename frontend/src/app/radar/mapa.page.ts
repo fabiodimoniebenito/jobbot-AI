@@ -1,14 +1,22 @@
 import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { Api } from '../api/api';
-import { contarEstados, listarBusquedas, listarOfertas, ubicar, verOferta } from '../api/functions';
-import { Busqueda, ConfigWeb, OfertaResumen } from '../api/models';
+import {
+  contarEstados,
+  contarUbicaciones,
+  listarBusquedas,
+  listarOfertas,
+  puntosOfertas,
+  ubicar,
+  verOferta,
+} from '../api/functions';
+import { Busqueda, ConfigWeb, Punto, Ubicaciones } from '../api/models';
 import { ConfigService } from '../nucleo/config.service';
 import { TareasService, mensajeError } from '../nucleo/tareas.service';
 import { BuscarNuevasComponent } from '../ofertas/buscar-nuevas.component';
-import { Filtros, aParams, leerFiltros, mismosFiltros, paraApi } from '../ofertas/filtros';
+import { Filtros, hayLugar, paraApi } from '../ofertas/filtros';
 import { FiltrosComponent } from '../ofertas/filtros.component';
+import { FiltrosService } from '../ofertas/filtros.service';
 import { FichaComponent } from './ficha.component';
 import { MapaComponent } from './mapa.component';
 
@@ -21,25 +29,26 @@ import { MapaComponent } from './mapa.component';
 })
 export class MapaPage {
   private api = inject(Api);
-  private router = inject(Router);
-  private route = inject(ActivatedRoute);
+  protected url = inject(FiltrosService);
   private tareas = inject(TareasService);
   private configuracion = inject(ConfigService);
 
   private mapa = viewChild(MapaComponent);
   private buscador = viewChild(BuscarNuevasComponent);
 
-  private params = toSignal(this.route.queryParams, { initialValue: this.route.snapshot.queryParams });
-  protected filtros = computed(() => leerFiltros(this.params()), { equal: mismosFiltros });
-  protected oferta = computed(() => (this.params()['oferta'] as string | undefined) || null);
+  protected filtros = this.url.filtros;
+  protected oferta = this.url.oferta;
 
   protected config = signal<ConfigWeb | null>(null);
   protected busquedas = signal<Busqueda[]>([]);
   protected estados = signal<Record<string, number>>({});
+  protected ubicaciones = signal<Ubicaciones | null>(null);
   /** "oeste,sur,este,norte" de lo que se ve; null hasta que el mapa arranca. */
   protected zona = signal<string | null>(null);
-  protected enMapa = signal<OfertaResumen[]>([]);
+  protected enMapa = signal<Punto[]>([]);
   protected totalEnZona = signal(0);
+  /** Hay más puntos de los que se pintan (tope de la API): solo salen los de mejor encaje. */
+  protected truncado = signal(false);
   protected remotas = signal(0);
   protected sinUbicar = signal(0);
   // dos errores distintos: una carga correcta no debe borrar el fallo de arranque
@@ -71,7 +80,7 @@ export class MapaPage {
       this.busquedas.set(await this.api.invoke(listarBusquedas));
       if (abierta) {
         const o = await this.api.invoke(verOferta, { ident: abierta });
-        this.mapa()?.centrar(o);
+        if (this.oferta() === abierta) this.mapa()?.centrar(o); // se pudo elegir otra mientras llegaba
       }
     } catch (e) {
       this.errorInicio.set(`No llego a la API: ${mensajeError(e)}. ¿Está arrancado "py jobbot.py web"?`);
@@ -82,18 +91,25 @@ export class MapaPage {
     const filtros = paraApi(f);
     const mia = ++this.peticion;
     try {
-      const [mapa, remotas, sinUbicar, estados] = await Promise.all([
+      // las remotas que no salen en el mapa: si hay un filtro de ubicación sin "Remoto", ninguna entra en la vista
+      const sinLugar = { ...filtros, ciudad: [], sin_ubicacion: false, hibrido: false };
+      const [mapa, remotas, sinUbicar, ubicaciones, estados] = await Promise.all([
         zona
-          ? this.api.invoke(listarOfertas, { ...filtros, bbox: zona, en_mapa: true, limite: 1000, orden: 'encaje' })
-          : Promise.resolve({ total: 0, elementos: [] }),
-        this.api.invoke(listarOfertas, { ...filtros, remoto: true, limite: 1 }),
+          ? this.api.invoke(puntosOfertas, { ...filtros, bbox: zona })
+          : Promise.resolve({ total: 0, puntos: [], truncado: false }),
+        hayLugar(f) && !f.remoto
+          ? Promise.resolve({ total: 0, elementos: [] })
+          : this.api.invoke(listarOfertas, { ...sinLugar, remoto: true, limite: 1 }),
         this.api.invoke(listarOfertas, { ...filtros, remoto: false, en_mapa: false, limite: 1 }),
+        this.api.invoke(contarUbicaciones, filtros),
         this.api.invoke(contarEstados),
       ]);
       if (mia !== this.peticion) return;
-      this.enMapa.set(mapa.elementos);
+      this.enMapa.set(mapa.puntos);
       this.totalEnZona.set(mapa.total);
+      this.truncado.set(mapa.truncado);
       this.remotas.set(remotas.total);
+      this.ubicaciones.set(ubicaciones);
       this.sinUbicar.set(sinUbicar.total);
       this.estados.set(estados);
       this.errorCarga.set(null);
@@ -107,23 +123,15 @@ export class MapaPage {
     this.cargar(this.filtros(), this.zona());
   }
 
-  protected cambiar(c: Partial<Filtros>) {
-    this.router.navigate([], { queryParams: aParams(c), queryParamsHandling: 'merge', replaceUrl: true });
-  }
-
-  protected abrir(id: string) {
-    this.router.navigate([], { queryParams: { oferta: id }, queryParamsHandling: 'merge' });
-  }
-
-  protected cerrarFicha() {
-    this.router.navigate([], { queryParams: { oferta: null }, queryParamsHandling: 'merge' });
-  }
-
   protected async ubicar() {
     try {
       const t = await this.tareas.seguir('Situando ofertas en el mapa', this.api.invoke(ubicar));
-      const r = t.resultado as { ubicadas: number; revisadas: number };
-      this.buscador()?.avisar(`${r.ubicadas} de ${r.revisadas} ofertas situadas en el mapa.`);
+      const r = t.resultado as { ubicadas: number; revisadas: number; en_curso?: boolean };
+      this.buscador()?.avisar(
+        r.en_curso
+          ? 'Ya se estaban situando ofertas: se añaden en cuanto termine.'
+          : `${r.ubicadas} de ${r.revisadas} ofertas situadas en el mapa.`,
+      );
       this.recargar();
     } catch (e) {
       this.buscador()?.avisar(mensajeError(e));

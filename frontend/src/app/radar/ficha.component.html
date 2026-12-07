@@ -16,7 +16,7 @@
         <h2 id="ficha-titulo" class="text-lg font-semibold leading-snug">{{ o.puesto }}</h2>
         <p class="text-sm text-grafito">{{ o.empresa || 'Empresa sin indicar' }}</p>
         <p class="text-sm text-grafito">
-          {{ o.ubicacion || 'Sin ubicación' }}@if (o.remoto) { · en remoto }@if (salario()) { · {{ salario() }} }
+          {{ lugar(o) }}@if (salario()) { · {{ salario() }} }
         </p>
         <p class="mt-1 text-xs text-e2">
           {{ nombreEstado(o.estado) }} · {{ o.analizada ? 'analizada con el modelo' : 'encaje rápido' }}
@@ -113,11 +113,11 @@
         </section>
       }
 
-      @if (o.huecos.length) {
+      @if (o.huecos?.length) {
         <section>
           <h3 class="mb-1 font-medium">Lo que piden y no está en tu CV</h3>
           <ul class="flex flex-wrap gap-1.5">
-            @for (h of o.huecos; track h) {
+            @for (h of o.huecos ?? []; track h) {
               <li class="rounded-full border border-ocre/40 px-2 py-0.5 text-xs text-ocre">{{ h }}</li>
             }
           </ul>

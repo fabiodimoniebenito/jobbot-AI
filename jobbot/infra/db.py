@@ -4,6 +4,7 @@ import sqlite3
 from contextlib import contextmanager
 
 from jobbot.config import DB_FILE
+from jobbot.domain import lugares
 
 
 ESQUEMA = """
@@ -112,8 +113,29 @@ MIGRACIONES = [
         actualizada TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     );
     """,
+    # 4: filtros de la lista por ubicación y encaje (D54)
+    """
+    ALTER TABLE ofertas ADD COLUMN modalidad TEXT;            -- presencial | hibrido | remoto (NULL = no se sabe)
+    ALTER TABLE ofertas ADD COLUMN encaje_competencias TEXT;  -- JSON: competencias del CV que vio el encaje rápido
+    CREATE INDEX IF NOT EXISTS ofertas_ciudad ON ofertas(ciudad);
+    CREATE INDEX IF NOT EXISTS ofertas_encaje ON ofertas(COALESCE(puntuacion, encaje_rapido));
+    CREATE INDEX IF NOT EXISTS ofertas_publicada ON ofertas(publicada);
+    """,
+    # 5: ciudad, país y modalidad de las ofertas anteriores (es Python: hay que normalizar el texto)
+    lambda con: _rellenar_ubicacion(con),
 ]
 VERSION = len(MIGRACIONES)
+
+
+def _rellenar_ubicacion(con: sqlite3.Connection):
+    """Deduce ciudad, país y modalidad de lo guardado. Solo escribe lo que se sabe: un dato desconocido no borra nada."""
+    filas = con.execute("SELECT huella, ubicacion, puesto, descripcion, ciudad, pais, remoto, modalidad "
+                        "FROM ofertas").fetchall()
+    for f in filas:
+        u = lugares.ubicar(dict(f))
+        con.execute("UPDATE ofertas SET ciudad = COALESCE(?, ciudad), pais = COALESCE(?, pais), "
+                    "modalidad = COALESCE(?, modalidad), remoto = COALESCE(?, remoto) WHERE huella = ?",
+                    (u["ciudad"], u["pais"], u["modalidad"], u["remoto"], f["huella"]))
 
 
 class NoEncontrado(ValueError):
@@ -147,8 +169,11 @@ def _actualizar(con: sqlite3.Connection):
         # se vuelve a leer dentro del bloqueo: otro proceso puede haber actualizado mientras esperábamos
         version = con.execute("PRAGMA user_version").fetchone()[0]
         for n, paso in enumerate(MIGRACIONES[version:], start=version + 1):
-            for sentencia in filter(str.strip, paso.split(";")):
-                con.execute(sentencia)
+            if callable(paso):  # paso de datos en Python, dentro de la misma transacción
+                paso(con)
+            else:
+                for sentencia in filter(str.strip, paso.split(";")):
+                    con.execute(sentencia)
             con.execute(f"PRAGMA user_version={n}")
         con.execute("COMMIT")
     except BaseException:

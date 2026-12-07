@@ -1,6 +1,6 @@
 <div class="flex h-dvh flex-col">
   <header class="flex h-13 shrink-0 items-center gap-6 border-b border-linea bg-white px-4">
-    <a routerLink="/" class="flex items-center gap-2 text-tinta" aria-label="jobbot, ir a las ofertas">
+    <a routerLink="/ofertas" class="flex items-center gap-2 text-tinta" aria-label="jobbot, ir a las ofertas">
       <svg viewBox="0 0 24 24" class="size-6" aria-hidden="true">
         <circle cx="12" cy="12" r="10" fill="none" stroke="#c9d3d1" stroke-width="1.5" />
         <circle cx="12" cy="12" r="6" fill="none" stroke="#8fb0d9" stroke-width="1.5" />
@@ -10,8 +10,7 @@
     </a>
     <nav class="flex gap-1 text-sm" aria-label="Secciones">
       <!-- Ofertas y Mapa conservan los filtros y la oferta abierta al pasar de una a otra (D53) -->
-      <a routerLink="/" queryParamsHandling="preserve"
-         [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
+      <a routerLink="/ofertas" queryParamsHandling="preserve"
          routerLinkActive="bg-papel text-tinta" class="rounded-md px-3 py-1.5 text-grafito hover:text-tinta">Ofertas</a>
       <a routerLink="/mapa" queryParamsHandling="preserve" routerLinkActive="bg-papel text-tinta"
          class="rounded-md px-3 py-1.5 text-grafito hover:text-tinta">Mapa</a>

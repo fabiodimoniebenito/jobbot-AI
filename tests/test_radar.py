@@ -54,6 +54,8 @@ def test_ejecutar_busqueda_guarda_nuevas_y_no_repite(base):
     [nueva], total = storage.consultar(estado=radar.NUEVA)
     assert total == 1 and nueva["fuente"] == "adzuna" and nueva["busqueda_id"] == i
     assert nueva["encaje_rapido"] > 50 and nueva["motivo"].startswith("Encaje rápido") and nueva["analizada"] == 0
+    assert "Java" in nueva["encaje_competencias"]  # lo que la tarjeta enseña como "competencias que tienes" (D54)
+    assert (nueva["ciudad"], nueva["pais"]) == ("Madrid", "es")
     assert busquedas.obtener(i)["ultima_ejecucion"]
 
     otra = radar.ejecutar_busqueda(i, sesion=sesion)  # la misma respuesta otra vez: nada nuevo

@@ -18,3 +18,19 @@ def _exclusiones_por_defecto(monkeypatch):
 
     monkeypatch.setattr(filters, "EXCLUIR_TITULOS", EXCLUIR_TITULOS_DEFECTO)
     monkeypatch.setattr(filters.titulo_excluido, "__defaults__", (EXCLUIR_TITULOS_DEFECTO,))
+
+
+class _SinRed:
+    """Sesión que falla como si no hubiera red: un test que olvide simular el geocodificador no sale a Internet."""
+
+    def get(self, *a, **k):
+        import requests
+        raise requests.ConnectionError("los tests no usan red")
+
+
+@pytest.fixture(autouse=True)
+def _geocodificador_sin_red(monkeypatch):
+    from jobbot.infra import geo
+
+    monkeypatch.setattr(geo.geocodificar, "__defaults__", (None, _SinRed()))
+    monkeypatch.setattr(geo, "_INTERVALO", 0)

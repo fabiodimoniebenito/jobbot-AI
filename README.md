@@ -1,6 +1,6 @@
 # jobbot: candidaturas semiautomáticas
 
-Guía paso a paso y comandos: [`docs/MANUAL.md`](docs/MANUAL.md). Decisiones de diseño y su porqué: [`DECISIONES.md`](DECISIONES.md). Plan de la web: [`docs/PLAN_WEB.md`](docs/PLAN_WEB.md).
+Guía paso a paso y comandos: [`docs/MANUAL.md`](docs/MANUAL.md). Decisiones de diseño y su porqué: [`DECISIONES.md`](DECISIONES.md). Plan de la web: [`docs/PLAN_WEB.md`](docs/PLAN_WEB.md) y, para la lista y el mapa, [`docs/PLAN-LISTA-RADAR.md`](docs/PLAN-LISTA-RADAR.md).
 
 Lee alertas de empleo de Gmail, puntúa cada oferta, descarta las que no encajan por nivel, prepara un CV (PDF) y
 una carta adaptados **sin inventar nada**, y te deja revisarlo todo antes de enviar.

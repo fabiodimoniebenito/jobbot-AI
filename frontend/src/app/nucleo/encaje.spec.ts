@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colorEncaje, nombreEstado, nota, salario } from './encaje';
+import { colorEncaje, fechaCorta, nivel, nombreEstado, nombrePais, nota, salario } from './encaje';
 
 describe('encaje', () => {
   it('usa la nota del modelo si existe y si no el encaje rápido', () => {
@@ -12,6 +12,17 @@ describe('encaje', () => {
     expect(colorEncaje(90)).toBe('#1b3e99');
     expect(colorEncaje(65)).toBe('#3f6fc2');
     expect(colorEncaje(null)).toBe('#8a97a6');
+  });
+
+  it('usa los mismos niveles que la API', () => {
+    expect([nivel(70), nivel(69), nivel(40), nivel(39), nivel(null)]).toEqual(['alto', 'medio', 'medio', 'bajo', 'bajo']);
+  });
+
+  it('nombra países y fechas en español', () => {
+    expect(nombrePais('es')).toBe('España');
+    expect(nombrePais(null)).toBe('Sin país');
+    expect(fechaCorta('2026-12-05')).toBe('5 dic');
+    expect(fechaCorta('basura')).toBeNull();
   });
 
   it('nombra los estados para personas', () => {

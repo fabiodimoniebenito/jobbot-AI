@@ -22,7 +22,7 @@ def base(monkeypatch, tmp_path):
 
 def test_sin_punto_y_coma_en_comentarios_sql():
     # _actualizar separa sentencias por ";": uno dentro de un comentario partiría una sentencia
-    for paso in db.MIGRACIONES:
+    for paso in filter(lambda p: isinstance(p, str), db.MIGRACIONES):
         for linea in paso.splitlines():
             assert ";" not in linea.partition("--")[2], linea
 

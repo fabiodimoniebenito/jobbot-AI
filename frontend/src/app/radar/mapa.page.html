@@ -13,30 +13,39 @@
     @if (error()) {
       <p class="rounded-md border border-peligro/30 px-3 py-2 text-sm text-peligro" role="alert">{{ error() }}</p>
     }
-    <app-filtros [filtros]="filtros()" [busquedas]="busquedas()" [estados]="estados()" (cambio)="cambiar($event)" />
+    <app-filtros [filtros]="filtros()" [busquedas]="busquedas()" [estados]="estados()" [ubicaciones]="ubicaciones()"
+                 (cambio)="url.cambiar($event)" (limpiar)="url.limpiar()" />
     <p class="text-xs text-grafito" aria-live="polite">
       {{ totalEnZona() }} en esta zona del mapa.
-      <a routerLink="/" queryParamsHandling="preserve" class="text-e3 underline">Ver todas en la lista</a>
+      <a routerLink="/ofertas" queryParamsHandling="preserve" class="text-e3 underline">Ver todas en la lista</a>
     </p>
   </aside>
 
   <!-- Mapa y ficha -->
   <section class="relative order-1 h-[60dvh] shrink-0 md:order-2 md:h-auto md:min-w-0 md:flex-1">
-    <app-mapa [margenDerecho]="oferta() ? 480 : 0" class="absolute inset-0" [ofertas]="enMapa()" [seleccion]="oferta()"
+    <app-mapa [margenDerecho]="oferta() ? 480 : 0" class="absolute inset-0" [puntos]="enMapa()" [seleccion]="oferta()"
               [teselas]="config()?.mapa_teselas ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'"
               [atribucion]="config()?.mapa_atribucion ?? '&copy; OpenStreetMap'"
-              (zona)="zona.set($event)" (elegir)="abrir($event)" />
+              (zona)="zona.set($event)" (elegir)="url.abrir($event)" />
+
+    @if (truncado()) {
+      <p class="absolute left-1/2 top-3 z-[500] -translate-x-1/2 rounded-lg border border-linea bg-white/95 px-3 py-2 text-xs shadow-sm backdrop-blur"
+         role="status">
+        Se ven las {{ enMapa().length }} de mejor encaje de {{ totalEnZona() }}. Acerca el mapa para ver todas.
+      </p>
+    }
 
     @if (remotas()) {
       <p class="absolute bottom-3 left-14 z-[500] rounded-lg border border-linea bg-white/95 px-3 py-2 text-xs shadow-sm backdrop-blur">
         {{ remotas() === 1 ? '1 oferta en remoto no sale' : remotas() + ' ofertas en remoto no salen' }} en el mapa.
-        <a routerLink="/" queryParamsHandling="preserve" class="text-e3 underline">Verlas en la lista</a>
+        <a routerLink="/ofertas" [queryParams]="{ remoto: 1, ciudad: null, hibrido: null, sin_ubicacion: null }"
+           queryParamsHandling="merge" class="text-e3 underline">Verlas en la lista</a>
       </p>
     }
 
     @if (oferta()) {
       <app-ficha class="fixed inset-0 z-[600] md:absolute md:inset-y-0 md:left-auto md:right-0 md:w-[30rem]"
-                 [id]="oferta()!" (cerrar)="cerrarFicha()" (cambio)="recargar()" />
+                 [id]="oferta()!" (cerrar)="url.cerrar()" (cambio)="recargar()" />
     }
   </section>
 </div>

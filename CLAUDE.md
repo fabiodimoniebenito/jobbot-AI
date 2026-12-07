@@ -38,7 +38,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - `domain/`: `cv.py` (`CV` = maestro; `adjacent_skills`, `main_skills`, `cv_for_tailor`, `valid_skills`, `valid_adjacent`,
   `compose_perfil` aceptan un `cv` opcional, D46), `cv_import.py` (`normalizar`: CV subido -> formato `cv_base.json` sin lo que no esté en el texto, D47),
   `filters.py` (`hard_reject`, `titulo_excluido`, `nivel_info`, `empresa_en_texto`), `encaje.py` (`encaje_rapido`: 0-100
-  sin modelo, colorea el radar), `links.py` (`job_id`, `extract_job_links`,
+  sin modelo, colorea el radar; `coincidencias`: competencias del CV en la oferta), `lugares.py` (`normalizar_ciudad`,
+  `ciudad_de_areas`, `pais_de`, `modalidad`, `ubicar`: ciudad, país y presencial/híbrido/remoto; alias en `ALIAS`, D54),
+  `links.py` (`job_id`, `extract_job_links`,
   `extract_job_cards`), `text.py` (`html_to_text`, `slug`, `huella`).
 - `llm/`: `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_TAILOR`) y `client.py`
   (`claude_json()` sobre `_llm_text()`, que elige Anthropic u Ollama).
@@ -48,7 +50,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `tareas.py` (tabla `tareas`: progreso de tareas largas), `cv_archivo.py` (texto de un CV subido: txt, PDF, DOCX; OCR con Tesseract si no hay texto, D49), `busquedas.py` (búsquedas del radar), `geo.py`
   (`geocodificar`: Nominatim ≤ 1 petición/s con caché en `geocache`), `fuentes/adzuna.py` (API oficial de Adzuna,
   `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`), `db.NoEncontrado` (la API lo devuelve como 404),
-  `storage.py` (`log`, `record_offer`, `ya_vista`, `ofertas`, `pendientes`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright).
+  `storage.py` (`log`, `record_offer`, `ya_vista`, `ofertas`, `pendientes`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta; `fila_oferta` rellena
+  ciudad/país/modalidad con `lugares.ubicar`; `Filtros` + `construir_filtro` son el **único** sitio donde los filtros
+  de la lista pasan a SQL, y los usan `listar`, `ubicaciones` y `consultar`, D54), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright).
 - `services/`: `pipeline.py` (`process_text`, `procesar_oferta`, `preparar`, `completar`), `cvs.py`
   (`importar`, `importar_archivo`, `convertir`: el modelo convierte, el usuario confirma), `rapido.py` (`adaptar`: CV + oferta
   sin guardar nada, D51), `acciones.py`
@@ -60,9 +64,10 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   es el nombre de su función (no renombrarlas sin regenerar el cliente). Sirve la interfaz compilada de `web/static/` y
   devuelve `index.html` en cualquier ruta que no sea `/api` (rutas de Angular).
 - `frontend/` (Angular 22, standalone, signals, Tailwind v4, Leaflet + markercluster 1.5): `nucleo/` (encaje y colores,
-  tareas con sondeo de `/api/tareas`, config), `ofertas/` (Ofertas en `/`, la vista principal: lista; `filtros.ts` lleva
-  los filtros a la URL y los comparte con el mapa, D53), `radar/` (`mapa.page` en `/mapa`, `mapa.component`,
-  `ficha.component`), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
+  tareas con sondeo de `/api/tareas`, config), `ofertas/` (Ofertas en `/ofertas`, la vista principal: lista
+  de 50 en 50 con "Cargar más"; `/` redirige ahí; `filtros.ts` pasa los filtros de la URL a la API y vuelta y
+  `filtros.service.ts` es lo único que escribe la URL; la lista y el mapa los comparten, D53, D54), `radar/` (`mapa.page` en `/mapa`, que pide
+  `/api/ofertas/puntos`; `mapa.component`, lo único que carga Leaflet y su `leaflet.css`, D57; `ficha.component`), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
   `busquedas/` (`/herramientas/busquedas`) y `rapido/` (`/herramientas/rapido`, adaptación rápida).
   `src/app/api/` es generado: no editarlo a mano. Colores y fuente en `src/styles.css` (`@theme`, D41).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
@@ -87,10 +92,14 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - **Tarjetas y enlaces**: `extract_job_cards()` corta el HTML del correo desde el primer enlace de cada oferta hasta el de la
   siguiente (fallo nº 1: el modelo mezclaba empresas al ver todas juntas). No fiarse del enlace que devuelve el modelo.
 - **Esquema**: `db.MIGRACIONES` es una lista de pasos; `user_version` dice cuántos se aplicaron. Para cambiar el esquema
-  se añade un paso al final, nunca se edita uno existente.
+  se añade un paso al final, nunca se edita uno existente. Un paso puede ser una función de Python (`paso(con)`) para
+  rellenar datos; corre en la misma transacción, tras la copia a `data/copias/`.
 - **Esquema v3** (base de la web, `docs/PLAN_WEB.md`): `ofertas` lleva `fuente` (`gmail`, `manual`…; `NULL` en las
   anteriores), `id_externo`, ubicación, salario, `encaje_rapido`, `analizada`, `cv_id`; tablas `cvs`, `busquedas`,
-  `geocache`, `tareas`. Ningún comentario SQL de `MIGRACIONES` puede llevar `;` (se separan sentencias por `;`; hay test).
+  `geocache`, `tareas`. **v4-v5** (D54): `modalidad` (presencial/hibrido/remoto; `remoto` se mantiene a juego),
+  `encaje_competencias` (JSON), índices de ciudad, encaje y `publicada`, y relleno de ciudad/país/modalidad de las
+  ofertas anteriores. "El encaje" es `COALESCE(puntuacion, encaje_rapido)` (`storage.ENCAJE`) en filtro, orden y
+  contadores; niveles en `storage.NIVELES` (alto ≥ 70, medio 40-69, bajo < 40). Ningún comentario SQL de `MIGRACIONES` puede llevar `;` (se separan sentencias por `;`; hay test).
 - **Base**: tabla `ofertas` (clave `huella` = sha1 de empresa|puesto|url, `domain.text.huella`; los pendientes son
   `estado = 'pendiente'` con `pdf`) y tabla `vistas`. `upsert_oferta()` conserva la fecha de alta y no pisa un campo
   con un valor vacío.
@@ -102,6 +111,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - **Radar**: búsqueda → Adzuna → dedup por `(fuente, id_externo)` y huella (URL sin query) → `hard_reject` →
   `encaje_rapido` → estado `nueva` (o `descartada`), guardadas en lote (`storage.guardar_lote`, sin `registro.csv`).
   El modelo solo entra con "Analizar" (`pipeline.analizar`) y "Preparar".
+- **Ubicar** (D56): `radar.ubicar` agrupa las ofertas sin coordenadas por (ciudad, país) (`storage.lugares_sin_coordenadas`,
+  `poner_coordenadas_lugar`) y geocodifica una vez por grupo con caché. La web lo encadena (`app._y_ubicar`, misma tarea)
+  tras una búsqueda, un scan, una oferta pegada o una descripción completada; una sola pasada a la vez (`en_curso`).
 - **Review**: relee `carta.txt` de la carpeta del borrador; lo que ves es lo que se envía.
 
 ## Convenciones y trampas
@@ -113,7 +125,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   origen (arranque, consulta…): una carga correcta no debe borrar el error de otra.
 - **No editar `data/jobbot.db` a mano** ni borrar filas sin preguntar: es la única copia de los datos. Las transacciones
   evitan que dos procesos se pisen, pero una limpieza manual se hace con `scan` parado y tras copiar la base.
-- Los tests nunca tocan la base real: parchean `db.DB_FILE` con una ruta temporal. Tampoco usan red: Adzuna, Nominatim
+- Los tests nunca tocan la base real: parchean `db.DB_FILE` con una ruta temporal. Tampoco usan red (`conftest.py` deja el
+  geocodificador sin red por defecto): Adzuna, Nominatim
   y el modelo se simulan (`tests/test_fuentes.py`, `test_radar.py`, `test_api.py`). `conftest.py` fija la lista de
   exclusiones por defecto (no la del `.env`).
 - El CV solo puede variar por oferta en el orden de competencias y en `perfil_cierre` (última frase del perfil, validada por

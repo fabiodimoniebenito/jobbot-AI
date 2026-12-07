@@ -1,18 +1,18 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { Api } from '../api/api';
-import { contarEstados, listarBusquedas, listarOfertas } from '../api/functions';
-import { Busqueda, OfertaResumen } from '../api/models';
-import { colorEncaje, nombreEstado, nota, salario } from '../nucleo/encaje';
+import { contarEstados, contarUbicaciones, listarBusquedas, listarOfertas } from '../api/functions';
+import { Busqueda, OfertaResumen, Ubicaciones } from '../api/models';
+import { colorEncaje, fechaCorta, lugarOferta, nombreEstado, nota, salario } from '../nucleo/encaje';
 import { mensajeError } from '../nucleo/tareas.service';
 import { FichaComponent } from '../radar/ficha.component';
 import { BuscarNuevasComponent } from './buscar-nuevas.component';
-import { Filtros, aParams, leerFiltros, mismosFiltros, paraApi } from './filtros';
+import { Filtros, paraApi } from './filtros';
 import { FiltrosComponent } from './filtros.component';
+import { FiltrosService } from './filtros.service';
 
-/** Cuántas ofertas trae la lista de una vez (la paginación llega en R2). */
-const LIMITE = 100;
+/** Ofertas por página ("Cargar más" pide las siguientes). */
+export const POR_PAGINA = 50;
 
 /** Ofertas (vista principal, D53): todas las que cumplen los filtros, con o sin posición en el mapa. */
 @Component({
@@ -23,79 +23,97 @@ const LIMITE = 100;
 })
 export class OfertasPage {
   private api = inject(Api);
-  private router = inject(Router);
-  private route = inject(ActivatedRoute);
+  protected url = inject(FiltrosService);
 
-  private params = toSignal(this.route.queryParams, { initialValue: this.route.snapshot.queryParams });
-  /** Solo cambia si cambia algún filtro (abrir una ficha no recarga la lista). */
-  protected filtros = computed(() => leerFiltros(this.params()), { equal: mismosFiltros });
-  /** ?oferta=<id>: la ficha abierta. */
-  protected oferta = computed(() => (this.params()['oferta'] as string | undefined) || null);
+  protected filtros = this.url.filtros;
+  protected oferta = this.url.oferta;
 
   protected busquedas = signal<Busqueda[]>([]);
   protected estados = signal<Record<string, number>>({});
+  protected ubicaciones = signal<Ubicaciones | null>(null);
   protected ofertas = signal<OfertaResumen[]>([]);
   protected total = signal(0);
   protected cargando = signal(true);
-  protected error = signal<string | null>(null);
+  protected cargandoMas = signal(false);
+  protected hayMas = computed(() => this.ofertas().length < this.total());
+  // un error por origen: una carga correcta no borra el fallo de otra
+  private errorInicio = signal<string | null>(null);
+  private errorCarga = signal<string | null>(null);
+  private errorMas = signal<string | null>(null);
+  protected error = computed(() => this.errorInicio() ?? this.errorCarga() ?? this.errorMas());
+
+  /** Número de la última consulta: la respuesta de una anterior (otros filtros) se descarta. */
+  private peticion = 0;
 
   protected readonly nota = nota;
   protected readonly color = colorEncaje;
   protected readonly nombreEstado = nombreEstado;
   protected readonly salario = salario;
-
-  private espera?: ReturnType<typeof setTimeout>;
+  protected readonly fecha = fechaCorta;
+  protected readonly lugar = lugarOferta;
 
   constructor() {
-    // un cambio de filtro recarga, con una pequeña espera para no llamar en cada tecla
-    effect(() => {
-      const f = this.filtros();
-      clearTimeout(this.espera);
-      this.espera = setTimeout(() => this.cargar(f), 250);
-    });
+    // el buscador ya espera a que se deje de teclear; aquí cada cambio de filtro recarga desde la primera página
+    effect(() => this.cargar(this.filtros()));
     this.api.invoke(listarBusquedas).then(
       (b) => this.busquedas.set(b),
-      (e) => this.error.set(`No llego a la API: ${mensajeError(e)}. ¿Está arrancado "py jobbot.py web"?`),
+      (e) => this.errorInicio.set(`No llego a la API: ${mensajeError(e)}. ¿Está arrancado "py jobbot.py web"?`),
     );
   }
 
   private async cargar(f: Filtros) {
+    const mia = ++this.peticion;
+    const filtros = paraApi(f);
+    this.cargando.set(true);
+    this.errorMas.set(null);
     try {
-      const [pagina, estados] = await Promise.all([
-        this.api.invoke(listarOfertas, { ...paraApi(f), orden: 'encaje', limite: LIMITE }),
+      const [pagina, ubicaciones, estados] = await Promise.all([
+        this.api.invoke(listarOfertas, { ...filtros, orden: f.orden, limite: POR_PAGINA }),
+        this.api.invoke(contarUbicaciones, filtros),
         this.api.invoke(contarEstados),
       ]);
+      if (mia !== this.peticion) return;
       this.ofertas.set(pagina.elementos);
       this.total.set(pagina.total);
+      this.ubicaciones.set(ubicaciones);
       this.estados.set(estados);
-      this.error.set(null);
+      this.errorCarga.set(null);
     } catch (e) {
-      this.error.set(mensajeError(e));
+      if (mia !== this.peticion) return;
+      this.errorCarga.set(mensajeError(e));
     } finally {
-      this.cargando.set(false);
+      if (mia === this.peticion) this.cargando.set(false);
+    }
+  }
+
+  protected async cargarMas() {
+    // durante una recarga la lista es la de antes: el desplazamiento saldría mal
+    if (this.cargando() || this.cargandoMas()) return;
+    const mia = this.peticion; // si cambian los filtros mientras tanto, estas ofertas ya no valen
+    const f = this.filtros();
+    this.cargandoMas.set(true);
+    try {
+      const pagina = await this.api.invoke(listarOfertas, {
+        ...paraApi(f),
+        orden: f.orden,
+        limite: POR_PAGINA,
+        desplazamiento: this.ofertas().length,
+      });
+      if (mia !== this.peticion) return;
+      const vistas = new Set(this.ofertas().map((o) => o.huella));
+      this.ofertas.update((l) => [...l, ...pagina.elementos.filter((o) => !vistas.has(o.huella))]);
+      this.total.set(pagina.total);
+      this.errorMas.set(null);
+    } catch (e) {
+      if (mia !== this.peticion) return;
+      this.errorMas.set(`No pude cargar más ofertas: ${mensajeError(e)}`);
+    } finally {
+      this.cargandoMas.set(false);
     }
   }
 
   protected recargar() {
     this.cargar(this.filtros());
-  }
-
-  /** Los filtros se reemplazan en el historial; abrir una ficha sí deja entrada (el botón Atrás la cierra). */
-  protected cambiar(c: Partial<Filtros>) {
-    this.router.navigate([], { queryParams: aParams(c), queryParamsHandling: 'merge', replaceUrl: true });
-  }
-
-  protected abrir(id: string) {
-    this.router.navigate([], { queryParams: { oferta: id }, queryParamsHandling: 'merge' });
-  }
-
-  protected cerrarFicha() {
-    this.router.navigate([], { queryParams: { oferta: null }, queryParamsHandling: 'merge' });
-  }
-
-  protected lugar(o: OfertaResumen): string {
-    if (o.remoto) return 'En remoto';
-    return o.ciudad || o.ubicacion || 'Sin ubicación';
   }
 
   protected enMapa(o: OfertaResumen): boolean {

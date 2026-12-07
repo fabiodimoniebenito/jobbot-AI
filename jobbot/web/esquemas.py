@@ -18,6 +18,7 @@ class OfertaResumen(BaseModel):
     lat: float | None = None
     lon: float | None = None
     remoto: bool | None = None
+    modalidad: Literal["presencial", "hibrido", "remoto"] | None = None
     url: str
     estado: str
     puntuacion: int | None = None
@@ -29,6 +30,8 @@ class OfertaResumen(BaseModel):
     salario_min: float | None = None
     salario_max: float | None = None
     publicada: str | None = None
+    encaje_competencias: list[str] = []  # competencias del CV que vio el encaje rápido (D54)
+    huecos: list[str] = []  # lo que pide la oferta y el CV no tiene (solo tras preparar)
     tiene_borrador: bool
 
 
@@ -36,7 +39,6 @@ class OfertaDetalle(OfertaResumen):
     motivo: str
     detalle: str
     descripcion: str | None = None
-    huecos: list[str]
     avisos: list[str]
     carta: str | None = None
     email_contacto: str | None = None
@@ -52,6 +54,43 @@ class OfertaDetalle(OfertaResumen):
 class PaginaOfertas(BaseModel):
     total: int
     elementos: list[OfertaResumen]
+
+
+class CiudadContada(BaseModel):
+    ciudad: str
+    pais: str | None = None
+    n: int
+
+
+class PaisContado(BaseModel):
+    pais: str
+    n: int
+
+
+class Punto(BaseModel):
+    """Una oferta en el mapa: lo justo para pintarla; la ficha se pide aparte (D57)."""
+    id: str
+    lat: float
+    lon: float
+    encaje: int
+    nivel: Literal["alto", "medio", "bajo"]
+    titulo: str
+
+
+class Puntos(BaseModel):
+    puntos: list[Punto]
+    total: int
+    truncado: bool  # hay más que el tope: se enseñan las de mejor encaje
+
+
+class Ubicaciones(BaseModel):
+    """Botones de ubicación de la lista: cada número es lo que sale al pulsar solo ese botón (D54)."""
+    total: int
+    ciudades: list[CiudadContada]
+    paises: list[PaisContado]
+    remoto: int
+    hibrido: int
+    sin_ubicacion: int
 
 
 class OfertaNueva(BaseModel):

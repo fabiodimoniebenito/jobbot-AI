@@ -1,6 +1,8 @@
 """Radar: ejecuta las búsquedas en las fuentes, puntúa con el encaje rápido (sin modelo, D25) y guarda lo nuevo."""
+import threading
+
 from jobbot.domain.cv import CV
-from jobbot.domain.encaje import encaje_rapido
+from jobbot.domain.encaje import coincidencias, encaje_rapido
 from jobbot.domain.filters import hard_reject, nivel_info
 from jobbot.infra import busquedas, cvs, geo, storage
 from jobbot.infra.fuentes import adzuna
@@ -40,6 +42,7 @@ def ejecutar_busqueda(busqueda_id: int, informar=_nada, sesion=None) -> dict:
         vistas.add(clave)
         o.update(busqueda_id=b["id"], analizada=0, info=nivel_info(o.get("descripcion")))
         o["encaje_rapido"], razones = encaje_rapido(o, cv)
+        o["encaje_competencias"] = coincidencias(o, cv)
         if motivo := hard_reject(o):
             descartadas += 1
             filas.append(("descartada", o, motivo))
@@ -68,14 +71,32 @@ def ejecutar_activas(informar=_nada, sesion=None) -> list[dict]:
     return resultados
 
 
-def ubicar(limite: int = 50, informar=_nada, sesion=None) -> dict:
-    """Pone en el mapa las ofertas que solo traen la ubicación en texto (Gmail, pegadas), con caché por ciudad."""
-    pendientes = storage.sin_coordenadas(limite)
-    ubicadas = 0
-    for i, o in enumerate(pendientes):
-        kw = {"sesion": sesion} if sesion else {}
-        if coords := geo.geocodificar(o["ciudad"] or o["ubicacion"], o["pais"], **kw):
-            storage.poner_coordenadas(o["huella"], *coords)
-            ubicadas += 1
-        informar(progreso=int(100 * (i + 1) / len(pendientes)))
-    return {"revisadas": len(pendientes), "ubicadas": ubicadas}
+# una sola pasada de `ubicar` a la vez; si piden otra mientras tanto, la que corre da otra vuelta al terminar
+_ubicando = threading.Lock()
+_otra_vuelta = threading.Event()
+
+
+def ubicar(informar=_nada, sesion=None) -> dict:
+    """Pone en el mapa las ofertas que solo traen la ubicación en texto (Gmail, pegadas, radar sin coordenadas).
+    Una consulta por (ciudad, país), con caché: lo ya buscado (también lo no encontrado) no vuelve a la red."""
+    kw = {"sesion": sesion} if sesion else {}
+    revisadas = ubicadas = 0
+    probados: set[tuple] = set()  # lo que no se encontró sigue sin coordenadas: no se repite en esta pasada
+    _otra_vuelta.set()
+    while _otra_vuelta.is_set():
+        if not _ubicando.acquire(blocking=False):
+            return {"revisadas": 0, "ubicadas": 0, "en_curso": True}  # la que ya corre se encarga
+        try:
+            while _otra_vuelta.is_set():
+                _otra_vuelta.clear()
+                grupos = [g for g in storage.lugares_sin_coordenadas() if (g["lugar"], g["pais"]) not in probados]
+                for i, g in enumerate(grupos):
+                    probados.add((g["lugar"], g["pais"]))
+                    revisadas += g["n"]
+                    if coords := geo.geocodificar(g["lugar"], g["pais"], **kw):
+                        ubicadas += storage.poner_coordenadas_lugar(g["lugar"], g["pais"], *coords)
+                    informar(f'{g["lugar"]}: {"situada" if coords else "no encontrada"} ({g["n"]})',
+                             progreso=int(100 * (i + 1) / len(grupos)))
+        finally:
+            _ubicando.release()
+    return {"revisadas": revisadas, "ubicadas": ubicadas}
