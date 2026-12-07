@@ -20,9 +20,9 @@ from pathlib import Path
 
 from jobbot.config import CV_FILE, DB_FILE, LOG_FILE, MASTER_CV, OFFERS_HTML
 from jobbot.domain.cv import CV
-from jobbot.infra import busquedas
+from jobbot.infra import busquedas, empresas
 from jobbot.infra.cvs import sincronizar_maestro
-from jobbot.infra.fuentes import adzuna
+from jobbot.infra.fuentes import adzuna, ats, jooble
 from jobbot.infra.gmail import scan_gmail
 from jobbot.infra.master_cv import sync_cv
 from jobbot.infra.migracion import MigracionError, falta_migrar, migrar
@@ -49,14 +49,30 @@ def _radar(args):
             estado = "activa" if b["activa"] else "pausada"
             print(f'{b["id"]:>3}  {b["nombre"]}  ({b["palabras"]}; {b["lugar"] or "-"}, {b["pais"]}; {estado}; '
                   f'última: {b["ultima_ejecucion"] or "nunca"})')
+        for e in empresas.listar():
+            print(f'  E{e["id"]:<3} {e["nombre"]}  ({e["ats"]}: {e["token"]}; {"activa" if e["activa"] else "pausada"}; '
+                  f'última: {e["ultima_ejecucion"] or "nunca"})')
+        return
+    if args.empresa:
+        try:  # URL que no es de ninguna plataforma conocida, o empresa ya en la lista
+            plataforma, token = ats.detectar(args.empresa)
+            i = empresas.crear({"nombre": args.nombre or ats.nombre_sugerido(plataforma, token), "ats": plataforma,
+                                "token": token})
+        except ValueError as ex:
+            sys.exit(str(ex))
+        print(f"Empresa {i} añadida ({plataforma}: {token}). "
+              "Se consultará al ejecutar py jobbot.py radar (con tus búsquedas activas).")
         return
     if args.nueva:
         if not args.palabras:
             sys.exit("Indica --palabras para la búsqueda.")
-        if args.pais.lower() not in adzuna.PAISES:
-            sys.exit(f"Adzuna no cubre '{args.pais}'. Países: {', '.join(sorted(adzuna.PAISES))}.")
-        i = busquedas.crear({"nombre": args.nueva, "palabras": args.palabras, "pais": args.pais.lower(),
-                             "lugar": args.lugar, "radio_km": args.radio, "remoto": args.remoto})
+        pais = args.pais.lower()
+        cubren = {"adzuna": pais in adzuna.PAISES, "jooble": jooble.configurada(pais)}
+        if not any(cubren[f] for f in args.fuentes):
+            sys.exit(f"Ninguna fuente elegida cubre '{pais}': Adzuna cubre {', '.join(sorted(adzuna.PAISES))}; "
+                     f"Jooble, los países con clave en JOOBLE_CLAVES ({', '.join(jooble.paises()) or 'ninguno'}).")
+        i = busquedas.crear({"nombre": args.nueva, "palabras": args.palabras, "pais": pais, "lugar": args.lugar,
+                             "radio_km": args.radio, "remoto": args.remoto, "fuentes": args.fuentes})
         print(f"Búsqueda {i} creada. Ejecútala con: py jobbot.py radar")
         return
     if args.ubicar:
@@ -89,10 +105,15 @@ def main():
     ra.add_argument("--lista", action="store_true", help="muestra las búsquedas")
     ra.add_argument("--nueva", metavar="NOMBRE", help="crea una búsqueda (con --palabras, --pais...)")
     ra.add_argument("--palabras", help='p. ej. "java junior"')
-    ra.add_argument("--pais", default="es", help="código de país de Adzuna (es, ch, gb...; no hay Irlanda)")
+    ra.add_argument("--pais", default="es", help="código de país (es, ch, gb...; Adzuna no tiene Irlanda, Jooble sí)")
+    ra.add_argument("--fuentes", nargs="+", choices=["adzuna", "jooble"], default=["adzuna"],
+                    help="de dónde traer las ofertas (por defecto adzuna)")
     ra.add_argument("--lugar", help="ciudad o región")
     ra.add_argument("--radio", type=int, help="km alrededor del lugar")
     ra.add_argument("--remoto", action="store_true", help="solo ofertas en remoto")
+    ra.add_argument("--empresa", metavar="URL",
+                    help="vigila la página de empleo de una empresa (Greenhouse, Lever, Ashby o Personio)")
+    ra.add_argument("--nombre", help="nombre de la empresa (con --empresa; si no, sale de la URL)")
     ra.add_argument("--ubicar", action="store_true", help="pone en el mapa las ofertas que solo traen ciudad en texto")
     we = sub.add_parser("web", help="arranca la API (y la interfaz cuando exista)")
     we.add_argument("--puerto", type=int, default=8000)

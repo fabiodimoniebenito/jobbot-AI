@@ -10,5 +10,6 @@ export interface ConfigWeb {
   mapa_atribucion: string;
   mapa_teselas: string;
   paises_adzuna: Array<string>;
+  paises_jooble: Array<string>;
   proveedor_modelo: string;
 }

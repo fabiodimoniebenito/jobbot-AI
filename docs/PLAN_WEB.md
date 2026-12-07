@@ -78,9 +78,12 @@ Lo técnico sale de los scripts, las peticiones de red y las cookies de la pági
 ### 2.1 Radar
 - El usuario crea **búsquedas** ("Backend junior · Madrid · 30 km", "Java · Zúrich", "Remoto · España"). Cada búsqueda
   trae ofertas de las fuentes activas y las pinta en el mapa.
-- **Mapa:** marcadores agrupados por zona (al acercar se separan), color según el encaje (verde/ámbar/gris), filtro por
-  búsqueda, estado, puntuación y fecha. Un clic abre la ficha en un panel lateral sin salir del mapa.
-- **Remoto:** las ofertas sin lugar fijo no van al mapa; aparecen en una franja "Remoto" junto a él.
+- **Ofertas (vista principal, D53):** lista de **todas** las ofertas que cumplen los filtros (también las remotas y las
+  que no tienen coordenadas, como las de Gmail), ordenada por encaje o por fecha. Un clic abre la ficha en un panel
+  lateral.
+- **Mapa (vista secundaria):** los mismos filtros (van en la URL y se comparten entre las dos vistas). Marcadores
+  agrupados por zona (al acercar se separan), color según el encaje (verde/ámbar/gris) y la misma ficha lateral.
+- **Remoto:** las ofertas sin lugar fijo no van al mapa; salen en la lista y el mapa avisa de cuántas hay.
 - **Contadores** por zona y por búsqueda (como el "329 / 1.317" de Jobzen, pero con ofertas reales nuestras).
 - **Actualizar:** botón "Buscar nuevas" y, si el usuario quiere, una vez al día.
 
@@ -219,6 +222,9 @@ Datos de noviembre-diciembre 2026; los planes gratuitos cambian, comprobar antes
 | **W1** | API FastAPI base (ofertas, ficha, acciones, tareas) + **conector Adzuna**, `busquedas`, encaje rápido y `geocache` | Una búsqueda trae ofertas con coordenadas a la base **Hecho** (rama `feat/w1-api-radar`, D36-D40) |
 | **W2** | Angular: **Radar** (mapa, agrupación, remotas, lista) y **Ficha** con Analizar/Preparar | Usas el radar en vez de `scan` + `review` **Hecho** (rama `feat/w2-interfaz-radar`, D41-D45) |
 | **W3** | **CVs:** subir (texto, PDF, OCR/visión), revisar y confirmar, varios CVs, elegir CV al preparar, adaptación rápida | Preparas una oferta con un CV que no es el maestro **Hecho** (rama `feat/w3-cvs`, D46-D51) |
+| **R** | **Rediseño funcional** (D53). R1 hecha; R2-R5 los sustituyen M1-M5 de [`PLAN-LISTA-RADAR.md`](PLAN-LISTA-RADAR.md) (D54): Ofertas (lista) como vista principal y Mapa como secundaria, filtros en la URL compartidos, ficha lateral en las dos; Búsquedas y Adaptación rápida dentro de Herramientas. Fases R1 (estructura y navegación), R2 (lista: todas las ofertas, filtros por ubicación y nivel de encaje, paginación), R3 (mapa sin lista lateral), R4 (ficha y Herramientas), R5 (tests y docs). Se mantiene el estilo visual actual | Encuentras y abres cualquier oferta desde la lista sin mover el mapa (rama `feat/rediseno-lista`) |
+| **M** | Plan [`PLAN-LISTA-RADAR.md`](PLAN-LISTA-RADAR.md): M1 ubicación normalizada y filtros en la API y M2 lista en Angular (**hechos**, D54), M3 geocodificación (**hecha**, D56), M4 mapa con `/puntos` (**hecha**, D57), M5 enlaces lista↔mapa y e2e (**hecha**, D58) | Usas jobbot desde la lista; el mapa es un extra |
+| **F** | **Más fuentes** (D55): F1 repetidas entre fuentes y varias fuentes por búsqueda y F2 **Jooble** (cubre Irlanda) (**hechas**, D59), F3 páginas de empleo de empresas: Greenhouse, Lever, Ashby y Personio (**hecha**, D61) | Una búsqueda trae ofertas de Adzuna y Jooble sin repetirlas |
 | **W4** | Herramientas (Gmail como fuente), Primeros pasos, Ajustes, i18n ES/EN | Alguien sin tocar `.env` lo configura desde el navegador |
 | **W5** | Docker, login, modo demo; demo en Render y tu instancia en Railway | Enlace de demo en el README y en tu CV |
 | **W6** | Multiusuario e instalador para Windows, solo si hay interés | — |

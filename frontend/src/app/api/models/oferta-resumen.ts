@@ -6,15 +6,18 @@ export interface OfertaResumen {
   busqueda_id?: (number | null);
   ciudad?: (string | null);
   empresa: string;
+  encaje_competencias?: Array<string>;
   encaje_rapido?: (number | null);
   estado: string;
   fecha: string;
   fuente?: (string | null);
+  huecos?: Array<string>;
   huella: string;
   id: string;
   info?: (string | null);
   lat?: (number | null);
   lon?: (number | null);
+  modalidad?: ('presencial' | 'hibrido' | 'remoto' | null);
   pais?: (string | null);
   publicada?: (string | null);
   puesto: string;

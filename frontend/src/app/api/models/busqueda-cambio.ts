@@ -4,7 +4,7 @@
 export interface BusquedaCambio {
   activa?: (boolean | null);
   cv_id?: (number | null);
-  fuentes?: (Array<'adzuna'> | null);
+  fuentes?: (Array<'adzuna' | 'jooble'> | null);
   lugar?: (string | null);
   nombre?: (string | null);
   pais?: (string | null);

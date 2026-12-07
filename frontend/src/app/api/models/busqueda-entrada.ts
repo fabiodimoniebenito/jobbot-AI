@@ -4,7 +4,7 @@
 export interface BusquedaEntrada {
   activa?: boolean;
   cv_id?: (number | null);
-  fuentes?: Array<'adzuna'>;
+  fuentes?: Array<'adzuna' | 'jooble'>;
   lugar?: (string | null);
   nombre: string;
   pais?: string;

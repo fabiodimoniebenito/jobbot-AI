@@ -45,91 +45,9 @@
     "/api/ofertas": {
       "get": {
         "summary": "Listar Ofertas",
-        "description": "`activas=true`: sin descartadas ni enviadas (la vista por defecto del radar).",
+        "description": "`activas=true`: sin descartadas ni enviadas (la vista por defecto). `ciudad` y `pais` se pueden repetir.\n`orden=fecha`: por fecha de publicación (si falta, la de alta).",
         "operationId": "listar_ofertas",
         "parameters": [
-          {
-            "name": "estado",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Estado"
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Q"
-            }
-          },
-          {
-            "name": "min_encaje",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "maximum": 100,
-                  "minimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Min Encaje"
-            }
-          },
-          {
-            "name": "fuente",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Fuente"
-            }
-          },
-          {
-            "name": "busqueda_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Busqueda Id"
-            }
-          },
           {
             "name": "bbox",
             "in": "query",
@@ -183,6 +101,155 @@
             }
           },
           {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          },
+          {
+            "name": "activas",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Activas"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "encaje",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "alto",
+                  "medio",
+                  "bajo"
+                ],
+                "type": "string"
+              },
+              "description": "alto ≥ 70, medio 40-69, bajo < 40",
+              "default": [],
+              "title": "Encaje"
+            },
+            "description": "alto ≥ 70, medio 40-69, bajo < 40"
+          },
+          {
+            "name": "min_encaje",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Encaje"
+            }
+          },
+          {
+            "name": "fuente",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fuente"
+            }
+          },
+          {
+            "name": "busqueda_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Busqueda Id"
+            }
+          },
+          {
+            "name": "ciudad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Ciudad"
+            }
+          },
+          {
+            "name": "pais",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Pais"
+            }
+          },
+          {
+            "name": "sin_ubicacion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Sin Ubicacion"
+            }
+          },
+          {
             "name": "remoto",
             "in": "query",
             "required": false,
@@ -195,7 +262,19 @@
                   "type": "null"
                 }
               ],
+              "description": "true: suma las remotas a las ciudades; false: las quita",
               "title": "Remoto"
+            },
+            "description": "true: suma las remotas a las ciudades; false: las quita"
+          },
+          {
+            "name": "hibrido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Hibrido"
             }
           },
           {
@@ -212,16 +291,6 @@
                 }
               ],
               "title": "En Mapa"
-            }
-          },
-          {
-            "name": "activas",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Activas"
             }
           }
         ],
@@ -269,6 +338,472 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ofertas/puntos": {
+      "get": {
+        "summary": "Puntos Ofertas",
+        "description": "Solo para el mapa: las ofertas con posición de la zona visible, con los mismos filtros que la lista. Como mucho\n2000 (las de mejor encaje); `truncado` avisa de que hay más.",
+        "operationId": "puntos_ofertas",
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "oeste,sur,este,norte",
+              "title": "Bbox"
+            },
+            "description": "oeste,sur,este,norte"
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          },
+          {
+            "name": "activas",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Activas"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "encaje",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "alto",
+                  "medio",
+                  "bajo"
+                ],
+                "type": "string"
+              },
+              "description": "alto ≥ 70, medio 40-69, bajo < 40",
+              "default": [],
+              "title": "Encaje"
+            },
+            "description": "alto ≥ 70, medio 40-69, bajo < 40"
+          },
+          {
+            "name": "min_encaje",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Encaje"
+            }
+          },
+          {
+            "name": "fuente",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fuente"
+            }
+          },
+          {
+            "name": "busqueda_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Busqueda Id"
+            }
+          },
+          {
+            "name": "ciudad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Ciudad"
+            }
+          },
+          {
+            "name": "pais",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Pais"
+            }
+          },
+          {
+            "name": "sin_ubicacion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Sin Ubicacion"
+            }
+          },
+          {
+            "name": "remoto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true: suma las remotas a las ciudades; false: las quita",
+              "title": "Remoto"
+            },
+            "description": "true: suma las remotas a las ciudades; false: las quita"
+          },
+          {
+            "name": "hibrido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Hibrido"
+            }
+          },
+          {
+            "name": "en_mapa",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "En Mapa"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Puntos"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ofertas/ubicaciones": {
+      "get": {
+        "summary": "Contar Ubicaciones",
+        "description": "Botones de ubicación con su número, con los mismos filtros que la lista salvo los de ubicación (que se\nignoran: ciudad, pais, sin_ubicacion, remoto e hibrido).",
+        "operationId": "contar_ubicaciones",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          },
+          {
+            "name": "activas",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Activas"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "encaje",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "alto",
+                  "medio",
+                  "bajo"
+                ],
+                "type": "string"
+              },
+              "description": "alto ≥ 70, medio 40-69, bajo < 40",
+              "default": [],
+              "title": "Encaje"
+            },
+            "description": "alto ≥ 70, medio 40-69, bajo < 40"
+          },
+          {
+            "name": "min_encaje",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Encaje"
+            }
+          },
+          {
+            "name": "fuente",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fuente"
+            }
+          },
+          {
+            "name": "busqueda_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Busqueda Id"
+            }
+          },
+          {
+            "name": "ciudad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Ciudad"
+            }
+          },
+          {
+            "name": "pais",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Pais"
+            }
+          },
+          {
+            "name": "sin_ubicacion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Sin Ubicacion"
+            }
+          },
+          {
+            "name": "remoto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true: suma las remotas a las ciudades; false: las quita",
+              "title": "Remoto"
+            },
+            "description": "true: suma las remotas a las ciudades; false: las quita"
+          },
+          {
+            "name": "hibrido",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Hibrido"
+            }
+          },
+          {
+            "name": "en_mapa",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "En Mapa"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ubicaciones"
                 }
               }
             }
@@ -864,6 +1399,183 @@
             "schema": {
               "type": "integer",
               "title": "Busqueda Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/empresas": {
+      "get": {
+        "summary": "Listar Empresas",
+        "operationId": "listar_empresas",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Empresa"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Empresas"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Crear Empresa",
+        "description": "La plataforma y el identificador salen de la URL; el nombre, si no se da, del identificador.",
+        "operationId": "crear_empresa",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmpresaEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empresa"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/empresas/{empresa_id}": {
+      "patch": {
+        "summary": "Cambiar Empresa",
+        "operationId": "cambiar_empresa",
+        "parameters": [
+          {
+            "name": "empresa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Empresa Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmpresaCambio"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empresa"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Borrar Empresa",
+        "operationId": "borrar_empresa",
+        "parameters": [
+          {
+            "name": "empresa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Empresa Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/empresas/{empresa_id}/ejecutar": {
+      "post": {
+        "summary": "Ejecutar Empresa",
+        "operationId": "ejecutar_empresa",
+        "parameters": [
+          {
+            "name": "empresa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Empresa Id"
             }
           }
         ],
@@ -1624,9 +2336,13 @@
           "fuentes": {
             "items": {
               "type": "string",
-              "const": "adzuna"
+              "enum": [
+                "adzuna",
+                "jooble"
+              ]
             },
             "type": "array",
+            "minItems": 1,
             "title": "Fuentes",
             "default": [
               "adzuna"
@@ -1757,9 +2473,13 @@
               {
                 "items": {
                   "type": "string",
-                  "const": "adzuna"
+                  "enum": [
+                    "adzuna",
+                    "jooble"
+                  ]
                 },
-                "type": "array"
+                "type": "array",
+                "minItems": 1
               },
               {
                 "type": "null"
@@ -1845,9 +2565,13 @@
           "fuentes": {
             "items": {
               "type": "string",
-              "const": "adzuna"
+              "enum": [
+                "adzuna",
+                "jooble"
+              ]
             },
             "type": "array",
+            "minItems": 1,
             "title": "Fuentes",
             "default": [
               "adzuna"
@@ -1909,6 +2633,35 @@
         ],
         "title": "Carta"
       },
+      "CiudadContada": {
+        "properties": {
+          "ciudad": {
+            "type": "string",
+            "title": "Ciudad"
+          },
+          "pais": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pais"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ciudad",
+          "n"
+        ],
+        "title": "CiudadContada"
+      },
       "ConfigWeb": {
         "properties": {
           "mapa_teselas": {
@@ -1933,6 +2686,13 @@
             },
             "type": "array",
             "title": "Paises Adzuna"
+          },
+          "paises_jooble": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paises Jooble"
           }
         },
         "type": "object",
@@ -1941,7 +2701,8 @@
           "mapa_atribucion",
           "adzuna_configurada",
           "proveedor_modelo",
-          "paises_adzuna"
+          "paises_adzuna",
+          "paises_jooble"
         ],
         "title": "ConfigWeb",
         "description": "Lo que la interfaz necesita saber al arrancar."
@@ -2126,6 +2887,119 @@
         ],
         "title": "CvTexto"
       },
+      "Empresa": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "ats": {
+            "type": "string",
+            "enum": [
+              "greenhouse",
+              "lever",
+              "ashby",
+              "personio"
+            ],
+            "title": "Ats"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "activa": {
+            "type": "boolean",
+            "title": "Activa"
+          },
+          "ultima_ejecucion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Ejecucion"
+          },
+          "creada": {
+            "type": "string",
+            "title": "Creada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "ats",
+          "token",
+          "activa",
+          "creada"
+        ],
+        "title": "Empresa"
+      },
+      "EmpresaCambio": {
+        "properties": {
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "activa": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activa"
+          }
+        },
+        "type": "object",
+        "title": "EmpresaCambio"
+      },
+      "EmpresaEntrada": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 8,
+            "title": "Url"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "EmpresaEntrada",
+        "description": "Una empresa a vigilar: la URL de su página de empleo (Greenhouse, Lever, Ashby o Personio, D61)."
+      },
       "Envio": {
         "properties": {
           "confirmar": {
@@ -2232,6 +3106,22 @@
               }
             ],
             "title": "Remoto"
+          },
+          "modalidad": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "presencial",
+                  "hibrido",
+                  "remoto"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modalidad"
           },
           "url": {
             "type": "string",
@@ -2340,6 +3230,22 @@
             ],
             "title": "Publicada"
           },
+          "encaje_competencias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Encaje Competencias",
+            "default": []
+          },
+          "huecos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Huecos",
+            "default": []
+          },
           "tiene_borrador": {
             "type": "boolean",
             "title": "Tiene Borrador"
@@ -2362,13 +3268,6 @@
               }
             ],
             "title": "Descripcion"
-          },
-          "huecos": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Huecos"
           },
           "avisos": {
             "items": {
@@ -2478,7 +3377,6 @@
           "tiene_borrador",
           "motivo",
           "detalle",
-          "huecos",
           "avisos",
           "competencias",
           "adyacentes",
@@ -2597,6 +3495,22 @@
             ],
             "title": "Remoto"
           },
+          "modalidad": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "presencial",
+                  "hibrido",
+                  "remoto"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modalidad"
+          },
           "url": {
             "type": "string",
             "title": "Url"
@@ -2704,6 +3618,22 @@
             ],
             "title": "Publicada"
           },
+          "encaje_competencias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Encaje Competencias",
+            "default": []
+          },
+          "huecos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Huecos",
+            "default": []
+          },
           "tiene_borrador": {
             "type": "boolean",
             "title": "Tiene Borrador"
@@ -2744,6 +3674,24 @@
         ],
         "title": "PaginaOfertas"
       },
+      "PaisContado": {
+        "properties": {
+          "pais": {
+            "type": "string",
+            "title": "Pais"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pais",
+          "n"
+        ],
+        "title": "PaisContado"
+      },
       "Preparacion": {
         "properties": {
           "cv_id": {
@@ -2760,6 +3708,76 @@
         },
         "type": "object",
         "title": "Preparacion"
+      },
+      "Punto": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "encaje": {
+            "type": "integer",
+            "title": "Encaje"
+          },
+          "nivel": {
+            "type": "string",
+            "enum": [
+              "alto",
+              "medio",
+              "bajo"
+            ],
+            "title": "Nivel"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "lat",
+          "lon",
+          "encaje",
+          "nivel",
+          "titulo"
+        ],
+        "title": "Punto",
+        "description": "Una oferta en el mapa: lo justo para pintarla; la ficha se pide aparte (D57)."
+      },
+      "Puntos": {
+        "properties": {
+          "puntos": {
+            "items": {
+              "$ref": "#/components/schemas/Punto"
+            },
+            "type": "array",
+            "title": "Puntos"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "truncado": {
+            "type": "boolean",
+            "title": "Truncado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "puntos",
+          "total",
+          "truncado"
+        ],
+        "title": "Puntos"
       },
       "ResumenRadar": {
         "properties": {
@@ -2890,6 +3908,51 @@
           "tarea_id"
         ],
         "title": "TareaLanzada"
+      },
+      "Ubicaciones": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "ciudades": {
+            "items": {
+              "$ref": "#/components/schemas/CiudadContada"
+            },
+            "type": "array",
+            "title": "Ciudades"
+          },
+          "paises": {
+            "items": {
+              "$ref": "#/components/schemas/PaisContado"
+            },
+            "type": "array",
+            "title": "Paises"
+          },
+          "remoto": {
+            "type": "integer",
+            "title": "Remoto"
+          },
+          "hibrido": {
+            "type": "integer",
+            "title": "Hibrido"
+          },
+          "sin_ubicacion": {
+            "type": "integer",
+            "title": "Sin Ubicacion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "ciudades",
+          "paises",
+          "remoto",
+          "hibrido",
+          "sin_ubicacion"
+        ],
+        "title": "Ubicaciones",
+        "description": "Botones de ubicación de la lista: cada número es lo que sale al pulsar solo ese botón (D54)."
       },
       "ValidationError": {
         "properties": {

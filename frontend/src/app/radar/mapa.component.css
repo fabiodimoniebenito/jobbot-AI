@@ -1,0 +1,33 @@
+/* Solo se cargan con el mapa (D57): la lista no paga los estilos de Leaflet. Sin encapsular: Leaflet crea su DOM. */
+/* Puntos y grupos del mapa: anillo de radar cuyo color es el encaje */
+.punto {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid currentColor;
+  background: color-mix(in srgb, currentColor 35%, white);
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
+}
+/* la forma también dice el nivel, no solo el color: alto relleno, medio a medias, bajo hueco */
+.punto.alto {
+  background: currentColor;
+}
+.punto.bajo {
+  background: #fff;
+}
+.punto.elegido {
+  box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--color-tinta);
+}
+.grupo {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font: 600 13px/1 var(--font-sans);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 30%, transparent);
+}
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--color-papel-2);
+}

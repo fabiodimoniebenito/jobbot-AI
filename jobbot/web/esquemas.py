@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, StrictBool, field_validator, model_validator
 
-from jobbot.infra.fuentes.adzuna import PAISES
+from jobbot.infra.fuentes import adzuna, jooble
 
 
 class OfertaResumen(BaseModel):
@@ -18,6 +18,7 @@ class OfertaResumen(BaseModel):
     lat: float | None = None
     lon: float | None = None
     remoto: bool | None = None
+    modalidad: Literal["presencial", "hibrido", "remoto"] | None = None
     url: str
     estado: str
     puntuacion: int | None = None
@@ -29,6 +30,8 @@ class OfertaResumen(BaseModel):
     salario_min: float | None = None
     salario_max: float | None = None
     publicada: str | None = None
+    encaje_competencias: list[str] = []  # competencias del CV que vio el encaje rápido (D54)
+    huecos: list[str] = []  # lo que pide la oferta y el CV no tiene (solo tras preparar)
     tiene_borrador: bool
 
 
@@ -36,7 +39,6 @@ class OfertaDetalle(OfertaResumen):
     motivo: str
     detalle: str
     descripcion: str | None = None
-    huecos: list[str]
     avisos: list[str]
     carta: str | None = None
     email_contacto: str | None = None
@@ -52,6 +54,43 @@ class OfertaDetalle(OfertaResumen):
 class PaginaOfertas(BaseModel):
     total: int
     elementos: list[OfertaResumen]
+
+
+class CiudadContada(BaseModel):
+    ciudad: str
+    pais: str | None = None
+    n: int
+
+
+class PaisContado(BaseModel):
+    pais: str
+    n: int
+
+
+class Punto(BaseModel):
+    """Una oferta en el mapa: lo justo para pintarla; la ficha se pide aparte (D57)."""
+    id: str
+    lat: float
+    lon: float
+    encaje: int
+    nivel: Literal["alto", "medio", "bajo"]
+    titulo: str
+
+
+class Puntos(BaseModel):
+    puntos: list[Punto]
+    total: int
+    truncado: bool  # hay más que el tope: se enseñan las de mejor encaje
+
+
+class Ubicaciones(BaseModel):
+    """Botones de ubicación de la lista: cada número es lo que sale al pulsar solo ese botón (D54)."""
+    total: int
+    ciudades: list[CiudadContada]
+    paises: list[PaisContado]
+    remoto: int
+    hibrido: int
+    sin_ubicacion: int
 
 
 class OfertaNueva(BaseModel):
@@ -88,15 +127,16 @@ class BusquedaCambio(BaseModel):
     pais: str | None = None
     radio_km: int | None = Field(None, ge=0, le=200)
     remoto: bool | None = None
-    fuentes: list[Literal["adzuna"]] | None = None
+    fuentes: list[Literal["adzuna", "jooble"]] | None = Field(None, min_length=1)
     cv_id: int | None = None
     activa: bool | None = None
 
     @field_validator("pais")
     @classmethod
     def pais_valido(cls, v):
-        if v is not None and v.lower() not in PAISES:
-            raise ValueError(f"País no disponible en Adzuna. Países: {', '.join(sorted(PAISES))}.")
+        paises = adzuna.PAISES | set(jooble.paises())
+        if v is not None and v.lower() not in paises:
+            raise ValueError(f"País no disponible en Adzuna ni con clave de Jooble. Países: {', '.join(sorted(paises))}.")
         return v.lower() if v else v
 
 
@@ -105,12 +145,33 @@ class BusquedaEntrada(BusquedaCambio):
     palabras: str = Field(min_length=1, max_length=200)
     pais: str = "es"
     remoto: bool = False
-    fuentes: list[Literal["adzuna"]] = ["adzuna"]
+    fuentes: list[Literal["adzuna", "jooble"]] = Field(["adzuna"], min_length=1)
     activa: bool = True
 
 
 class Busqueda(BusquedaEntrada):
     id: int
+    ultima_ejecucion: str | None = None
+    creada: str
+
+
+class EmpresaEntrada(BaseModel):
+    """Una empresa a vigilar: la URL de su página de empleo (Greenhouse, Lever, Ashby o Personio, D61)."""
+    url: str = Field(min_length=8, max_length=300)
+    nombre: str | None = Field(None, max_length=80)
+
+
+class EmpresaCambio(BaseModel):
+    nombre: str | None = Field(None, min_length=1, max_length=80)
+    activa: bool | None = None
+
+
+class Empresa(BaseModel):
+    id: int
+    nombre: str
+    ats: Literal["greenhouse", "lever", "ashby", "personio"]
+    token: str
+    activa: bool
     ultima_ejecucion: str | None = None
     creada: str
 
@@ -223,6 +284,7 @@ class ConfigWeb(BaseModel):
     adzuna_configurada: bool
     proveedor_modelo: str
     paises_adzuna: list[str]
+    paises_jooble: list[str]  # los que tienen clave en JOOBLE_CLAVES
 
 
 class Salud(BaseModel):

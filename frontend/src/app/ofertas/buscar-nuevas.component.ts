@@ -1,0 +1,64 @@
+import { Component, inject, output, signal } from '@angular/core';
+import { Api } from '../api/api';
+import { ejecutarRadar } from '../api/functions';
+import { ConfigService } from '../nucleo/config.service';
+import { TareasService, mensajeError } from '../nucleo/tareas.service';
+
+/** "Buscar ofertas nuevas" (todas las búsquedas activas) con su resultado y el aviso si falta la clave de Adzuna. */
+@Component({
+  selector: 'app-buscar-nuevas',
+  template: `
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class="boton-principal" (click)="buscar()" [disabled]="buscando()">
+        {{ buscando() ? 'Buscando…' : 'Buscar ofertas nuevas' }}
+      </button>
+      <ng-content />
+    </div>
+    @if (config.config() && !config.config()!.adzuna_configurada) {
+      <p class="rounded-md bg-ocre-claro px-3 py-2 text-xs text-tinta">
+        Falta tu clave de Adzuna: añade <code>ADZUNA_APP_ID</code> y <code>ADZUNA_APP_KEY</code> a
+        <code>.env</code> (gratis en developer.adzuna.com).
+      </p>
+    }
+    @if (aviso()) {
+      <p class="text-sm text-grafito" role="status">{{ aviso() }}</p>
+    }
+  `,
+  host: { class: 'block space-y-3' },
+})
+export class BuscarNuevasComponent {
+  private api = inject(Api);
+  private tareas = inject(TareasService);
+  protected config = inject(ConfigService);
+
+  /** Ha terminado una búsqueda: la página debe recargar. */
+  readonly hecho = output<void>();
+  protected buscando = signal(false);
+  protected aviso = signal<string | null>(null);
+
+  constructor() {
+    this.config.cargar().catch(() => undefined); // si la API no responde, ya lo dice la página
+  }
+
+  /** Para avisos de la página (p. ej. "Situar en el mapa"), en el mismo sitio. */
+  avisar(texto: string) {
+    this.aviso.set(texto);
+  }
+
+  protected async buscar() {
+    this.buscando.set(true);
+    this.aviso.set(null);
+    try {
+      const t = await this.tareas.seguir('Buscando ofertas', this.api.invoke(ejecutarRadar));
+      const res = (t.resultado as { busqueda: string; nuevas?: number; error?: string }[]) ?? [];
+      const nuevas = res.reduce((s, r) => s + (r.nuevas ?? 0), 0);
+      const fallos = res.filter((r) => r.error).map((r) => `${r.busqueda}: ${r.error}`);
+      this.aviso.set([nuevas === 1 ? '1 oferta nueva.' : `${nuevas} ofertas nuevas.`, ...fallos].join(' '));
+      this.hecho.emit();
+    } catch (e) {
+      this.aviso.set(mensajeError(e));
+    } finally {
+      this.buscando.set(false);
+    }
+  }
+}

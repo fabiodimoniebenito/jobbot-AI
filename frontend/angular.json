@@ -26,9 +26,9 @@
               }
             ],
             "styles": [
-              "node_modules/leaflet/dist/leaflet.css",
-              "node_modules/leaflet.markercluster/dist/MarkerCluster.css",
-              "src/styles.css"
+              "src/styles.css",
+              { "input": "node_modules/leaflet/dist/leaflet.css", "bundleName": "leaflet", "inject": false },
+              { "input": "node_modules/leaflet.markercluster/dist/MarkerCluster.css", "bundleName": "leaflet", "inject": false }
             ],
             "outputPath": {
               "base": "../jobbot/web/static",
@@ -44,8 +44,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "800kB",
-                  "maximumError": "1.5MB"
+                  "maximumWarning": "400kB",
+                  "maximumError": "450kB"
                 },
                 {
                   "type": "anyComponentStyle",

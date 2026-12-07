@@ -88,6 +88,8 @@ los pesos; así se puede ajustar sin tocar el prompt. Calibrar con 15-20 ofertas
 la deja vacía. Hay ofertas en Lisboa, París o Países Bajos mezcladas con las de Madrid o remoto.
 **Propuesta.** Campo `modalidad` (remoto/híbrido/presencial) y `pais` extraídos, y regla en Python: presencial/híbrido
 fuera de Madrid penaliza; remoto España/UE no. Configurable en `.env`.
+**En parte resuelto (7-dic-2026, D54):** `modalidad` y `pais` se deducen en Python (`domain/lugares.py`) y la lista
+filtra por ciudad, país, remoto e híbrido. Falta la regla que penaliza la ubicación en la puntuación.
 
 ## 10. Coste sin visibilidad (bajo)
 **Qué pasa.** No se registra cuánto gasta cada `scan`. Cada borrador usa Sonnet aunque la oferta sea de baja información.

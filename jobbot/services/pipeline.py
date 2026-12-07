@@ -88,7 +88,8 @@ def preparar(prefijo: str, cv_id: int | None = None):
 
 # lo que se sabe de la oferta por su fuente y el modelo no debe cambiar al analizarla
 _IDENTIDAD = ("huella", "empresa", "puesto", "url", "ubicacion", "fuente", "id_externo", "lat", "lon", "ciudad", "pais",
-              "remoto", "salario_min", "salario_max", "publicada", "busqueda_id", "encaje_rapido")
+              "remoto", "modalidad", "salario_min", "salario_max", "publicada", "busqueda_id", "encaje_rapido",
+              "encaje_competencias")
 
 
 def analizar(prefijo: str) -> dict:

@@ -30,16 +30,27 @@ def _aparece(clave: str, texto: str) -> bool:
     return bool(clave) and re.search(rf"(?<![\w+#.]){re.escape(clave)}(?![\w+#])", texto) is not None
 
 
-def encaje_rapido(o: dict, cv: dict) -> tuple[int, list[str]]:
-    """Puntuación 0-100 y razones legibles. 0 si la oferta cae en un descarte duro (senior, puesto excluido...)."""
-    if motivo := hard_reject(o):
-        return 0, [motivo]
+def _coincidencias(o: dict, cv: dict) -> tuple[list[str], list[str]]:
     titulo, desc = _norm(o.get("puesto")), _norm(o.get("descripcion"))
     claves = {}
     for s in competencias(cv):
         claves.setdefault(_clave(s), s)
     en_titulo = [s for k, s in claves.items() if _aparece(k, titulo)]
-    en_desc = [s for k, s in claves.items() if s not in en_titulo and _aparece(k, desc)]
+    return en_titulo, [s for k, s in claves.items() if s not in en_titulo and _aparece(k, desc)]
+
+
+def coincidencias(o: dict, cv: dict) -> list[str]:
+    """Competencias del CV que aparecen en la oferta (título primero): las que la lista enseña en cada tarjeta."""
+    en_titulo, en_desc = _coincidencias(o, cv)
+    return en_titulo + en_desc
+
+
+def encaje_rapido(o: dict, cv: dict) -> tuple[int, list[str]]:
+    """Puntuación 0-100 y razones legibles. 0 si la oferta cae en un descarte duro (senior, puesto excluido...)."""
+    if motivo := hard_reject(o):
+        return 0, [motivo]
+    titulo, desc = _norm(o.get("puesto")), _norm(o.get("descripcion"))
+    en_titulo, en_desc = _coincidencias(o, cv)
 
     puntos = 30 + min(30, 15 * len(en_titulo)) + min(25, 5 * len(en_desc))
     razones = []

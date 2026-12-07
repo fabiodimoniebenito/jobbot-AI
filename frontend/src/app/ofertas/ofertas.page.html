@@ -1,0 +1,94 @@
+<div class="relative flex h-full flex-col overflow-y-auto md:flex-row md:overflow-hidden">
+  <!-- Filtros; con la ficha abierta y poco ancho se ocultan para que quede sitio a la lista -->
+  <aside class="shrink-0 space-y-4 border-b border-linea bg-white p-4 md:w-[22rem] md:overflow-y-auto md:border-b-0 md:border-r"
+         [class]="oferta() ? 'md:max-xl:hidden' : ''" aria-label="Filtros">
+    <app-buscar-nuevas (hecho)="recargar()" />
+    @if (error()) {
+      <p class="rounded-md border border-peligro/30 px-3 py-2 text-sm text-peligro" role="alert">{{ error() }}</p>
+    }
+    <app-filtros [filtros]="filtros()" [busquedas]="busquedas()" [estados]="estados()" [ubicaciones]="ubicaciones()"
+                 [conOrden]="true" (cambio)="url.cambiar($event)" (limpiar)="url.limpiar()" />
+  </aside>
+
+  <!-- Lista -->
+  <section class="min-w-0 flex-1 md:overflow-y-auto" aria-label="Ofertas" [attr.aria-busy]="cargando()">
+    <div class="flex items-baseline justify-between px-4 pb-1 pt-3 text-xs text-grafito" aria-live="polite">
+      <span>{{ total() === 1 ? '1 oferta' : total() + ' ofertas' }}</span>
+      @if (total() > ofertas().length) {
+        <span>mostrando {{ ofertas().length }}</span>
+      }
+    </div>
+    <ul>
+      @for (o of ofertas(); track o.huella) {
+        <li class="flex border-b border-linea/60" [class.bg-papel]="oferta() === o.id">
+          <button type="button" (click)="url.abrir(o.id)"
+                  class="grid min-w-0 flex-1 grid-cols-[2.5rem_1fr] gap-3 px-4 py-3 text-left hover:bg-papel"
+                  [attr.aria-current]="oferta() === o.id ? 'true' : null">
+            <span class="text-lg font-semibold leading-6" [style.color]="color(nota(o))"
+                  [title]="o.analizada ? 'Puntuación del modelo' : 'Encaje rápido (sin modelo)'">
+              {{ nota(o) ?? '–' }}
+            </span>
+            <span class="min-w-0">
+              <span class="flex items-baseline gap-2">
+                <span class="truncate text-sm font-medium">{{ o.puesto }}</span>
+                @if (fecha(o.publicada || o.fecha); as f) {
+                  <span class="ml-auto shrink-0 text-xs text-grafito">{{ f }}</span>
+                }
+              </span>
+              <span class="block truncate text-xs text-grafito">
+                {{ o.empresa || 'Empresa sin indicar' }} · {{ lugar(o) }}@if (salario(o.salario_min, o.salario_max); as s) { · {{ s }} }
+              </span>
+              @let tiene = o.encaje_competencias ?? [];
+              @let faltan = o.huecos ?? [];
+              @if (tiene.length || faltan.length) {
+                <span class="mt-1.5 flex flex-wrap gap-1">
+                  @for (c of tiene.slice(0, 5); track c) {
+                    <span class="rounded bg-e0/60 px-1.5 py-0.5 text-[11px] text-tinta" title="Está en tu CV">{{ c }}</span>
+                  }
+                  @for (h of faltan.slice(0, 3); track h) {
+                    <span class="rounded border border-dashed border-ocre/60 px-1.5 py-0.5 text-[11px] text-ocre"
+                          title="Lo pide la oferta y no está en tu CV">{{ h }}</span>
+                  }
+                </span>
+              }
+              @if (o.estado !== 'nueva') {
+                <span class="mt-1 block text-xs text-e2">{{ nombreEstado(o.estado) }}</span>
+              }
+            </span>
+          </button>
+          @if (enMapa(o)) {
+            <a routerLink="/mapa" [queryParams]="{ oferta: o.id }" queryParamsHandling="merge"
+               class="flex shrink-0 items-center px-4 text-xs text-e3 hover:bg-papel hover:underline"
+               [attr.aria-label]="'Ver ' + o.puesto + ' en el mapa'">Mapa</a>
+          }
+        </li>
+      } @empty {
+        <li class="px-4 py-8 text-sm text-grafito">
+          @if (cargando()) {
+            Cargando…
+          } @else if (busquedas().length) {
+            No hay ofertas con estos filtros.
+            <button type="button" class="text-e3 underline" (click)="url.limpiar()">Limpiar filtros</button>
+            o pulsa «Buscar ofertas nuevas».
+          } @else {
+            Aún no tienes búsquedas. <a routerLink="/herramientas/busquedas" class="text-e3 underline">Crea la primera</a>
+            (por ejemplo, «java junior» en Madrid) y aquí aparecerán sus ofertas.
+          }
+        </li>
+      }
+    </ul>
+    @if (hayMas()) {
+      <div class="p-4 text-center">
+        <button type="button" class="boton" (click)="cargarMas()" [disabled]="cargando() || cargandoMas()">
+          {{ cargandoMas() ? 'Cargando…' : 'Cargar más (' + (total() - ofertas().length) + ' más)' }}
+        </button>
+      </div>
+    }
+  </section>
+
+  <!-- Ficha: a pantalla completa en móvil; encima de la lista hasta que hay sitio para una columna propia (xl) -->
+  @if (oferta()) {
+    <app-ficha class="fixed inset-0 z-[600] md:absolute md:inset-y-0 md:left-auto md:right-0 md:w-[30rem] xl:static xl:z-auto xl:shrink-0"
+               [id]="oferta()!" (cerrar)="url.cerrar()" (cambio)="recargar()" />
+  }
+</div>

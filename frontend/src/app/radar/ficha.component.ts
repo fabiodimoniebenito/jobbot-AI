@@ -12,7 +12,7 @@ import {
   verOferta,
 } from '../api/functions';
 import { CvResumen, OfertaDetalle, TareaLanzada } from '../api/models';
-import { colorEncaje, nombreEstado, nota, salario } from '../nucleo/encaje';
+import { colorEncaje, lugarOferta, nombreEstado, nota, salario } from '../nucleo/encaje';
 import { TareasService, mensajeError } from '../nucleo/tareas.service';
 
 /** Ficha de una oferta: por qué encaja, qué falta y qué se puede hacer con ella. */
@@ -48,6 +48,7 @@ export class FichaComponent {
   protected salario = computed(() => (this.o() ? salario(this.o()!.salario_min, this.o()!.salario_max) : null));
   protected cerrada = computed(() => !!this.o()?.estado.match(/^(enviada|descartada)/));
   protected readonly nombreEstado = nombreEstado;
+  protected readonly lugar = lugarOferta;
 
   constructor() {
     effect(() => this.cargar(this.id()));

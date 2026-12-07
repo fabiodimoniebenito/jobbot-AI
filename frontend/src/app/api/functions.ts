@@ -9,6 +9,10 @@ export type { ListarOfertas$Params as ListarOfertas$Params } from './fn/operatio
 export { listarOfertas as listarOfertas } from './fn/operations/listar-ofertas';
 export type { AnadirOferta$Params as AnadirOferta$Params } from './fn/operations/anadir-oferta';
 export { anadirOferta as anadirOferta } from './fn/operations/anadir-oferta';
+export type { PuntosOfertas$Params as PuntosOfertas$Params } from './fn/operations/puntos-ofertas';
+export { puntosOfertas as puntosOfertas } from './fn/operations/puntos-ofertas';
+export type { ContarUbicaciones$Params as ContarUbicaciones$Params } from './fn/operations/contar-ubicaciones';
+export { contarUbicaciones as contarUbicaciones } from './fn/operations/contar-ubicaciones';
 export type { ContarEstados$Params as ContarEstados$Params } from './fn/operations/contar-estados';
 export { contarEstados as contarEstados } from './fn/operations/contar-estados';
 export type { VerOferta$Params as VerOferta$Params } from './fn/operations/ver-oferta';
@@ -39,6 +43,16 @@ export type { CambiarBusqueda$Params as CambiarBusqueda$Params } from './fn/oper
 export { cambiarBusqueda as cambiarBusqueda } from './fn/operations/cambiar-busqueda';
 export type { EjecutarBusqueda$Params as EjecutarBusqueda$Params } from './fn/operations/ejecutar-busqueda';
 export { ejecutarBusqueda as ejecutarBusqueda } from './fn/operations/ejecutar-busqueda';
+export type { ListarEmpresas$Params as ListarEmpresas$Params } from './fn/operations/listar-empresas';
+export { listarEmpresas as listarEmpresas } from './fn/operations/listar-empresas';
+export type { CrearEmpresa$Params as CrearEmpresa$Params } from './fn/operations/crear-empresa';
+export { crearEmpresa as crearEmpresa } from './fn/operations/crear-empresa';
+export type { BorrarEmpresa$Params as BorrarEmpresa$Params } from './fn/operations/borrar-empresa';
+export { borrarEmpresa as borrarEmpresa } from './fn/operations/borrar-empresa';
+export type { CambiarEmpresa$Params as CambiarEmpresa$Params } from './fn/operations/cambiar-empresa';
+export { cambiarEmpresa as cambiarEmpresa } from './fn/operations/cambiar-empresa';
+export type { EjecutarEmpresa$Params as EjecutarEmpresa$Params } from './fn/operations/ejecutar-empresa';
+export { ejecutarEmpresa as ejecutarEmpresa } from './fn/operations/ejecutar-empresa';
 export type { EjecutarRadar$Params as EjecutarRadar$Params } from './fn/operations/ejecutar-radar';
 export { ejecutarRadar as ejecutarRadar } from './fn/operations/ejecutar-radar';
 export type { Ubicar$Params as Ubicar$Params } from './fn/operations/ubicar';

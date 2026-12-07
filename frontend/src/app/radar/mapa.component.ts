@@ -4,25 +4,46 @@ import {
   Component,
   ElementRef,
   OnDestroy,
+  ViewEncapsulation,
   effect,
   input,
   output,
   viewChild,
 } from '@angular/core';
 import type * as Leaflet from 'leaflet';
-import { OfertaResumen } from '../api/models';
-import { colorEncaje, nota } from '../nucleo/encaje';
+import { Punto } from '../api/models';
+import { colorEncaje } from '../nucleo/encaje';
 
-type MarcadorOferta = Leaflet.Marker & { options: Leaflet.MarkerOptions & { nota: number | null; id: string } };
+type MarcadorOferta = Leaflet.Marker & { options: Leaflet.MarkerOptions & { encaje: number } };
 
-/** Mapa del radar: un anillo por oferta, agrupados por zona; el color es el encaje (más oscuro, mejor). */
+/** Los estilos de Leaflet van en `leaflet.css`, aparte (angular.json, `inject: false`): se piden al abrir el mapa. */
+function cargarEstilos(): Promise<void> {
+  const previo = document.querySelector<HTMLLinkElement>('link[data-leaflet]');
+  if (previo) return Promise.resolve();
+  const enlace = document.createElement('link');
+  enlace.rel = 'stylesheet';
+  enlace.href = 'leaflet.css';
+  enlace.dataset['leaflet'] = '';
+  // si no llega, el mapa se ve peor pero funciona: no se bloquea
+  const listo = new Promise<void>((ok) => (enlace.onload = enlace.onerror = () => ok()));
+  document.head.appendChild(enlace);
+  return listo;
+}
+
+/** Lo que hace falta para centrar el mapa en una oferta. */
+export type Posicion = { id: string; lat?: number | null; lon?: number | null };
+
+/** Mapa del radar: un anillo por oferta, agrupados por zona; color y relleno dicen el nivel de encaje. Es lo único que
+ * carga Leaflet y sus estilos (D57). */
 @Component({
   selector: 'app-mapa',
   template: `<div #lienzo class="size-full" role="application" aria-label="Mapa de ofertas"></div>`,
+  styleUrl: './mapa.component.css',
+  encapsulation: ViewEncapsulation.None,
   host: { class: 'block size-full' },
 })
 export class MapaComponent implements AfterViewInit, OnDestroy {
-  readonly ofertas = input<OfertaResumen[]>([]);
+  readonly puntos = input<Punto[]>([]);
   readonly seleccion = input<string | null>(null);
   readonly teselas = input('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
   readonly atribucion = input('&copy; OpenStreetMap');
@@ -37,15 +58,20 @@ export class MapaComponent implements AfterViewInit, OnDestroy {
   private mapa?: Leaflet.Map;
   private grupo?: Leaflet.MarkerClusterGroup;
   private marcadores = new Map<string, MarcadorOferta>();
+  private datos = new Map<string, Punto>();
+  private pendiente?: Posicion;
+  /** Oferta que hay que sacar de su grupo en cuanto llegue su punto (se centró antes de tener los puntos). */
+  private revelar?: string;
+  private observador?: ResizeObserver;
 
   constructor() {
-    effect(() => this.pintar(this.ofertas()));
+    effect(() => this.pintar(this.puntos()));
     effect(() => this.marcar(this.seleccion()));
   }
 
   async ngAfterViewInit() {
     // leaflet.markercluster se engancha al L global: hay que publicarlo antes de cargarlo
-    const L = (await import('leaflet')).default;
+    const [{ default: L }] = await Promise.all([import('leaflet'), cargarEstilos()]);
     (window as unknown as { L: typeof Leaflet }).L = L;
     await import('leaflet.markercluster');
     this.L = L;
@@ -62,11 +88,17 @@ export class MapaComponent implements AfterViewInit, OnDestroy {
     });
     this.mapa.addLayer(this.grupo);
     this.mapa.on('moveend', () => this.emitirZona());
-    this.pintar(this.ofertas());
+    // Leaflet solo mira el tamaño de la ventana: si el hueco cambia (se ocultan los filtros), hay que avisarle
+    this.observador = new ResizeObserver(() => this.mapa?.invalidateSize());
+    this.observador.observe(this.lienzo().nativeElement);
+    this.pintar(this.puntos());
     this.emitirZona();
+    if (this.pendiente) this.centrar(this.pendiente);
+    this.pendiente = undefined;
   }
 
   ngOnDestroy() {
+    this.observador?.disconnect();
     this.mapa?.remove();
   }
 
@@ -76,10 +108,10 @@ export class MapaComponent implements AfterViewInit, OnDestroy {
     this.zona.emit([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(r).join(','));
   }
 
-  private iconoPunto(o: OfertaResumen, elegido: boolean): Leaflet.DivIcon {
+  private iconoPunto(p: Punto, elegido: boolean): Leaflet.DivIcon {
     return this.L!.divIcon({
       className: '',
-      html: `<div class="punto${elegido ? ' elegido' : ''}" style="color:${colorEncaje(nota(o))}"></div>`,
+      html: `<div class="punto ${p.nivel}${elegido ? ' elegido' : ''}" style="color:${colorEncaje(p.encaje)}"></div>`,
       iconSize: [18, 18],
       iconAnchor: [9, 9],
     });
@@ -87,64 +119,69 @@ export class MapaComponent implements AfterViewInit, OnDestroy {
 
   private iconoGrupo(c: Leaflet.MarkerCluster): Leaflet.DivIcon {
     const hijos = c.getAllChildMarkers() as MarcadorOferta[];
-    const mejor = Math.max(...hijos.map((m) => m.options.nota ?? -1));
+    const color = colorEncaje(Math.max(...hijos.map((m) => m.options.encaje)));
     const n = c.getChildCount();
     const lado = n < 10 ? 32 : n < 50 ? 40 : 48;
     return this.L!.divIcon({
       className: '',
-      html: `<div class="grupo" style="width:${lado}px;height:${lado}px;background:${colorEncaje(mejor < 0 ? null : mejor)};color:${colorEncaje(mejor < 0 ? null : mejor)}"><span style="color:#fff">${n}</span></div>`,
+      html: `<div class="grupo" style="width:${lado}px;height:${lado}px;background:${color};color:${color}"><span style="color:#fff">${n}</span></div>`,
       iconSize: [lado, lado],
     });
   }
 
-  private pintar(ofertas: OfertaResumen[]) {
+  private pintar(puntos: Punto[]) {
     if (!this.L || !this.grupo) return;
-    const visibles = new Set(ofertas.filter((o) => o.lat != null && o.lon != null).map((o) => o.huella));
-    for (const [id, m] of this.marcadores) {
-      if (!visibles.has(id)) {
-        this.grupo.removeLayer(m);
-        this.marcadores.delete(id);
-      }
-    }
+    this.datos = new Map(puntos.map((p) => [p.id, p]));
+    const fuera = [...this.marcadores].filter(([id]) => !this.datos.has(id));
+    this.grupo.removeLayers(fuera.map(([, m]) => m));
+    for (const [id] of fuera) this.marcadores.delete(id);
     const nuevos: MarcadorOferta[] = [];
-    for (const o of ofertas) {
-      if (o.lat == null || o.lon == null) continue;
-      const existente = this.marcadores.get(o.huella);
+    for (const p of puntos) {
+      const existente = this.marcadores.get(p.id);
       if (existente) {
-        // la nota puede haber cambiado (analizada, preparada...)
-        existente.options.nota = nota(o);
-        existente.setIcon(this.iconoPunto(o, o.id === this.seleccion()));
+        // el encaje puede haber cambiado (analizada, preparada...)
+        existente.options.encaje = p.encaje;
+        existente.setIcon(this.iconoPunto(p, p.id === this.seleccion()));
         continue;
       }
-      const m = this.L.marker([o.lat, o.lon], {
-        icon: this.iconoPunto(o, o.id === this.seleccion()),
-        title: `${o.puesto} · ${o.empresa}`,
+      const m = this.L.marker([p.lat, p.lon], {
+        icon: this.iconoPunto(p, p.id === this.seleccion()),
+        title: p.titulo,
         keyboard: true,
       }) as MarcadorOferta;
-      m.options.nota = nota(o);
-      m.options.id = o.id;
-      m.on('click', () => this.elegir.emit(o.id));
-      this.marcadores.set(o.huella, m);
+      m.options.encaje = p.encaje;
+      m.on('click', () => this.elegir.emit(p.id));
+      this.marcadores.set(p.id, m);
       nuevos.push(m);
     }
     this.grupo.addLayers(nuevos);
     this.grupo.refreshClusters();
+    const m = this.revelar ? this.marcadores.get(this.revelar) : undefined;
+    if (m) {
+      this.revelar = undefined;
+      this.grupo.zoomToShowLayer(m, () => this.aLaVista(m.getLatLng()));
+    }
   }
 
   private marcar(id: string | null) {
     if (!this.L) return;
-    for (const m of this.marcadores.values()) {
-      const o = this.ofertas().find((x) => x.id === m.options.id);
-      if (o) m.setIcon(this.iconoPunto(o, o.id === id));
+    for (const [clave, m] of this.marcadores) {
+      const p = this.datos.get(clave);
+      if (p) m.setIcon(this.iconoPunto(p, clave === id));
     }
   }
 
-  /** Centra el mapa en una oferta (al elegirla en la lista). */
-  centrar(o: OfertaResumen) {
-    if (!this.mapa || o.lat == null || o.lon == null) return;
-    const m = [...this.marcadores.values()].find((x) => x.options.id === o.id);
+  /** Centra el mapa en una oferta (al llegar desde la lista). Si Leaflet aún carga, lo hace al terminar. */
+  centrar(o: Posicion) {
+    if (o.lat == null || o.lon == null) return;
+    if (!this.mapa) {
+      this.pendiente = o;
+      return;
+    }
+    const m = this.marcadores.get(o.id);
     if (m && this.grupo) this.grupo.zoomToShowLayer(m, () => this.aLaVista(m.getLatLng()));
     else {
+      this.revelar = o.id; // su punto llega con la consulta de esta zona
       this.mapa.setView([o.lat, o.lon], Math.max(this.mapa.getZoom(), 11));
       this.aLaVista([o.lat, o.lon]);
     }

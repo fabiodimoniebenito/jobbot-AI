@@ -446,3 +446,163 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   4. Limpiar `data/salidas/rapido/`: borrar las adaptaciones de más de N días (con confirmación o configurable, porque
      son archivos del usuario).
   5. Medir con Ollama real y un CV de verdad antes de elegir; hoy solo hay medidas con CVs ficticios.
+
+### D53. La lista de ofertas es la vista principal y el mapa la secundaria (dic-2026)
+- **Decisión:** la interfaz pasa de "un mapa con una lista de lo que se ve en él" (D41-D45) a dos vistas: **Ofertas**
+  (`/`, lista de todas las ofertas que cumplen los filtros) y **Mapa** (`/mapa`). Los filtros (texto, búsqueda, estado,
+  encaje) y la oferta abierta van en la URL (`?q=&busqueda=&estado=&min=&oferta=`), así se comparten entre las dos
+  vistas, sobreviven a una recarga y el botón "Ver en el mapa" de una oferta lleva al mapa con ella elegida. La ficha es
+  un panel lateral en las dos; en pantallas estrechas ocupa la pantalla entera con "Volver" (antes tapaba el mapa).
+  Búsquedas y Adaptación rápida salen del menú y se abren desde **Herramientas** (`/herramientas`); sus rutas siguen
+  funcionando. Es un cambio de funcionamiento: el estilo visual (D41) se mantiene; la maqueta de `preview/` es solo un
+  boceto de concepto.
+- **Por qué:** con el mapa como entrada, la lista solo enseñaba la zona visible: las ofertas sin coordenadas (las de
+  Gmail, a menudo las mejor puntuadas) y las remotas quedaban fuera o en una franja aparte. Lo que más se hace es
+  repasar ofertas por encaje, y eso es una lista; el mapa sirve para mirar por zonas.
+- **Descartado:** guardar los filtros en un servicio en memoria (se pierden al recargar y no se pueden compartir) y
+  una sola página con interruptor lista/mapa (mezcla la carga por zona del mapa con la paginación de la lista).
+- **Cuesta:** dos páginas que comparten filtros y ficha; la lista necesita paginación y filtros nuevos en la API
+  (ubicación, nivel de encaje), que llegan en R2.
+
+### D54. Ubicación normalizada y filtros de la lista en un solo sitio (dic-2026)
+- **Decisión:** `domain/lugares.py` deduce de cada oferta la **ciudad** (sin región, código postal ni "remoto"; alias
+  como "Pozuelo de Alarcón" → "Pozuelo"; un distrito cuenta como su ciudad solo si la fuente dice de cuál es), el
+  **país** y la **modalidad** (presencial / híbrido / remoto; columna nueva, y `remoto` se mantiene a juego).
+  `storage.fila_oferta` lo aplica a toda oferta que se guarda, venga de Adzuna, Gmail o pegada, sin llamar al modelo.
+  Las ofertas anteriores se rellenan con un paso de migración en Python (los pasos de `MIGRACIONES` pueden ser
+  funciones). `storage.Filtros` + `construir_filtro` traducen los filtros a SQL en un solo sitio, que usan
+  `GET /api/ofertas` y `GET /api/ofertas/ubicaciones` (y usará `/puntos`): ciudad y país repetibles, `sin_ubicacion`,
+  `remoto=1` (suma las remotas), `hibrido=1` (se queda con las híbridas), nivel de encaje, texto también en la
+  descripción. "El encaje" es la puntuación del modelo si la hay y, si no, el encaje rápido, en filtro, orden y
+  contadores (antes el filtro y el orden usaban órdenes distintos). "Más recientes" ordena por `publicada` (si falta,
+  por la fecha de alta). El encaje rápido guarda las competencias que vio (`encaje_competencias`) para las tarjetas.
+- **Por qué:** filtrar por varias ciudades exige que "Madrid", "MADRID (Híbrido)" y "Madrid, Comunidad de Madrid" sean
+  la misma; si la lista, los contadores y el mapa construyeran su SQL por separado, acabarían contradiciéndose.
+  Deducirlo en Python es gratis y funciona igual con Ollama.
+- **Descartado:** pedir ciudad y modalidad al modelo (cambia el prompt y no sirve para Adzuna ni el radar);
+  `construir_filtro` en `services/` (es SQL: va en `infra/`); agrupar el área metropolitana en su ciudad (Getafe va
+  aparte, es más predecible); un mapa de alias editable desde la web (llega con Ajustes, W4).
+- **Cuesta:** la detección por palabras falla en textos raros (queda `NULL` y la oferta sale en "Sin ubicación"); en la
+  descripción solo cuentan palabras claras ("remote team" en inglés no hace remota una oferta); las listas de alias y
+  distritos hay que ampliarlas a mano. `min_encaje` sigue en la API (la interfaz ya no lo usa).
+- **Interfaz (M2):** la lista vive en `/ofertas` (`/` redirige). `FiltrosService` es lo único que escribe la URL
+  (`?ciudad=&pais=&remoto=1&hibrido=1&sin_ubicacion=1&encaje=&q=&orden=fecha&busqueda=&estado=&oferta=`); los
+  valores por defecto no aparecen (sin `encaje` = alto y medio). Botones de ubicación: países si hay más de uno, las
+  8 ciudades con más ofertas (y las elegidas) y el resto en "Más ciudades", con buscador. En pantallas estrechas
+  solo se ve el buscador y un botón "Filtros" (con cuántos hay puestos) que despliega el resto. El texto espera 300 ms; cada
+  consulta lleva número de petición y se descarta la respuesta de una anterior. Los colores del encaje pasan a ser
+  los tres niveles (antes cortaban en 80/60/40, D41), para que el color diga lo mismo que el filtro.
+
+### D55. Más fuentes de ofertas sin Gmail: Jooble la primera (dic-2026)
+- **Decisión:** la web debe traer ofertas de varios sitios sin pasar por Gmail. Cada fuente es un conector en
+  `infra/fuentes/` con la forma de `adzuna.py` y el mismo formato de oferta; cada búsqueda elige sus fuentes. Fase F, tras
+  M1: F1 detectar la misma oferta en dos fuentes (por empresa + puesto + ciudad, no solo por URL) y varias fuentes por
+  búsqueda; F2 **Jooble** (API con clave gratuita; cubre Irlanda, que Adzuna no tiene); F3 páginas de empleo de
+  empresas elegidas (Greenhouse, Lever, Ashby…). Las condiciones de cada API se comprueban antes de implementarla.
+- **Por qué:** Gmail depende de alertas truncadas de terceros; las APIs oficiales dan ofertas con empresa, enlace y
+  ubicación sin coste de modelo (el encaje rápido es gratis). La ubicación normalizada (D54) vale para todas.
+- **Descartado:** scraping de LinkedIn, InfoJobs o Indeed (D27). InfoJobs (API oficial con registro), Careerjet y los
+  portales de remoto (Remotive, Arbeitnow…) quedan como siguientes candidatos.
+- **Cuesta:** los agregadores suelen dar solo un fragmento de la descripción (la oferta entra con encaje rápido y hay
+  que completarla para preparar la carta) y casi ninguno trae coordenadas (pesa más la geocodificación, M3).
+
+### D56. Geocodificación por ciudad, sin tope y lanzada sola (M3, dic-2026)
+- **Decisión:** `radar.ubicar` agrupa las ofertas sin coordenadas (no remotas ni descartadas) por (ciudad, país) y hace
+  una consulta por grupo, sin el tope de 50. La ciudad es la normalizada (D54) o, si no la hay, el texto de la ubicación;
+  el país, el de la oferta o el de la búsqueda que la trajo. Sigue la caché `geocache` (también los "no encontrado") y
+  Nominatim a 1 petición/s con User-Agent propio (D28). La web la lanza **en la misma tarea**, al terminar una búsqueda
+  del radar, un scan de Gmail, una oferta pegada o una descripción completada; si ya hay una pasada en curso, la nueva
+  devuelve `en_curso` y la que corre da otra vuelta para recoger lo que acaba de llegar. Un fallo al ubicar se avisa
+  sin estropear lo ya hecho.
+- **Por qué:** una ciudad con 40 ofertas es una sola petición (antes, hasta 50 por pasada y repetidas); el usuario no
+  tiene que acordarse de pulsar "Situar en el mapa". En la misma tarea porque una tarea aparte seguiría escribiendo en
+  la base después de que el que la lanzó diera por terminado el trabajo (y en los tests, después de soltar la base temporal).
+- **Descartado:** geocodificar al guardar cada oferta (frenaría el radar 1 s por ciudad nueva dentro de la
+  transacción); una cola o un hilo permanente (D20).
+- **Cuesta:** la tarea de la búsqueda o del scan tarda algo más la primera vez que aparecen ciudades nuevas (1 s cada
+  una); después todo sale de la caché. Los tests parchean el geocodificador para que nunca salga a la red (`conftest.py`).
+
+### D57. El mapa pide puntos, no ofertas, y carga Leaflet solo al abrirse (M4, dic-2026)
+- **Decisión:** `GET /api/ofertas/puntos?bbox=&<filtros de la lista>` devuelve solo `{id, lat, lon, encaje, nivel,
+  titulo}` de las ofertas con posición de la zona visible, con los mismos filtros que la lista (`construir_filtro`),
+  `total` y `truncado`. Tope de 2000 (`app.TOPE_PUNTOS`): si hay más, salen las de mejor encaje y el mapa avisa "Acerca el
+  mapa para ver todas". La ficha se pide aparte al pulsar un punto. Los puntos dicen el nivel también con la forma (alto
+  relleno, medio a medias, bajo hueco), no solo con el color. Los estilos de Leaflet y markercluster salen del CSS global:
+  van en `leaflet.css` (`angular.json`, `inject: false`), que el componente del mapa pide al arrancar junto con Leaflet;
+  los puntos y grupos van en `mapa.component.css`.
+- **Por qué:** el mapa pedía hasta 1000 ofertas completas (descripción incluida) en cada movimiento; ahora unos cientos
+  de bytes por punto. La lista no paga nada del mapa (antes cargaba 11 kB de CSS de Leaflet en todas las páginas).
+- **Descartado:** `circleMarker` en canvas (lo propone el plan): con markercluster los iconos de siempre funcionan y
+  el grupo ya limita cuántos hay en el DOM; se revisa si se notan lentos. Agrupar en el servidor
+  (`/api/radar/resumen`, que se mantiene) hasta que haya varios miles de puntos por zona. Las teselas siguen en `.env`
+  (`MAPA_TESELAS`, `MAPA_ATRIBUCION`) hasta Ajustes (W4).
+- **Cuesta:** con más de 2000 ofertas en la zona no se ven todas hasta acercar el mapa; el CSS de Leaflet es una
+  petición más la primera vez que se abre el mapa.
+
+### D58. e2e con Playwright de Python dentro de pytest y presupuesto de tamaño (M5, dic-2026)
+- **Decisión:** la prueba de extremo a extremo (`tests/test_e2e.py`: filtrar Madrid en la lista → Mapa con los mismos
+  puntos → volver → "Mapa" de una tarjeta → su punto marcado y su ficha abierta) va en pytest con el Playwright de
+  Python, que ya es dependencia (PDF del CV). Arranca uvicorn en un hilo con base temporal y corta en el navegador toda
+  petición que no vaya a ese servidor (teselas incluidas). Se omite si falta la interfaz compilada o Chromium. El
+  presupuesto `initial` de `angular.json` baja a 400 kB (aviso) / 450 kB (error): hoy son unos 325 kB y Leaflet sumaría
+  casi 200, así que si alguien lo importa fuera del mapa, la build falla. Al entrar con `?oferta=` antes de tener los
+  puntos, el mapa recuerda la oferta y la saca de su grupo en cuanto llega su punto.
+- **Por qué:** una sola herramienta y un solo comando (`py -m pytest`); sin instalar Playwright de Node ni otro runner.
+- **Descartado:** `@playwright/test` en `frontend/` (otra instalación de navegadores y otro comando); comprobar el
+  tamaño con `--stats-json` y un script (el presupuesto ya lo hace sin código).
+- **Cuesta:** la e2e prueba la interfaz **compilada**: tras cambiar el frontend hay que `npm run build` antes de
+  `py -m pytest`, o prueba la versión anterior. Tarda unos 7 s.
+
+### D59. Jooble como segunda fuente y la misma oferta de dos fuentes, una sola vez (F1-F2, dic-2026)
+- **Decisión:** conector `infra/fuentes/jooble.py` sobre la API REST de Jooble (`POST {JOOBLE_URL}` con la clave en la
+  ruta). Jooble da **una clave por país** (la de es.jooble.org, ofertas de España), gratis y con 100 peticiones al día
+  cada una: `JOOBLE_CLAVES=es:clave,ie:clave` en `.env`, y una sola petición de 50 ofertas por búsqueda. Solo trae un
+  fragmento de la descripción (las ofertas entran con información baja: hay que completarlas para la carta), el salario
+  como texto (va a la descripción, no a `salario_min/max`) y ninguna coordenada (las sitúa D56). Cada búsqueda elige
+  sus fuentes (`fuentes`, en la web y con `radar --fuentes`); se consultan en orden fijo, Adzuna primero, y una fuente
+  que falla o no cubre el país no para las demás (el resumen lleva `errores`; si fallan todas, error). La misma oferta
+  en dos fuentes se reconoce por `text.identidad` (empresa + puesto + ciudad, sin tildes, mayúsculas ni forma jurídica)
+  y se queda la primera. `FuenteError` es el error común de las fuentes (502 en la API).
+- **Por qué:** Jooble cubre Irlanda, que Adzuna no tiene, y otros portales que Adzuna no agrega. Adzuna primero porque
+  trae descripción entera y coordenadas. Comparar por empresa + puesto + ciudad porque cada agregador da su propio
+  enlace y su propio número.
+- **Condiciones (comprobadas el 7-dic-2026):** la documentación de la API (help.jooble.org) no publica condiciones de
+  uso propias ni exige logotipo; las condiciones generales de jooble.org prohíben volver a publicar su contenido sin
+  permiso. Se usa como el resto de jobbot: **uso personal, en local**, enlazando a la oferta en Jooble y con "Vía
+  Jooble" en la ficha. Antes de desplegar la web para más gente (W5) hay que pedirle a Jooble sus condiciones.
+  No verificado sin clave real: si la clave de otro país se usa con `jooble.org/api/` o con `<país>.jooble.org/api/`
+  (por eso `JOOBLE_URL` es configurable) y qué países devuelven ofertas.
+- **Descartado:** varias páginas por búsqueda (gastaría el cupo de 100 al día); convertir el salario en números
+  (llega por año, mes u hora según la oferta); comparar por URL entre fuentes (no coincide nunca).
+- **Cuesta:** dos ofertas reales con la misma empresa, puesto y ciudad se quedan en una; una oferta que una fuente
+  escribe con otra ciudad (o con la empresa abreviada) entra dos veces. F3 (páginas de empleo de empresas) queda pendiente.
+
+### D60. Cada clave de Jooble va a la web de su país (dic-2026)
+- **Decisión:** completa lo que D59 dejó sin verificar. Probado con una clave real de Irlanda: `POST
+  https://ie.jooble.org/api/<clave>` responde 200 y `https://jooble.org/api/<clave>` responde 403. `JOOBLE_URL` pasa a
+  ser `https://{pais}.jooble.org/api/{clave}`: cada búsqueda usa la web del país de su clave.
+- **Por qué:** con una sola dirección para todas, como mucho funcionaba un país.
+- **Cuesta:** nada; si alguien tenía `JOOBLE_URL` en `.env` con una dirección fija, debe quitarla o usar `{pais}`.
+
+### D61. Páginas de empleo de empresas elegidas: Greenhouse, Lever, Ashby y Personio (F3, dic-2026)
+- **Decisión:** lista propia de empresas vigiladas (tabla `empresas`, paso 6 de migración: nombre, plataforma, token,
+  activa). Se añaden pegando la URL de su página de empleo; `ats.detectar` saca la plataforma y el token
+  (`boards.greenhouse.io/<t>`, `jobs.lever.co/<t>` o `jobs.eu.lever.co/<t>`, `jobs.ashbyhq.com/<t>`,
+  `<t>.jobs.personio.de|com`). `infra/fuentes/ats.py` lee sus APIs públicas sin clave (Greenhouse Job Board, Lever
+  Postings, Ashby Job Posting y el XML de Personio): una petición por empresa, que trae todas sus ofertas. Solo se
+  guardan las que cumplen alguna búsqueda activa (`filters.cumple_busqueda`): todas las palabras en el puesto o la
+  descripción y al menos una en el puesto; con ciudad, la misma ciudad o remota en ese país (sin radio, no hay
+  coordenadas); sin ciudad, el país; "solo remoto", remotas. Cada oferta va con la primera búsqueda que cumple (su CV
+  puntúa el encaje). "Buscar ofertas nuevas" y `radar` consultan, tras las búsquedas, las empresas activas; cada una
+  tiene también "Consultar ahora" (`POST /api/empresas/{id}/ejecutar`). Una empresa que falla no para las demás.
+- **Por qué:** son las ofertas de primera mano, con descripción entera, de las empresas que más interesan; sin clave
+  ni cupo. Filtrar con las búsquedas porque una empresa grande publica cientos de ofertas en todo el mundo. Lista
+  propia (y no dentro de cada búsqueda) para no repetir una empresa en varias búsquedas.
+- **Condiciones (7-dic-2026):** las cuatro APIs son públicas, hechas para que la empresa muestre sus ofertas en su web;
+  Lever dice que lo publicado puede leerlo cualquiera. Ninguna publica límites concretos ni exige atribución. Se lee
+  una vez por consulta, sin rastrear webs. No verificado sin probar en vivo: `id` en Ashby (si falta, se usa el final
+  de `jobUrl`), `createdAt` en Lever y el host `.com` de Personio.
+- **Descartado:** Workable, SmartRecruiters, Teamtailor… (se añaden igual si hacen falta); guardar todas las ofertas
+  de la empresa (llenaría la lista de ruido); una columna de empresas en cada búsqueda.
+- **Cuesta:** una migración (con copia de la base antes, como todas). Sin búsquedas activas no entra nada (se avisa).
+  Las palabras se buscan como palabras sueltas: "AI engineer" también encaja con "Engineer" + "AI" en la descripción.

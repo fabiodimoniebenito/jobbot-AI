@@ -74,7 +74,8 @@ tecnologías que no tienes), se usa la del maestro.
 | Comando | Qué hace | Cuándo usarlo |
 |---|---|---|
 | `py jobbot.py scan` | Lee los correos **sin leer** de la etiqueta y puntúa las ofertas. Las que encajan quedan **aptas** (todavía sin carta). Marca el correo como leído solo si se procesó bien. | Cada día, o automatizado. |
-| `py jobbot.py radar --nueva "Java Madrid" --palabras "java junior" --lugar Madrid --radio 30` | Crea una búsqueda del radar. Necesita tu clave gratuita de Adzuna en `.env` (`ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, de developer.adzuna.com). | Una vez por cada búsqueda que quieras vigilar. |
+| `py jobbot.py radar --nueva "Java Madrid" --palabras "java junior" --lugar Madrid --radio 30` | Crea una búsqueda del radar. Necesita tu clave gratuita de Adzuna en `.env` (`ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, de developer.adzuna.com) o, con `--fuentes jooble`, la de Jooble de ese país (`JOOBLE_CLAVES=es:clave`, de es.jooble.org/api/about; 100 búsquedas al día). | Una vez por cada búsqueda que quieras vigilar. |
+| `py jobbot.py radar --empresa https://jobs.lever.co/empresa` | Vigila la página de empleo de una empresa (Greenhouse, Lever, Ashby o Personio; sin clave). De lo que publica, solo entran las ofertas que cumplen alguna búsqueda activa. También en Herramientas › Empresas. | Una vez por empresa. |
 | `py jobbot.py radar` | Trae ofertas nuevas de tus búsquedas y les da una puntuación rápida, sin gastar modelo. Quedan como **nuevas**. | Cuando quieras ver ofertas frescas. |
 | `py jobbot.py preparar <id>` | Genera el CV (PDF) y la carta de una oferta apta. Puedes poner varios ids, o `--todas`. | Cuando decides a qué ofertas aplicar. |
 | `py jobbot.py scan --todos` | Igual, pero incluye correos ya leídos. Las ofertas ya vistas se saltan. | Primera vez, o si quieres reprocesar. |
@@ -82,7 +83,7 @@ tecnologías que no tienes), se usa la del maestro.
 | `py jobbot.py add ruta\oferta.txt` | Procesa una oferta desde un archivo de texto. | Cuando copias la descripción completa (mejor resultado). |
 | `py jobbot.py add "texto de la oferta"` | Procesa el texto pegado entre comillas. | Ofertas sueltas rápidas. |
 | `py jobbot.py completar <id> ruta\oferta.txt` | Para una oferta que quedó en "falta descripción": la vuelve a puntuar con la descripción completa y, si pasa, prepara CV y carta. El `<id>` son los 8 caracteres que salen en `list` y en `ofertas.html`. | Ofertas de LinkedIn que te interesen. |
-| `py jobbot.py web` | Abre la web en http://127.0.0.1:8000: el **radar** (mapa con las ofertas, coloreadas por encaje, y las que son en remoto abajo), la **ficha** de cada oferta (Analizar, Preparar, pegar la descripción, editar la carta, ver el CV, enviar con confirmación) y la pantalla de **Búsquedas**. Antes, compila la interfaz una vez: `cd frontend`, `npm install`, `npm run build`. | Para usar jobbot sin la consola. |
+| `py jobbot.py web` | Abre la web en http://127.0.0.1:8000: la **lista de ofertas** (filtros por ciudad, país, remoto, híbrido, nivel de encaje y texto; ordenada por encaje o por fecha), el **mapa** con los mismos filtros, la **ficha** de cada oferta (Analizar, Preparar, pegar la descripción, editar la carta, ver el CV, enviar con confirmación) y la pantalla de **Búsquedas**. Antes, compila la interfaz una vez: `cd frontend`, `npm install`, `npm run build`. | Para usar jobbot sin la consola. |
 | `py jobbot.py list` | Muestra los borradores pendientes y las rutas de registro y de `ofertas.html`. | Ver qué tienes pendiente. |
 | `py jobbot.py migrar` | Pasa tus datos antiguos (`ofertas.json`, `pendientes.json`, `vistas.json`) a `data/jobbot.db`. Hace antes una copia y no borra los JSON. | **Una vez**, al actualizar a la versión con SQLite. |
 | `py jobbot.py review` | **Interactivo.** Te enseña cada borrador y tú decides (ver sección 6). Es el único comando que puede enviar correos. | Cuando quieras aplicar. |
@@ -90,7 +91,7 @@ tecnologías que no tienes), se usa la del maestro.
 | `py jobbot.py sync-cv --aplicar` | Escribe `cv_base.json` desde el PDF maestro (copia antes `cv_base.json.bak`). | Tras revisar el diff. |
 | `py jobbot.py --help` | Lista los comandos. | Ayuda. |
 | `py -m jobbot <comando>` | Equivale a `py jobbot.py <comando>`. | Alternativa. |
-| `py -m pytest` | Ejecuta los tests (sin red ni API; usan datos ficticios). | Tras tocar el código. |
+| `py -m pytest` | Ejecuta los tests (sin red ni API; usan datos ficticios). La prueba de la web usa la interfaz compilada (`npm run build`). | Tras tocar el código. |
 
 `scan` y `add` llaman al modelo: con Anthropic cuestan dinero, con Ollama no. `scan` además marca correos como leídos.
 

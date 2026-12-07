@@ -1,0 +1,43 @@
+import { Component } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+/** Herramientas (D53): lo que no es repasar ofertas. W4 añadirá Gmail, Primeros pasos y Ajustes. */
+@Component({
+  selector: 'app-herramientas',
+  imports: [RouterLink],
+  template: `
+    <div class="mx-auto max-w-4xl p-6">
+      <h1 class="text-2xl font-semibold tracking-tight">Herramientas</h1>
+      <ul class="mt-6 grid gap-4 sm:grid-cols-2">
+        @for (h of herramientas; track h.ruta) {
+          <li>
+            <a [routerLink]="h.ruta" class="block h-full rounded-lg border border-linea bg-white p-5 hover:border-grafito">
+              <h2 class="font-semibold">{{ h.nombre }}</h2>
+              <p class="mt-1 text-sm text-grafito">{{ h.texto }}</p>
+            </a>
+          </li>
+        }
+      </ul>
+    </div>
+  `,
+  host: { class: 'block h-full overflow-y-auto' },
+})
+export class HerramientasPage {
+  protected readonly herramientas = [
+    {
+      ruta: '/herramientas/busquedas',
+      nombre: 'Búsquedas',
+      texto: 'Qué ofertas trae el radar: palabras, lugar, radio y CV de cada búsqueda.',
+    },
+    {
+      ruta: '/herramientas/empresas',
+      nombre: 'Empresas',
+      texto: 'Páginas de empleo de empresas concretas (Greenhouse, Lever, Ashby, Personio), filtradas con tus búsquedas.',
+    },
+    {
+      ruta: '/herramientas/rapido',
+      nombre: 'Adaptación rápida',
+      texto: 'Un CV y una oferta suelta: carta, CV en PDF y lo que te falta, sin guardar nada.',
+    },
+  ];
+}

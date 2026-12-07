@@ -46,7 +46,9 @@ def test_normaliza_oferta(claves):
     assert (o["lat"], o["lon"], o["ciudad"], o["pais"]) == (40.41, -3.70, "Madrid", "es")
     assert o["url"] == "https://www.adzuna.es/land/ad/4321"  # sin parámetros de seguimiento
     assert o["salario_min"] is None  # estimado por Adzuna: no es dato de la oferta
-    assert o["remoto"] == 1 and o["fuente"] == "adzuna" and o["id_externo"] == "4321"
+    # "Teletrabajo parcial" es híbrido, no remoto (D54)
+    assert o["modalidad"] == "hibrido" and o["remoto"] == 0
+    assert o["fuente"] == "adzuna" and o["id_externo"] == "4321"
     p = s.llamadas[0]["params"]
     assert (p["what"], p["where"], p["distance"]) == ("java junior", "Madrid", 30)
     assert s.llamadas[0]["url"].endswith("/jobs/es/search/1")

@@ -1,0 +1,128 @@
+<!-- El buscador se ve siempre; en pantallas estrechas el resto se pliega para que la lista quede a la vista -->
+<div class="flex gap-2">
+  <label class="sr-only" for="texto">Buscar en puesto, empresa, lugar o descripción</label>
+  <input #texto id="texto" class="campo" type="search" placeholder="Buscar: java, Acme, Madrid…" autocomplete="off"
+         [value]="filtros().q" (input)="teclear($any($event.target).value)" />
+  <button type="button" class="boton shrink-0 md:hidden" [attr.aria-expanded]="abierto()" aria-controls="mas-filtros"
+          (click)="abierto.set(!abierto())">
+    Filtros@if (activos()) { <span class="rounded-full bg-tinta px-1.5 text-xs text-white">{{ activos() }}</span> }
+    <svg viewBox="0 0 12 12" class="size-3 transition-transform" [class.rotate-180]="abierto()" aria-hidden="true">
+      <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
+    </svg>
+  </button>
+</div>
+
+<div id="mas-filtros" class="space-y-4 md:block" [class.hidden]="!abierto()">
+<div>
+  <label class="sr-only" for="busqueda">Búsqueda</label>
+  <select id="busqueda" class="campo" [ngModel]="filtros().busqueda" (ngModelChange)="cambio.emit({ busqueda: $event })">
+    <option [ngValue]="null">Todas las búsquedas</option>
+    @for (b of busquedas(); track b.id) {
+      <option [ngValue]="b.id">{{ b.nombre }}</option>
+    }
+  </select>
+</div>
+
+<!-- Ubicación: las ciudades, Remoto y Sin ubicación se suman; Híbrido se queda con las híbridas (D54) -->
+<fieldset>
+  <legend class="etiqueta">Ubicación</legend>
+  @if (paises().length) {
+    <div class="mb-2 flex flex-wrap gap-1" aria-label="Países">
+      @for (p of paises(); track p.pais) {
+        <button type="button" class="chip" [attr.aria-pressed]="filtros().paises.includes(p.pais)"
+                (click)="alternarPais(p.pais)">
+          {{ nombrePais(p.pais) }} <span class="opacity-70">{{ p.n }}</span>
+        </button>
+      }
+    </div>
+  }
+  <div class="flex flex-wrap gap-1">
+    @for (c of visibles(); track c.ciudad) {
+      <button type="button" class="chip" [attr.aria-pressed]="filtros().ciudades.includes(c.ciudad)"
+              (click)="alternarCiudad(c.ciudad)">
+        {{ c.ciudad }} <span class="opacity-70">{{ c.n }}</span>
+      </button>
+    }
+    @if (ubicaciones(); as u) {
+      <button type="button" class="chip" [attr.aria-pressed]="filtros().remoto" (click)="cambio.emit({ remoto: !filtros().remoto })"
+              title="Suma las ofertas en remoto a las ciudades elegidas">
+        Remoto <span class="opacity-70">{{ u.remoto }}</span>
+      </button>
+      <button type="button" class="chip" [attr.aria-pressed]="filtros().hibrido" (click)="cambio.emit({ hibrido: !filtros().hibrido })"
+              title="Solo las híbridas (presencial unos días)">
+        Híbrido <span class="opacity-70">{{ u.hibrido }}</span>
+      </button>
+      @if (u.sin_ubicacion || filtros().sinUbicacion) {
+        <button type="button" class="chip" [attr.aria-pressed]="filtros().sinUbicacion"
+                (click)="cambio.emit({ sinUbicacion: !filtros().sinUbicacion })"
+                title="Ofertas que no dicen dónde son (ni ciudad ni remoto)">
+          Sin ubicación <span class="opacity-70">{{ u.sin_ubicacion }}</span>
+        </button>
+      }
+    }
+  </div>
+  @if (cuantasMas()) {
+    <details class="mt-2 text-sm" (toggle)="buscarCiudad.set('')">
+      <summary class="cursor-pointer text-xs text-e3 hover:underline">Más ciudades ({{ cuantasMas() }})</summary>
+      <div class="mt-2 rounded-md border border-linea p-2">
+        <label class="sr-only" for="buscar-ciudad">Buscar ciudad</label>
+        <input id="buscar-ciudad" class="campo mb-2" type="search" placeholder="Buscar ciudad" autocomplete="off"
+               [value]="buscarCiudad()" (input)="buscarCiudad.set($any($event.target).value)" />
+        <div class="max-h-60 space-y-2 overflow-y-auto">
+          @for (g of resto(); track g.pais) {
+            <div>
+              <p class="text-xs font-medium text-grafito">{{ nombrePais(g.pais) }}</p>
+              @for (c of g.ciudades; track c.ciudad) {
+                <label class="flex items-center gap-2 py-0.5 text-sm">
+                  <input type="checkbox" class="accent-e3" [checked]="filtros().ciudades.includes(c.ciudad)"
+                         (change)="alternarCiudad(c.ciudad)" />
+                  {{ c.ciudad }} <span class="text-xs text-grafito">{{ c.n }}</span>
+                </label>
+              }
+            </div>
+          } @empty {
+            <p class="text-xs text-grafito">Ninguna ciudad con ese nombre.</p>
+          }
+        </div>
+      </div>
+    </details>
+  }
+</fieldset>
+
+<fieldset>
+  <legend class="etiqueta">Encaje</legend>
+  <div class="flex flex-wrap gap-1">
+    @for (n of niveles; track n) {
+      <button type="button" class="chip" [attr.aria-pressed]="filtros().encaje.includes(n)" (click)="alternarNivel(n)"
+              [title]="'Encaje ' + rangoNivel[n]">
+        {{ nombreNivel[n] }} <span class="opacity-70">{{ rangoNivel[n] }}</span>
+      </button>
+    }
+  </div>
+</fieldset>
+
+@if (conOrden()) {
+  <div>
+    <label class="etiqueta" for="orden">Ordenar por</label>
+    <select id="orden" class="campo" [ngModel]="filtros().orden" (ngModelChange)="ordenar($event)">
+      <option value="encaje">Mejor encaje</option>
+      <option value="fecha">Más recientes</option>
+    </select>
+  </div>
+}
+
+<div class="-mx-1 flex flex-wrap gap-1" role="group" aria-label="Estado de las ofertas">
+  @for (p of pestanas(); track p.valor) {
+    <button type="button" [attr.aria-pressed]="filtros().estado === p.valor"
+            class="rounded-full px-2.5 py-1 text-xs"
+            [class]="filtros().estado === p.valor ? 'bg-tinta text-white' : 'text-grafito hover:bg-papel'"
+            (click)="cambio.emit({ estado: p.valor })">
+      {{ p.nombre }} <span class="opacity-70">{{ p.n }}</span>
+    </button>
+  }
+</div>
+
+@if (hayFiltros()) {
+  <button type="button" class="text-xs text-e3 underline hover:text-tinta" (click)="limpiarTodo(texto)">Limpiar filtros</button>
+}
+</div>

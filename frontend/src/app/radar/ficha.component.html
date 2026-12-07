@@ -16,7 +16,7 @@
         <h2 id="ficha-titulo" class="text-lg font-semibold leading-snug">{{ o.puesto }}</h2>
         <p class="text-sm text-grafito">{{ o.empresa || 'Empresa sin indicar' }}</p>
         <p class="text-sm text-grafito">
-          {{ o.ubicacion || 'Sin ubicación' }}@if (o.remoto) { · en remoto }@if (salario()) { · {{ salario() }} }
+          {{ lugar(o) }}@if (salario()) { · {{ salario() }} }
         </p>
         <p class="mt-1 text-xs text-e2">
           {{ nombreEstado(o.estado) }} · {{ o.analizada ? 'analizada con el modelo' : 'encaje rápido' }}
@@ -25,8 +25,10 @@
     } @else {
       <p class="flex-1 text-sm text-grafito">Cargando…</p>
     }
-    <button type="button" class="rounded-md p-1 text-grafito hover:bg-papel" (click)="cerrar.emit()"
-            aria-label="Cerrar la ficha">
+    <!-- En pantallas estrechas la ficha ocupa toda la pantalla: "Volver" se entiende mejor que una cruz -->
+    <button type="button" class="flex items-center gap-1 rounded-md p-1 text-sm text-grafito hover:bg-papel"
+            (click)="cerrar.emit()" aria-label="Volver y cerrar la ficha">
+      <span class="md:hidden" aria-hidden="true">Volver</span>
       <svg viewBox="0 0 20 20" class="size-5" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" /></svg>
     </button>
   </div>
@@ -111,11 +113,11 @@
         </section>
       }
 
-      @if (o.huecos.length) {
+      @if (o.huecos?.length) {
         <section>
           <h3 class="mb-1 font-medium">Lo que piden y no está en tu CV</h3>
           <ul class="flex flex-wrap gap-1.5">
-            @for (h of o.huecos; track h) {
+            @for (h of o.huecos ?? []; track h) {
               <li class="rounded-full border border-ocre/40 px-2 py-0.5 text-xs text-ocre">{{ h }}</li>
             }
           </ul>
@@ -183,6 +185,8 @@
         Vista el {{ o.fecha }}@if (o.publicada) {, publicada el {{ o.publicada.slice(0, 10) }}}.
         @if (o.fuente === 'adzuna') {
           <a class="underline" href="https://www.adzuna.es" target="_blank" rel="noopener">Empleos por Adzuna</a>
+        } @else if (o.fuente === 'jooble') {
+          <a class="underline" href="https://jooble.org" target="_blank" rel="noopener">Vía Jooble</a>
         } @else if (o.fuente) {
           Fuente: {{ o.fuente }}.
         }

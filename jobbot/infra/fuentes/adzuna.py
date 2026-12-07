@@ -1,20 +1,18 @@
 """Conector de la API oficial de Adzuna (D26). Uso personal con la clave del propio usuario; cada anuncio que se
 muestre debe llevar la marca "Adzuna" enlazada (condiciones de la API)."""
-import re
-from urllib.parse import urlsplit, urlunsplit
-
 import requests
 
 from jobbot.config import ADZUNA_APP_ID, ADZUNA_APP_KEY
+from jobbot.domain import lugares
 from jobbot.domain.text import html_to_text
+from jobbot.infra.fuentes import FuenteError, sin_query
 
 API = "https://api.adzuna.com/v1/api/jobs/{pais}/search/{pagina}"
 # países de Adzuna (no incluye Irlanda)
 PAISES = {"at", "au", "be", "br", "ca", "ch", "de", "es", "fr", "gb", "in", "it", "mx", "nl", "nz", "pl", "sg", "us", "za"}
-_REMOTO = re.compile(r"\b(remote|remoto|teletrabajo|100% remote|home office|fully remote)\b", re.I)
 
 
-class AdzunaError(RuntimeError):
+class AdzunaError(FuenteError):
     pass
 
 
@@ -26,35 +24,30 @@ def _limpio(html: str | None) -> str:
     return html_to_text(html or "").strip()
 
 
-def _sin_query(url: str) -> str:
-    """El enlace de Adzuna lleva parámetros de seguimiento que cambian en cada llamada: fuera, para que la huella
-    de la oferta sea estable (D37)."""
-    p = urlsplit(url or "")
-    return urlunsplit((p.scheme, p.netloc, p.path, "", "")) if p.netloc else ""
-
-
 def normalizar(r: dict, pais: str) -> dict:
     puesto, desc = _limpio(r.get("title")), _limpio(r.get("description"))
     loc = r.get("location") or {}
     areas = loc.get("area") or []
     predicho = str(r.get("salary_is_predicted", "0")) == "1"
+    modalidad = lugares.modalidad(loc.get("display_name"), puesto, descripcion=desc)
     return {
         "fuente": "adzuna",
         "id_externo": str(r.get("id", "")),
         "puesto": puesto,
         "empresa": _limpio((r.get("company") or {}).get("display_name")),
         "ubicacion": loc.get("display_name") or "",
-        "ciudad": areas[-1] if len(areas) > 1 else "",
+        "ciudad": lugares.ciudad_de_areas(areas) or "",
         "pais": pais,
         "lat": r.get("latitude"),
         "lon": r.get("longitude"),
-        "url": _sin_query(r.get("redirect_url", "")),
+        "url": sin_query(r.get("redirect_url", "")),
         "descripcion": desc,
         # un salario estimado por Adzuna no es dato de la oferta: no se guarda como si lo fuera
         "salario_min": None if predicho else r.get("salary_min"),
         "salario_max": None if predicho else r.get("salary_max"),
         "publicada": r.get("created"),
-        "remoto": 1 if _REMOTO.search(f"{puesto} {desc}") else None,
+        "modalidad": modalidad,
+        "remoto": 1 if modalidad == lugares.REMOTO else 0 if modalidad else None,
     }
 
 

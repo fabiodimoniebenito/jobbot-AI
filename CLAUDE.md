@@ -6,12 +6,14 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 
 ## Comandos (Windows; usar `py`, `python` puede no estar en el PATH)
 - `py -m pip install -r requirements.txt`
-- `py jobbot.py scan [--todos]`, `preparar <id>… | --todas`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … | --ubicar]`, `web [--puerto]` (también `py -m jobbot ...`)
+- `py jobbot.py scan [--todos]`, `preparar <id>… | --todas`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … [--fuentes adzuna jooble] | --empresa URL [--nombre N] | --ubicar]`, `web [--puerto]` (también `py -m jobbot ...`)
 - Web: `py jobbot.py web` → http://127.0.0.1:8000 (interfaz) y `/docs` (API); solo en este equipo, sin login hasta W5.
 - Interfaz (Angular, `frontend/`): `npm install`, `npm run build` (compila en `jobbot/web/static/`, ignorado por git),
   `npm start` (desarrollo en :4200 con proxy de `/api` a :8000), `npm test` (vitest) y `npm run api` (regenera
   `openapi.json` y el cliente `src/app/api/`: tras cambiar rutas o esquemas de la API).
 - Tests (sin red ni API): `py -m pip install -r requirements-dev.txt` y `py -m pytest`. Usan `cv_base.example.json`.
+  `tests/test_e2e.py` prueba la interfaz **compilada** en Chromium (`py -m playwright install chromium`): tras tocar el
+  frontend, `npm run build` antes; si falta la compilación o Chromium, se omite (D58).
 - Salida generada en `data/`: `jobbot.db` (SQLite), `ofertas.html`, `registro.csv`, `salidas/`. Los JSON antiguos
   (`ofertas.json`, `pendientes.json`, `vistas.json`) solo los lee `migrar`.
 
@@ -38,17 +40,23 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - `domain/`: `cv.py` (`CV` = maestro; `adjacent_skills`, `main_skills`, `cv_for_tailor`, `valid_skills`, `valid_adjacent`,
   `compose_perfil` aceptan un `cv` opcional, D46), `cv_import.py` (`normalizar`: CV subido -> formato `cv_base.json` sin lo que no esté en el texto, D47),
   `filters.py` (`hard_reject`, `titulo_excluido`, `nivel_info`, `empresa_en_texto`), `encaje.py` (`encaje_rapido`: 0-100
-  sin modelo, colorea el radar), `links.py` (`job_id`, `extract_job_links`,
+  sin modelo, colorea el radar; `coincidencias`: competencias del CV en la oferta), `lugares.py` (`normalizar_ciudad`,
+  `ciudad_de_areas`, `pais_de`, `modalidad`, `ubicar`: ciudad, país y presencial/híbrido/remoto; alias en `ALIAS`, D54),
+  `links.py` (`job_id`, `extract_job_links`,
   `extract_job_cards`), `text.py` (`html_to_text`, `slug`, `huella`).
 - `llm/`: `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_TAILOR`) y `client.py`
   (`claude_json()` sobre `_llm_text()`, que elige Anthropic u Ollama).
 - `infra/`: `gmail.py` (`scan_gmail(procesar, todos)` recibe el callback; `send_mail`), `web.py` (`fetch_page`),
   `db.py` (conexión SQLite, esquema, `transaccion()` con `BEGIN IMMEDIATE`; copia a `data/copias/` antes de cambiar el
   esquema), `migracion.py` (`migrar`, `falta_migrar`), `cvs.py` (tabla `cvs`; `sincronizar_maestro`, `maestro_id`),
-  `tareas.py` (tabla `tareas`: progreso de tareas largas), `cv_archivo.py` (texto de un CV subido: txt, PDF, DOCX; OCR con Tesseract si no hay texto, D49), `busquedas.py` (búsquedas del radar), `geo.py`
+  `tareas.py` (tabla `tareas`: progreso de tareas largas), `cv_archivo.py` (texto de un CV subido: txt, PDF, DOCX; OCR con Tesseract si no hay texto, D49), `busquedas.py` (búsquedas del radar), `empresas.py` (empresas vigiladas, D61), `geo.py`
   (`geocodificar`: Nominatim ≤ 1 petición/s con caché en `geocache`), `fuentes/adzuna.py` (API oficial de Adzuna,
-  `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`), `db.NoEncontrado` (la API lo devuelve como 404),
-  `storage.py` (`log`, `record_offer`, `ya_vista`, `ofertas`, `pendientes`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright).
+  `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`), `fuentes/jooble.py` (API de Jooble, una clave por país en `JOOBLE_CLAVES`, D59;
+  `fuentes.FuenteError` es el error común: 502), `fuentes/ats.py` (Greenhouse, Lever, Ashby y Personio sin clave;
+  `detectar(url)`, D61), `db.NoEncontrado` (la API lo devuelve como 404),
+  `storage.py` (`log`, `record_offer`, `ya_vista`, `ofertas`, `pendientes`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta; `fila_oferta` rellena
+  ciudad/país/modalidad con `lugares.ubicar`; `Filtros` + `construir_filtro` son el **único** sitio donde los filtros
+  de la lista pasan a SQL, y los usan `listar`, `ubicaciones` y `consultar`, D54), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright).
 - `services/`: `pipeline.py` (`process_text`, `procesar_oferta`, `preparar`, `completar`), `cvs.py`
   (`importar`, `importar_archivo`, `convertir`: el modelo convierte, el usuario confirma), `rapido.py` (`adaptar`: CV + oferta
   sin guardar nada, D51), `acciones.py`
@@ -60,7 +68,11 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   es el nombre de su función (no renombrarlas sin regenerar el cliente). Sirve la interfaz compilada de `web/static/` y
   devuelve `index.html` en cualquier ruta que no sea `/api` (rutas de Angular).
 - `frontend/` (Angular 22, standalone, signals, Tailwind v4, Leaflet + markercluster 1.5): `nucleo/` (encaje y colores,
-  tareas con sondeo de `/api/tareas`, config), `radar/` (página, `mapa.component`, `ficha.component`), `busquedas/`, `cvs/` (Mis CVs: importar, revisar, confirmar) y `rapido/` (adaptación rápida).
+  tareas con sondeo de `/api/tareas`, config), `ofertas/` (Ofertas en `/ofertas`, la vista principal: lista
+  de 50 en 50 con "Cargar más"; `/` redirige ahí; `filtros.ts` pasa los filtros de la URL a la API y vuelta y
+  `filtros.service.ts` es lo único que escribe la URL; la lista y el mapa los comparten, D53, D54), `radar/` (`mapa.page` en `/mapa`, que pide
+  `/api/ofertas/puntos`; `mapa.component`, lo único que carga Leaflet y su `leaflet.css`, D57; `ficha.component`), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
+  `busquedas/` (`/herramientas/busquedas`), `empresas/` (`/herramientas/empresas`, D61) y `rapido/` (`/herramientas/rapido`, adaptación rápida).
   `src/app/api/` es generado: no editarlo a mano. Colores y fuente en `src/styles.css` (`@theme`, D41).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
@@ -84,10 +96,14 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - **Tarjetas y enlaces**: `extract_job_cards()` corta el HTML del correo desde el primer enlace de cada oferta hasta el de la
   siguiente (fallo nº 1: el modelo mezclaba empresas al ver todas juntas). No fiarse del enlace que devuelve el modelo.
 - **Esquema**: `db.MIGRACIONES` es una lista de pasos; `user_version` dice cuántos se aplicaron. Para cambiar el esquema
-  se añade un paso al final, nunca se edita uno existente.
+  se añade un paso al final, nunca se edita uno existente. Un paso puede ser una función de Python (`paso(con)`) para
+  rellenar datos; corre en la misma transacción, tras la copia a `data/copias/`.
 - **Esquema v3** (base de la web, `docs/PLAN_WEB.md`): `ofertas` lleva `fuente` (`gmail`, `manual`…; `NULL` en las
   anteriores), `id_externo`, ubicación, salario, `encaje_rapido`, `analizada`, `cv_id`; tablas `cvs`, `busquedas`,
-  `geocache`, `tareas`. Ningún comentario SQL de `MIGRACIONES` puede llevar `;` (se separan sentencias por `;`; hay test).
+  `geocache`, `tareas`. **v4-v5** (D54): `modalidad` (presencial/hibrido/remoto; `remoto` se mantiene a juego),
+  `encaje_competencias` (JSON), índices de ciudad, encaje y `publicada`, y relleno de ciudad/país/modalidad de las
+  ofertas anteriores. "El encaje" es `COALESCE(puntuacion, encaje_rapido)` (`storage.ENCAJE`) en filtro, orden y
+  contadores; niveles en `storage.NIVELES` (alto ≥ 70, medio 40-69, bajo < 40). **v6** (D61): tabla `empresas`. Ningún comentario SQL de `MIGRACIONES` puede llevar `;` (se separan sentencias por `;`; hay test).
 - **Base**: tabla `ofertas` (clave `huella` = sha1 de empresa|puesto|url, `domain.text.huella`; los pendientes son
   `estado = 'pendiente'` con `pdf`) y tabla `vistas`. `upsert_oferta()` conserva la fecha de alta y no pisa un campo
   con un valor vacío.
@@ -96,18 +112,30 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - **Scan**: `scan_gmail()` descarga todos los correos (UID + `BODY.PEEK[]`) y cierra la conexión antes de procesar
   (Gmail la corta si el modelo tarda); al final reconecta y marca `\Seen` solo los que `process_text` no falló.
   Una oferta sin empresa no genera carta: queda en `falta descripción` y `completar` rellena la empresa.
-- **Radar**: búsqueda → Adzuna → dedup por `(fuente, id_externo)` y huella (URL sin query) → `hard_reject` →
+- **Radar**: búsqueda → sus fuentes (`radar.FUENTES`, en orden: Adzuna y luego Jooble; una que falla no para la otra)
+  → dedup por `(fuente, id_externo)`, por `text.identidad` (empresa + puesto + ciudad: la misma oferta en dos fuentes,
+  D59) y por huella (URL sin query) → `hard_reject` →
   `encaje_rapido` → estado `nueva` (o `descartada`), guardadas en lote (`storage.guardar_lote`, sin `registro.csv`).
-  El modelo solo entra con "Analizar" (`pipeline.analizar`) y "Preparar".
+  El modelo solo entra con "Analizar" (`pipeline.analizar`) y "Preparar". Empresas (D61): `radar.ejecutar_empresa` lee
+  su página de empleo y guarda solo lo que cumple alguna búsqueda activa (`filters.cumple_busqueda`); `ejecutar_activas`
+  hace búsquedas y luego empresas. El guardado común (repetidas, filtro duro, encaje) es `radar._guardar`.
+- **Ubicar** (D56): `radar.ubicar` agrupa las ofertas sin coordenadas por (ciudad, país) (`storage.lugares_sin_coordenadas`,
+  `poner_coordenadas_lugar`) y geocodifica una vez por grupo con caché. La web lo encadena (`app._y_ubicar`, misma tarea)
+  tras una búsqueda, un scan, una oferta pegada o una descripción completada; una sola pasada a la vez (`en_curso`).
 - **Review**: relee `carta.txt` de la carpeta del borrador; lo que ves es lo que se envía.
 
 ## Convenciones y trampas
 - Código y comentarios en español; nombres de datos en español (`puesto`, `empresa`, `puntuacion`, `motivo`).
 - Comentarios breves, solo cuando explican un porqué. Mantener el estilo y respetar el sentido de las dependencias entre capas.
+- **Frontend: toda consulta que se pueda relanzar** (filtros, zona del mapa, búsqueda al teclear, recarga manual)
+  **descarta las respuestas antiguas**: número de petición comprobado antes de tocar el estado (como `mapa.page.ts`),
+  `switchMap` o `resource()`. El debounce no basta: reduce llamadas pero no impide que se crucen. Y un error por cada
+  origen (arranque, consulta…): una carga correcta no debe borrar el error de otra.
 - **No editar `data/jobbot.db` a mano** ni borrar filas sin preguntar: es la única copia de los datos. Las transacciones
   evitan que dos procesos se pisen, pero una limpieza manual se hace con `scan` parado y tras copiar la base.
-- Los tests nunca tocan la base real: parchean `db.DB_FILE` con una ruta temporal. Tampoco usan red: Adzuna, Nominatim
-  y el modelo se simulan (`tests/test_fuentes.py`, `test_radar.py`, `test_api.py`). `conftest.py` fija la lista de
+- Los tests nunca tocan la base real: parchean `db.DB_FILE` con una ruta temporal. Tampoco usan red (`conftest.py` deja el
+  geocodificador sin red y Jooble sin claves por defecto): Adzuna, Jooble, Nominatim
+  y el modelo se simulan (`tests/test_fuentes.py`, `test_jooble.py`, `test_radar.py`, `test_api.py`). `conftest.py` fija la lista de
   exclusiones por defecto (no la del `.env`).
 - El CV solo puede variar por oferta en el orden de competencias y en `perfil_cierre` (última frase del perfil, validada por
   `compose_perfil()`). Los dos se guardan en la base (`perfil_cierre`, `competencias`, `adyacentes`); falta el comando
@@ -124,6 +152,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 ## Workflows
 - **Registrar en `DECISIONES.md` toda decisión de diseño importante** (qué, por qué —recursos, tiempo, escalabilidad,
   coste—, qué se descartó y qué cuesta), en el mismo cambio que la implementa. Las nuevas van al final con su número.
+- **Al terminar una fase o un cambio significativo**, con las pruebas en verde y antes de proponer el commit, pasar la
+  revisión de CodeRabbit con la skill `revision-coderabbit` (`.claude/skills/`) y tratar sus hallazgos.
 - **No hacer commits por iniciativa propia** (tampoco merges ni rebases): deja los cambios sin
   commit y pregunta. Solo se hace commit cuando el usuario lo pide en ese momento.
 - No subir nunca archivos al repositorio por tu cuenta sin antes preguntar.
