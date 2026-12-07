@@ -60,6 +60,8 @@ export class MapaComponent implements AfterViewInit, OnDestroy {
   private marcadores = new Map<string, MarcadorOferta>();
   private datos = new Map<string, Punto>();
   private pendiente?: Posicion;
+  /** Oferta que hay que sacar de su grupo en cuanto llegue su punto (se centró antes de tener los puntos). */
+  private revelar?: string;
   private observador?: ResizeObserver;
 
   constructor() {
@@ -154,6 +156,11 @@ export class MapaComponent implements AfterViewInit, OnDestroy {
     }
     this.grupo.addLayers(nuevos);
     this.grupo.refreshClusters();
+    const m = this.revelar ? this.marcadores.get(this.revelar) : undefined;
+    if (m) {
+      this.revelar = undefined;
+      this.grupo.zoomToShowLayer(m, () => this.aLaVista(m.getLatLng()));
+    }
   }
 
   private marcar(id: string | null) {
@@ -174,6 +181,7 @@ export class MapaComponent implements AfterViewInit, OnDestroy {
     const m = this.marcadores.get(o.id);
     if (m && this.grupo) this.grupo.zoomToShowLayer(m, () => this.aLaVista(m.getLatLng()));
     else {
+      this.revelar = o.id; // su punto llega con la consulta de esta zona
       this.mapa.setView([o.lat, o.lon], Math.max(this.mapa.getZoom(), 11));
       this.aLaVista([o.lat, o.lon]);
     }

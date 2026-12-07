@@ -538,3 +538,17 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   (`MAPA_TESELAS`, `MAPA_ATRIBUCION`) hasta Ajustes (W4).
 - **Cuesta:** con más de 2000 ofertas en la zona no se ven todas hasta acercar el mapa; el CSS de Leaflet es una
   petición más la primera vez que se abre el mapa.
+
+### D58. e2e con Playwright de Python dentro de pytest y presupuesto de tamaño (M5, dic-2026)
+- **Decisión:** la prueba de extremo a extremo (`tests/test_e2e.py`: filtrar Madrid en la lista → Mapa con los mismos
+  puntos → volver → "Mapa" de una tarjeta → su punto marcado y su ficha abierta) va en pytest con el Playwright de
+  Python, que ya es dependencia (PDF del CV). Arranca uvicorn en un hilo con base temporal y corta en el navegador toda
+  petición que no vaya a ese servidor (teselas incluidas). Se omite si falta la interfaz compilada o Chromium. El
+  presupuesto `initial` de `angular.json` baja a 400 kB (aviso) / 450 kB (error): hoy son unos 325 kB y Leaflet sumaría
+  casi 200, así que si alguien lo importa fuera del mapa, la build falla. Al entrar con `?oferta=` antes de tener los
+  puntos, el mapa recuerda la oferta y la saca de su grupo en cuanto llega su punto.
+- **Por qué:** una sola herramienta y un solo comando (`py -m pytest`); sin instalar Playwright de Node ni otro runner.
+- **Descartado:** `@playwright/test` en `frontend/` (otra instalación de navegadores y otro comando); comprobar el
+  tamaño con `--stats-json` y un script (el presupuesto ya lo hace sin código).
+- **Cuesta:** la e2e prueba la interfaz **compilada**: tras cambiar el frontend hay que `npm run build` antes de
+  `py -m pytest`, o prueba la versión anterior. Tarda unos 7 s.

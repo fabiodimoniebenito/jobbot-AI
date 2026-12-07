@@ -12,6 +12,8 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
   `npm start` (desarrollo en :4200 con proxy de `/api` a :8000), `npm test` (vitest) y `npm run api` (regenera
   `openapi.json` y el cliente `src/app/api/`: tras cambiar rutas o esquemas de la API).
 - Tests (sin red ni API): `py -m pip install -r requirements-dev.txt` y `py -m pytest`. Usan `cv_base.example.json`.
+  `tests/test_e2e.py` prueba la interfaz **compilada** en Chromium (`py -m playwright install chromium`): tras tocar el
+  frontend, `npm run build` antes; si falta la compilación o Chromium, se omite (D58).
 - Salida generada en `data/`: `jobbot.db` (SQLite), `ofertas.html`, `registro.csv`, `salidas/`. Los JSON antiguos
   (`ofertas.json`, `pendientes.json`, `vistas.json`) solo los lee `migrar`.
 

@@ -1,7 +1,7 @@
 # Plan: lista de ofertas como vista principal y mapa aparte
 
 Estado: 7-dic-2026. Sustituye a la parte del **Radar** de [`PLAN_WEB.md`](PLAN_WEB.md) (§2.1, pantalla 1) y a las
-fases R2-R5 (R1 ya está hecha: lista en `/`, mapa en `/mapa`, filtros en la URL, D53). **M1-M4 hechos** (D54, D56, D57).
+fases R2-R5 (R1 ya está hecha: lista en `/`, mapa en `/mapa`, filtros en la URL, D53). **M1-M5 hechos** (D54, D56-D58).
 El resto de ese plan sigue igual.
 
 ## 0. La decisión (registrada como D53 y D54 en `DECISIONES.md`)
@@ -151,7 +151,7 @@ Cada paso en su propia rama, y lo que se decida va a `DECISIONES.md`.
 | **M2** | Angular: rutas, `FiltrosService`, filtros, lista y ficha | **Usas jobbot desde la lista sin que exista el mapa** |
 | **M3** | Tarea de geocodificación con `geocache` y Nominatim (**hecha**, D56) | Las ofertas de Gmail con ciudad tienen coordenadas |
 | **M4** | `GET /api/ofertas/puntos`; componente `mapa-ofertas` diferido con agrupación, colores y franja de remotas; teselas configurables (**hecha**, D57) | La pestaña Mapa muestra lo mismo que la lista con esos filtros |
-| **M5** | "Ver en el mapa" desde la lista, `?oferta=` en el mapa, aviso de truncado, presupuesto de tamaño, e2e | Vas de una tarjeta a su punto y vuelves sin perder filtros |
+| **M5** | "Ver en el mapa" desde la lista, `?oferta=` en el mapa, aviso de truncado, presupuesto de tamaño, e2e (**hecha**, D58) | Vas de una tarjeta a su punto y vuelves sin perder filtros |
 
 M1 y M2 ya dejan la herramienta completa. M3–M5 se pueden aplazar sin bloquear nada.
 

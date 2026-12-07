@@ -90,7 +90,7 @@ tecnologías que no tienes), se usa la del maestro.
 | `py jobbot.py sync-cv --aplicar` | Escribe `cv_base.json` desde el PDF maestro (copia antes `cv_base.json.bak`). | Tras revisar el diff. |
 | `py jobbot.py --help` | Lista los comandos. | Ayuda. |
 | `py -m jobbot <comando>` | Equivale a `py jobbot.py <comando>`. | Alternativa. |
-| `py -m pytest` | Ejecuta los tests (sin red ni API; usan datos ficticios). | Tras tocar el código. |
+| `py -m pytest` | Ejecuta los tests (sin red ni API; usan datos ficticios). La prueba de la web usa la interfaz compilada (`npm run build`). | Tras tocar el código. |
 
 `scan` y `add` llaman al modelo: con Anthropic cuestan dinero, con Ollama no. `scan` además marca correos como leídos.
 
