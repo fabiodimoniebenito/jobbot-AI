@@ -1,12 +1,12 @@
 import email
 import imaplib
-import os
 import smtplib
 import sys
 from email.header import decode_header
 from email.message import EmailMessage
 from pathlib import Path
 
+from jobbot import config
 from jobbot.domain.cv import CV
 from jobbot.infra import cvs
 from jobbot.domain.links import extract_job_cards
@@ -19,16 +19,20 @@ def decode(s):
 
 
 def _credenciales() -> tuple[str, str]:
-    user, pw = os.getenv("GMAIL_USER"), os.getenv("GMAIL_APP_PASSWORD")
+    user, pw = config.ajuste("GMAIL_USER"), config.ajuste("GMAIL_APP_PASSWORD")
     if not (user and pw):
-        sys.exit("Faltan GMAIL_USER o GMAIL_APP_PASSWORD. Copia .env.example a .env en la carpeta del proyecto "
-                 "y rellénalo (ver MANUAL.md, sección 3).")
+        sys.exit("Faltan GMAIL_USER o GMAIL_APP_PASSWORD: ponlos en Herramientas > Ajustes de la web o en .env "
+                 "(ver MANUAL.md, sección 3).")
     return user, pw
 
 
-def _conectar() -> tuple[imaplib.IMAP4_SSL, str]:
-    user, pw = _credenciales()
-    label = os.getenv("ALERT_LABEL", "ofertas")
+def _cuenta() -> tuple[str, str, str]:
+    """(usuario, contraseña, etiqueta), leídos una vez: un scan entero usa el mismo buzón aunque cambien los Ajustes."""
+    return *_credenciales(), config.ajuste("ALERT_LABEL")
+
+
+def _conectar(cuenta: tuple[str, str, str]) -> tuple[imaplib.IMAP4_SSL, str]:
+    user, pw, label = cuenta
     imap = imaplib.IMAP4_SSL("imap.gmail.com")
     imap.login(user, pw)
     typ, _ = imap.select(f'"{label}"')
@@ -56,10 +60,11 @@ def _leer(raw: bytes) -> tuple[str, str, list[dict]]:
     return f"Asunto: {asunto}\n\n{body}", asunto, tarjetas
 
 
-def _marcar_leidos(uids: list[bytes]):
-    """Conexión nueva: Gmail corta la anterior si el modelo tarda (WinError 10054/10060)."""
+def _marcar_leidos(uids: list[bytes], cuenta: tuple[str, str, str]):
+    """Conexión nueva al mismo buzón (un UID solo vale en el suyo): Gmail corta la anterior si el modelo tarda
+    (WinError 10054/10060)."""
     try:
-        imap, _ = _conectar()
+        imap, _ = _conectar(cuenta)
         for uid in uids:
             imap.uid("STORE", uid, "+FLAGS", "\\Seen")
         imap.logout()
@@ -71,7 +76,8 @@ def _marcar_leidos(uids: list[bytes]):
 def scan_gmail(procesar, todos: bool = False):
     """`procesar(texto, fuente, tarjetas)` se llama por correo; solo se marca leído si no falla.
     Primero descarga todo y cierra la conexión: procesar con un modelo local puede tardar minutos por correo."""
-    imap, label = _conectar()
+    cuenta = _cuenta()
+    imap, label = _conectar(cuenta)
     _, data = imap.uid("SEARCH", None, "ALL" if todos else "UNSEEN")  # UID: estable entre conexiones
     uids = data[0].split()
     print(f"{len(uids)} correo(s) {'en' if todos else 'sin leer en'} '{label}'")
@@ -91,7 +97,7 @@ def scan_gmail(procesar, todos: bool = False):
                 print(f"  ! error procesando un correo: {ex}")
     finally:  # también si se corta con Ctrl+C: lo ya procesado queda leído
         if ok:
-            _marcar_leidos(ok)
+            _marcar_leidos(ok, cuenta)
 
 
 def send_mail(p: dict):

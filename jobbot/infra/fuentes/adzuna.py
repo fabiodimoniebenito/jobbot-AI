@@ -2,7 +2,7 @@
 muestre debe llevar la marca "Adzuna" enlazada (condiciones de la API)."""
 import requests
 
-from jobbot.config import ADZUNA_APP_ID, ADZUNA_APP_KEY
+from jobbot import config
 from jobbot.domain import lugares
 from jobbot.domain.text import html_to_text
 from jobbot.infra.fuentes import FuenteError, sin_query
@@ -17,7 +17,7 @@ class AdzunaError(FuenteError):
 
 
 def configurada() -> bool:
-    return bool(ADZUNA_APP_ID and ADZUNA_APP_KEY)
+    return bool(config.ajuste("ADZUNA_APP_ID") and config.ajuste("ADZUNA_APP_KEY"))
 
 
 def _limpio(html: str | None) -> str:
@@ -54,12 +54,12 @@ def normalizar(r: dict, pais: str) -> dict:
 def buscar(palabras: str, pais: str, lugar: str | None = None, radio_km: int | None = None, paginas: int = 1,
            por_pagina: int = 50, max_dias: int = 30, sesion=requests) -> list[dict]:
     if not configurada():
-        raise AdzunaError("Falta la clave de Adzuna: pon ADZUNA_APP_ID y ADZUNA_APP_KEY en .env "
+        raise AdzunaError("Falta la clave de Adzuna: ponla en Herramientas > Ajustes "
                           "(gratis en developer.adzuna.com).")
     pais = (pais or "").lower()
     if pais not in PAISES:
         raise AdzunaError(f"Adzuna no cubre el país '{pais}'. Países: {', '.join(sorted(PAISES))}.")
-    params = {"app_id": ADZUNA_APP_ID, "app_key": ADZUNA_APP_KEY, "what": palabras, "results_per_page": por_pagina,
+    params = {"app_id": config.ajuste("ADZUNA_APP_ID"), "app_key": config.ajuste("ADZUNA_APP_KEY"), "what": palabras, "results_per_page": por_pagina,
               "max_days_old": max_dias, "sort_by": "date", "content-type": "application/json"}
     if lugar:
         params["where"] = lugar
@@ -72,7 +72,7 @@ def buscar(palabras: str, pais: str, lugar: str | None = None, radio_km: int | N
         except requests.RequestException as ex:
             raise AdzunaError(f"No pude conectar con Adzuna: {ex}") from ex
         if r.status_code in (401, 403):
-            raise AdzunaError("Adzuna rechaza la clave (revisa ADZUNA_APP_ID y ADZUNA_APP_KEY).")
+            raise AdzunaError("Adzuna rechaza la clave (revísala en Ajustes: ADZUNA_APP_ID y ADZUNA_APP_KEY).")
         if r.status_code == 429:
             raise AdzunaError("Límite de peticiones de Adzuna alcanzado; prueba más tarde.")
         if r.status_code != 200:

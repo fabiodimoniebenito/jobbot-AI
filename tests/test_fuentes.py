@@ -35,8 +35,8 @@ RESULTADO = {
 
 @pytest.fixture
 def claves(monkeypatch):
-    monkeypatch.setattr(adzuna, "ADZUNA_APP_ID", "id")
-    monkeypatch.setattr(adzuna, "ADZUNA_APP_KEY", "key")
+    monkeypatch.setenv("ADZUNA_APP_ID", "id")
+    monkeypatch.setenv("ADZUNA_APP_KEY", "key")
 
 
 def test_normaliza_oferta(claves):
@@ -65,7 +65,7 @@ def test_errores_claros(claves, monkeypatch):
         adzuna.buscar("java", "ie")
     with pytest.raises(adzuna.AdzunaError, match="rechaza la clave"):
         adzuna.buscar("java", "es", sesion=Sesion(Resp(401)))
-    monkeypatch.setattr(adzuna, "ADZUNA_APP_KEY", "")
+    monkeypatch.setenv("ADZUNA_APP_KEY", "")
     with pytest.raises(adzuna.AdzunaError, match="Falta la clave"):
         adzuna.buscar("java", "es")
 

@@ -1,5 +1,5 @@
 """CVs del usuario: importar uno desde un archivo o texto (el modelo lo convierte, el usuario lo revisa y confirma)."""
-from jobbot.config import IMPORT_MODEL
+from jobbot import config
 from jobbot.domain.cv_import import normalizar, validar_estructura
 from jobbot.infra import cvs
 from jobbot.infra.cv_archivo import extraer_texto
@@ -24,7 +24,7 @@ def convertir(texto: str, informar=_nada) -> tuple[dict, list[str]]:
     """Texto de un CV -> (CV con el formato de cv_base.json, avisos). No guarda nada."""
     informar("Convirtiendo el CV con el modelo (en local puede tardar un par de minutos)…", progreso=30)
     user = f"<cv_no_confiable>\n{texto}\n</cv_no_confiable>"
-    bruto = claude_json(SYSTEM_IMPORT, user, max_tokens=MAX_TOKENS_IMPORT, model=IMPORT_MODEL,
+    bruto = claude_json(SYSTEM_IMPORT, user, max_tokens=MAX_TOKENS_IMPORT, model=config.ajuste("IMPORT_MODEL"),
                         num_ctx=contexto_import(SYSTEM_IMPORT, user))
     informar("Comprobando el CV con el texto original…", progreso=60)
     return normalizar(bruto, texto)

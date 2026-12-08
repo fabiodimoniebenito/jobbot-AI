@@ -30,6 +30,11 @@ export const routes: Routes = [
     loadComponent: () => import('./rapido/rapido.page').then((m) => m.RapidoPage),
     title: 'Adaptación rápida · jobbot',
   },
+  {
+    path: 'herramientas/ajustes',
+    loadComponent: () => import('./ajustes/ajustes.page').then((m) => m.AjustesPage),
+    title: 'Ajustes · jobbot',
+  },
   // rutas de antes del rediseño
   { path: 'busquedas', redirectTo: 'herramientas/busquedas' },
   { path: 'rapido', redirectTo: 'herramientas/rapido' },

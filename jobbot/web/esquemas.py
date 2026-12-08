@@ -291,3 +291,29 @@ class Salud(BaseModel):
     ofertas: int
     proveedor_modelo: str
     adzuna_configurada: bool
+
+
+class AjusteVista(BaseModel):
+    """Un ajuste para la página de Ajustes (D62). Un secreto nunca trae su valor: solo `puesto` y `final`."""
+    clave: str
+    grupo: Literal["modelo", "ofertas", "fuentes", "gmail", "mapa"]
+    tipo: str
+    opciones: list[str]
+    secreto: bool
+    origen: Literal["ajustes", "env", "defecto"]
+    valor: str | None  # None si es secreto
+    puesto: bool
+    final: str | None  # 4 últimos caracteres de un secreto largo
+    ilegible: bool  # secreto guardado que ya no se puede descifrar (clave de cifrado cambiada o perdida)
+    minimo: int | None = None
+    maximo: int | None = None
+
+
+class CambioAjustes(BaseModel):
+    """Claves que cambian; `null` o "" quita el ajuste (vuelve el del .env o el valor por defecto)."""
+    cambios: dict[str, str | None] = Field(max_length=50)
+
+
+class Prueba(BaseModel):
+    ok: bool
+    mensaje: str

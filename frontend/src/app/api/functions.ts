@@ -83,6 +83,12 @@ export type { ConfirmarCv$Params as ConfirmarCv$Params } from './fn/operations/c
 export { confirmarCv as confirmarCv } from './fn/operations/confirmar-cv';
 export type { CvPredeterminado$Params as CvPredeterminado$Params } from './fn/operations/cv-predeterminado';
 export { cvPredeterminado as cvPredeterminado } from './fn/operations/cv-predeterminado';
+export type { ListarAjustes$Params as ListarAjustes$Params } from './fn/operations/listar-ajustes';
+export { listarAjustes as listarAjustes } from './fn/operations/listar-ajustes';
+export type { CambiarAjustes$Params as CambiarAjustes$Params } from './fn/operations/cambiar-ajustes';
+export { cambiarAjustes as cambiarAjustes } from './fn/operations/cambiar-ajustes';
+export type { ProbarAjuste$Params as ProbarAjuste$Params } from './fn/operations/probar-ajuste';
+export { probarAjuste as probarAjuste } from './fn/operations/probar-ajuste';
 export type { AdaptarRapido$Params as AdaptarRapido$Params } from './fn/operations/adaptar-rapido';
 export { adaptarRapido as adaptarRapido } from './fn/operations/adaptar-rapido';
 export type { CvRapidoPdf$Params as CvRapidoPdf$Params } from './fn/operations/cv-rapido-pdf';

@@ -11,13 +11,16 @@ os.environ["CV_FILE"] = str(ROOT / "cv_base.example.json")
 
 
 @pytest.fixture(autouse=True)
-def _exclusiones_por_defecto(monkeypatch):
-    """Los tests usan la lista de exclusiones por defecto, no la del .env de quien los ejecute."""
-    from jobbot.config import EXCLUIR_TITULOS_DEFECTO
-    from jobbot.domain import filters
+def _aislado(monkeypatch, tmp_path):
+    """Cada test con su base y su clave de cifrado temporales (nunca data/ real) y sin los ajustes del .env de quien
+    los ejecuta: valen los valores por defecto y cada test pone los suyos con setenv o ajustes.guardar (D62)."""
+    from jobbot import config
+    from jobbot.infra import cifrado, db
 
-    monkeypatch.setattr(filters, "EXCLUIR_TITULOS", EXCLUIR_TITULOS_DEFECTO)
-    monkeypatch.setattr(filters.titulo_excluido, "__defaults__", (EXCLUIR_TITULOS_DEFECTO,))
+    monkeypatch.setattr(db, "DB_FILE", tmp_path / "jobbot.db")
+    monkeypatch.setattr(cifrado, "CLAVE_FILE", tmp_path / "clave_ajustes")
+    for clave in [*config.AJUSTES, "JOBBOT_SECRET"]:
+        monkeypatch.delenv(clave, raising=False)
 
 
 class _SinRed:
@@ -37,9 +40,16 @@ def _geocodificador_sin_red(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _jooble_sin_claves(monkeypatch):
-    """Ni las claves de Jooble del .env de quien ejecuta los tests ni su JOOBLE_URL: cada test pone las suyas."""
+def _jooble_url_por_defecto(monkeypatch):
+    """Ni la JOOBLE_URL del .env de quien ejecuta los tests (las claves ya las quita `_aislado`)."""
     from jobbot.infra.fuentes import jooble
 
-    monkeypatch.setattr(jooble, "JOOBLE_CLAVES", {})
     monkeypatch.setattr(jooble, "JOOBLE_URL", "https://{pais}.jooble.org/api/{clave}")
+
+
+@pytest.fixture(autouse=True)
+def _cliente_de_pruebas_local(monkeypatch):
+    """TestClient llama con Host "testserver": se admite solo en los tests (D63)."""
+    from jobbot.web import app as web
+
+    monkeypatch.setattr(web, "HOSTS_LOCALES", web.HOSTS_LOCALES | {"testserver"})

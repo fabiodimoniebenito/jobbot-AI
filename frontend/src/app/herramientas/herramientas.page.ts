@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-/** Herramientas (D53): lo que no es repasar ofertas. W4 añadirá Gmail, Primeros pasos y Ajustes. */
+/** Herramientas (D53): lo que no es repasar ofertas. W4 añadirá Gmail y Primeros pasos. */
 @Component({
   selector: 'app-herramientas',
   imports: [RouterLink],
@@ -38,6 +38,11 @@ export class HerramientasPage {
       ruta: '/herramientas/rapido',
       nombre: 'Adaptación rápida',
       texto: 'Un CV y una oferta suelta: carta, CV en PDF y lo que te falta, sin guardar nada.',
+    },
+    {
+      ruta: '/herramientas/ajustes',
+      nombre: 'Ajustes',
+      texto: 'Modelo y su clave, claves de Adzuna, Jooble y Gmail, puntuación mínima y mapa, sin tocar el .env.',
     },
   ];
 }

@@ -1,4 +1,5 @@
 import { Component, inject, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Api } from '../api/api';
 import { ejecutarRadar } from '../api/functions';
 import { ConfigService } from '../nucleo/config.service';
@@ -7,6 +8,7 @@ import { TareasService, mensajeError } from '../nucleo/tareas.service';
 /** "Buscar ofertas nuevas" (todas las búsquedas activas) con su resultado y el aviso si falta la clave de Adzuna. */
 @Component({
   selector: 'app-buscar-nuevas',
+  imports: [RouterLink],
   template: `
     <div class="flex flex-wrap items-center gap-2">
       <button type="button" class="boton-principal" (click)="buscar()" [disabled]="buscando()">
@@ -16,8 +18,8 @@ import { TareasService, mensajeError } from '../nucleo/tareas.service';
     </div>
     @if (config.config() && !config.config()!.adzuna_configurada) {
       <p class="rounded-md bg-ocre-claro px-3 py-2 text-xs text-tinta">
-        Falta tu clave de Adzuna: añade <code>ADZUNA_APP_ID</code> y <code>ADZUNA_APP_KEY</code> a
-        <code>.env</code> (gratis en developer.adzuna.com).
+        Falta tu clave de Adzuna: ponla en <a routerLink="/herramientas/ajustes" class="text-e3 underline">Ajustes</a>
+        (gratis en developer.adzuna.com).
       </p>
     }
     @if (aviso()) {

@@ -1,0 +1,124 @@
+<div class="mx-auto max-w-3xl p-6">
+  <h1 class="text-2xl font-semibold tracking-tight">Ajustes</h1>
+  <p class="mt-1 max-w-prose text-sm text-grafito">
+    Lo que pongas aquí manda sobre el archivo <code>.env</code> y vale también para la línea de comandos. Las claves y
+    contraseñas se guardan cifradas y no vuelven a mostrarse: solo sus últimas letras.
+  </p>
+
+  @if (errorCarga()) {
+    <p class="mt-4 rounded-md border border-peligro/30 px-3 py-2 text-sm text-peligro" role="alert">{{ errorCarga() }}</p>
+  }
+
+  <form class="mt-6 space-y-8" (ngSubmit)="guardar()">
+    @for (g of grupos; track g.id) {
+      <fieldset class="rounded-lg border border-linea bg-white p-4">
+        <legend class="px-1 font-semibold">{{ g.nombre }}</legend>
+        <p class="-mt-1 mb-4 text-sm text-grafito">{{ g.texto }}</p>
+
+        <div class="space-y-5">
+          @for (a of del(g.id); track a.clave) {
+            <div>
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <label class="etiqueta" [for]="'aj-' + a.clave">{{ textos[a.clave]?.nombre ?? a.clave }}</label>
+                <span class="text-xs" [class.text-grafito]="!a.ilegible" [class.text-peligro]="a.ilegible">
+                  @if (cambiado(a.clave)) {
+                    <span class="font-medium text-e3">{{ valorDe(a.clave) === null ? 'se quitará al guardar' : 'sin guardar' }}</span>
+                  } @else {
+                    {{ origenTexto(a) }}
+                  }
+                </span>
+              </div>
+
+              @if (a.secreto && !editando().has(a.clave)) {
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="flex-1 text-sm" [id]="'aj-' + a.clave">
+                    @if (cambiado(a.clave) && valorDe(a.clave) === null) {
+                      <span class="text-grafito">Se quitará</span>
+                    } @else if (a.puesto) {
+                      Puesta{{ a.final ? ', termina en …' + a.final : '' }}
+                    } @else {
+                      <span class="text-grafito">Sin poner</span>
+                    }
+                  </p>
+                  <button type="button" class="boton" (click)="abrir(a)">{{ a.puesto ? 'Cambiar' : 'Poner' }}</button>
+                  @if (a.origen === 'ajustes' && !cambiado(a.clave)) {
+                    <button type="button" class="boton" (click)="quitar(a)">Quitar</button>
+                  }
+                  @if (cambiado(a.clave)) {
+                    <button type="button" class="boton" (click)="deshacer(a)">Deshacer</button>
+                  }
+                </div>
+              } @else {
+                <div class="flex flex-wrap items-center gap-2">
+                  @if (a.tipo === 'opcion') {
+                    <select class="campo flex-1" [id]="'aj-' + a.clave" [name]="a.clave"
+                            [ngModel]="valorDe(a.clave) ?? ''" (ngModelChange)="poner(a, $event)">
+                      @for (o of a.opciones; track o) {
+                        <option [value]="o">{{ o === 'anthropic' ? 'Anthropic' : o === 'ollama' ? 'Ollama' : o }}</option>
+                      }
+                    </select>
+                  } @else if (a.tipo === 'lista') {
+                    <textarea class="campo flex-1" rows="3" [id]="'aj-' + a.clave" [name]="a.clave"
+                              [ngModel]="valorDe(a.clave) ?? ''" (ngModelChange)="poner(a, $event)"></textarea>
+                  } @else {
+                    <input class="campo flex-1" [id]="'aj-' + a.clave" [name]="a.clave" autocomplete="off"
+                           [type]="a.secreto ? 'password' : a.tipo === 'entero' ? 'number' : a.tipo === 'correo' ? 'email' : 'text'"
+                           [attr.min]="a.minimo ?? null" [attr.max]="a.maximo ?? null"
+                           [attr.placeholder]="a.secreto ? 'Escribe la nueva' : null"
+                           [ngModel]="valorDe(a.clave) ?? ''"
+                           (ngModelChange)="poner(a, $event)" />
+                  }
+                  @if (a.secreto) {
+                    <button type="button" class="boton" (click)="deshacer(a)">Cancelar</button>
+                  } @else if (a.origen === 'ajustes' && !cambiado(a.clave)) {
+                    <button type="button" class="boton" (click)="quitar(a)"
+                            [attr.aria-label]="'Volver al valor del .env o por defecto: ' + (textos[a.clave]?.nombre ?? a.clave)">
+                      Restablecer
+                    </button>
+                  } @else if (cambiado(a.clave)) {
+                    <button type="button" class="boton" (click)="deshacer(a)">Deshacer</button>
+                  }
+                </div>
+              }
+              @if (textos[a.clave]?.ayuda) {
+                <p class="mt-1 text-xs text-grafito">{{ textos[a.clave]?.ayuda }}</p>
+              }
+            </div>
+          }
+        </div>
+
+        @if (g.probar) {
+          <div class="mt-5 space-y-2 border-t border-linea pt-4">
+            @for (s of g.probar; track s) {
+              <div class="flex flex-wrap items-center gap-3">
+                <button type="button" class="boton" (click)="probar(s)" [disabled]="hayCambios() || pruebas()[s] === 'probando'">
+                  {{ pruebas()[s] === 'probando' ? 'Probando…' : 'Probar ' + nombreServicio[s] }}
+                </button>
+                @if (resultado(s); as r) {
+                  <p class="text-sm" [class.text-peligro]="!r.ok" [class.text-e3]="r.ok" role="status">{{ r.mensaje }}</p>
+                }
+              </div>
+            }
+            @if (hayCambios()) {
+              <p class="text-xs text-grafito">Guarda los cambios antes de probar: se prueba lo guardado.</p>
+            }
+          </div>
+        }
+      </fieldset>
+    }
+
+    <div class="sticky bottom-0 -mx-6 flex flex-wrap items-center gap-3 border-t border-linea bg-papel/95 px-6 py-3">
+      <button type="submit" class="boton-principal" [disabled]="!hayCambios() || guardando()">
+        {{ guardando() ? 'Guardando…' : 'Guardar cambios' }}
+      </button>
+      <button type="button" class="boton" [disabled]="!hayCambios() || guardando()" (click)="descartar()">
+        Descartar cambios
+      </button>
+      @if (errorGuardar()) {
+        <p class="text-sm text-peligro" role="alert">{{ errorGuardar() }}</p>
+      } @else if (aviso()) {
+        <p class="text-sm text-grafito" role="status">{{ aviso() }}</p>
+      }
+    </div>
+  </form>
+</div>

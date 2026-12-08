@@ -25,7 +25,7 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
   `valid_skills()`/`valid_adjacent()` filtran lo que el modelo destaca, y las entradas con `VERIFICAR`/`COMPLETAR` se
   ignoran. No añadir tecnologías al CV que el usuario no haya confirmado en `competencias_adyacentes`.
 - **No tocar `.env`** ni imprimir su contenido (clave de Anthropic y contraseña de aplicación de Gmail). `.env.example`
-  es solo plantilla.
+  es solo plantilla. Lo mismo con los secretos de Ajustes: no leer `data/clave_ajustes` ni descifrar la tabla `ajustes`.
 - **`cv_base.json` es privado** (datos personales reales) y está en `.gitignore`; la plantilla pública es
   `cv_base.example.json`, con datos ficticios. No copiar datos reales del CV a ejemplos, documentación ni commits.
   El proyecto es MIT (`LICENSE`).
@@ -35,8 +35,12 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 ## Arquitectura (paquete `jobbot/`)
 Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `domain` → `config`. `domain` es lógica pura
 (sin red ni escribir en disco; solo lee `cv_base.json` al importar) y es lo que cubren los tests.
-- `config.py`: rutas (`data/`), variables de entorno, `MODEL`, `SCORE_MODEL`, `MIN_SCORE`, `LLM_PROVIDER`. `CV_FILE`
-  permite apuntar a otro CV (los tests usan el de ejemplo).
+- `config.py`: rutas (`data/`) y variables de entorno del equipo (`CV_FILE`, que los tests apuntan al CV de ejemplo,
+  `MASTER_CV`, `TESSERACT_CMD`, `JOOBLE_URL`…). Lo que el usuario configura (modelo y su clave, `MIN_SCORE`,
+  `EXCLUIR_TITULOS`, claves de Adzuna/Jooble/Gmail, mapa) está en `AJUSTES` y se lee **al usarlo** con
+  `config.ajuste(clave)` (o `min_score()`, `excluir_titulos()`, `jooble_claves()`): Ajustes de la web > `.env` >
+  defecto (D62). Nunca `from jobbot.config import` de un ajuste: se quedaría con el valor del arranque. `config` no
+  importa `infra`: `infra/ajustes.py` se registra como fuente (`registrar_fuente`) al importar `jobbot.infra`.
 - `domain/`: `cv.py` (`CV` = maestro; `adjacent_skills`, `main_skills`, `cv_for_tailor`, `valid_skills`, `valid_adjacent`,
   `compose_perfil` aceptan un `cv` opcional, D46), `cv_import.py` (`normalizar`: CV subido -> formato `cv_base.json` sin lo que no esté en el texto, D47),
   `filters.py` (`hard_reject`, `titulo_excluido`, `nivel_info`, `empresa_en_texto`), `encaje.py` (`encaje_rapido`: 0-100
@@ -49,6 +53,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - `infra/`: `gmail.py` (`scan_gmail(procesar, todos)` recibe el callback; `send_mail`), `web.py` (`fetch_page`),
   `db.py` (conexión SQLite, esquema, `transaccion()` con `BEGIN IMMEDIATE`; copia a `data/copias/` antes de cambiar el
   esquema), `migracion.py` (`migrar`, `falta_migrar`), `cvs.py` (tabla `cvs`; `sincronizar_maestro`, `maestro_id`),
+  `ajustes.py` (tabla `ajustes`: `validar`, `guardar`, `listar`; nunca devuelve un secreto), `cifrado.py` (Fernet con
+  `JOBBOT_SECRET` o `data/clave_ajustes`; `descifrar` da `None` si la clave cambió),
   `tareas.py` (tabla `tareas`: progreso de tareas largas), `cv_archivo.py` (texto de un CV subido: txt, PDF, DOCX; OCR con Tesseract si no hay texto, D49), `busquedas.py` (búsquedas del radar), `empresas.py` (empresas vigiladas, D61), `geo.py`
   (`geocodificar`: Nominatim ≤ 1 petición/s con caché en `geocache`), `fuentes/adzuna.py` (API oficial de Adzuna,
   `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`), `fuentes/jooble.py` (API de Jooble, una clave por país en `JOOBLE_CLAVES`, D59;
@@ -63,16 +69,19 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   (`guardar_carta`, `descartar`, `enviada_a_mano`, `enviar(confirmar=True)`: las usan `review` y la web), `review.py`
   (consola), `tareas.py` (`lanzar`: función larga en un hilo con progreso en la base) y `radar.py`
   (`ejecutar_busqueda`, `ejecutar_activas`, `ubicar`). `pipeline.analizar()` puntúa con el modelo una oferta guardada.
+  `ajustes.py` (`probar`: modelo, Adzuna, Jooble; el del modelo no gasta, `llm.client.probar`).
 - `web/`: `app.py` (FastAPI; rutas en `/api`, errores 404/400/422/502) y `esquemas.py` (Pydantic; `Envio.confirmar` es
   `StrictBool`). La web no lleva lógica: llama a `services/`. `openapi.py` vuelca el esquema; el `operationId` de cada ruta
   es el nombre de su función (no renombrarlas sin regenerar el cliente). Sirve la interfaz compilada de `web/static/` y
-  devuelve `index.html` en cualquier ruta que no sea `/api` (rutas de Angular).
+  devuelve `index.html` en cualquier ruta que no sea `/api` (rutas de Angular). Middleware D63: 403 si el `Host` no es
+  `127.0.0.1`/`localhost` o si una petición que cambia algo trae un `Origin` de otra web (`HOSTS_LOCALES`).
 - `frontend/` (Angular 22, standalone, signals, Tailwind v4, Leaflet + markercluster 1.5): `nucleo/` (encaje y colores,
   tareas con sondeo de `/api/tareas`, config), `ofertas/` (Ofertas en `/ofertas`, la vista principal: lista
   de 50 en 50 con "Cargar más"; `/` redirige ahí; `filtros.ts` pasa los filtros de la URL a la API y vuelta y
   `filtros.service.ts` es lo único que escribe la URL; la lista y el mapa los comparten, D53, D54), `radar/` (`mapa.page` en `/mapa`, que pide
   `/api/ofertas/puntos`; `mapa.component`, lo único que carga Leaflet y su `leaflet.css`, D57; `ficha.component`), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
-  `busquedas/` (`/herramientas/busquedas`), `empresas/` (`/herramientas/empresas`, D61) y `rapido/` (`/herramientas/rapido`, adaptación rápida).
+  `busquedas/` (`/herramientas/busquedas`), `empresas/` (`/herramientas/empresas`, D61), `rapido/` (`/herramientas/rapido`, adaptación rápida) y `ajustes/`
+  (`/herramientas/ajustes`, D62; tras guardar, `ConfigService.recargar()`).
   `src/app/api/` es generado: no editarlo a mano. Colores y fuente en `src/styles.css` (`@theme`, D41).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
@@ -103,7 +112,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `geocache`, `tareas`. **v4-v5** (D54): `modalidad` (presencial/hibrido/remoto; `remoto` se mantiene a juego),
   `encaje_competencias` (JSON), índices de ciudad, encaje y `publicada`, y relleno de ciudad/país/modalidad de las
   ofertas anteriores. "El encaje" es `COALESCE(puntuacion, encaje_rapido)` (`storage.ENCAJE`) en filtro, orden y
-  contadores; niveles en `storage.NIVELES` (alto ≥ 70, medio 40-69, bajo < 40). **v6** (D61): tabla `empresas`. Ningún comentario SQL de `MIGRACIONES` puede llevar `;` (se separan sentencias por `;`; hay test).
+  contadores; niveles en `storage.NIVELES` (alto ≥ 70, medio 40-69, bajo < 40). **v6** (D61): tabla `empresas`. **v7** (D62): tabla `ajustes` (secretos cifrados). Ningún comentario SQL de `MIGRACIONES` puede llevar `;` (se separan sentencias por `;`; hay test).
 - **Base**: tabla `ofertas` (clave `huella` = sha1 de empresa|puesto|url, `domain.text.huella`; los pendientes son
   `estado = 'pendiente'` con `pdf`) y tabla `vistas`. `upsert_oferta()` conserva la fecha de alta y no pisa un campo
   con un valor vacío.
@@ -133,10 +142,14 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   origen (arranque, consulta…): una carga correcta no debe borrar el error de otra.
 - **No editar `data/jobbot.db` a mano** ni borrar filas sin preguntar: es la única copia de los datos. Las transacciones
   evitan que dos procesos se pisen, pero una limpieza manual se hace con `scan` parado y tras copiar la base.
-- Los tests nunca tocan la base real: parchean `db.DB_FILE` con una ruta temporal. Tampoco usan red (`conftest.py` deja el
-  geocodificador sin red y Jooble sin claves por defecto): Adzuna, Jooble, Nominatim
-  y el modelo se simulan (`tests/test_fuentes.py`, `test_jooble.py`, `test_radar.py`, `test_api.py`). `conftest.py` fija la lista de
-  exclusiones por defecto (no la del `.env`).
+- Los tests nunca tocan la base real: `conftest.py` (`_aislado`, automático) pone `db.DB_FILE` y `cifrado.CLAVE_FILE`
+  en una carpeta temporal y quita del entorno todos los `AJUSTES` del `.env` de quien los ejecuta (valen los valores por
+  defecto; cada test pone los suyos con `monkeypatch.setenv` o `ajustes.guardar`). Tampoco usan red (`conftest.py` deja
+  el geocodificador sin red): Adzuna, Jooble, Nominatim y el modelo se simulan (`tests/test_fuentes.py`,
+  `test_jooble.py`, `test_radar.py`, `test_api.py`). `TestClient` llama con Host `testserver`, que `conftest.py` añade a
+  `HOSTS_LOCALES` solo en los tests.
+- `domain` no lee ajustes: `hard_reject`, `titulo_excluido` y `encaje_rapido` reciben las exclusiones como parámetro
+  (`services` les pasa `config.excluir_titulos()`; por defecto, la lista de fábrica).
 - El CV solo puede variar por oferta en el orden de competencias y en `perfil_cierre` (última frase del perfil, validada por
   `compose_perfil()`). Los dos se guardan en la base (`perfil_cierre`, `competencias`, `adyacentes`); falta el comando
   para rehacer el PDF con ellos.

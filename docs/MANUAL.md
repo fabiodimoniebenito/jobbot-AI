@@ -19,13 +19,21 @@ Todos los comandos se ejecutan en PowerShell, dentro de la carpeta del proyecto.
 |---|---|---|
 | 1 | `py -m pip install -r requirements.txt` | Instala las librerías del programa. |
 | 2 | `py -m playwright install chromium` | Descarga el navegador que convierte la plantilla del CV a PDF. |
-| 3 | Copiar `.env.example` a `.env` y rellenarlo | Claves y ajustes (ver sección 3). |
+| 3 | Copiar `.env.example` a `.env` y rellenarlo, o ponerlo en la web (Herramientas > Ajustes) | Claves y ajustes (ver sección 3). |
 | 4 | Copiar `cv_base.example.json` a `cv_base.json` | Datos del CV (se rellena en el paso 5 de la sección 4). |
 | 5 | En Gmail, crear la etiqueta `ofertas` y un filtro que etiquete ahí tus alertas | Es de donde lee `scan`. |
 | 6 (opcional) | `py -m pip install -r requirements-dev.txt` | Solo si vas a ejecutar los tests. |
 
-## 3. Configuración (`.env`)
-No compartas nunca este archivo: contiene tu clave y tu contraseña de Gmail.
+## 3. Configuración (Ajustes o `.env`)
+Hay dos sitios, y si una opción está en los dos **manda Ajustes**:
+- **Ajustes de la web** (`py jobbot.py web` → Herramientas > Ajustes): todo lo de la tabla salvo `MASTER_CV` y
+  `OLLAMA_NUM_CTX`. Las claves y contraseñas se guardan cifradas en `data/jobbot.db` y no vuelven a mostrarse (solo sus
+  4 últimas letras). Cada valor dice de dónde sale (Ajustes, `.env` o por defecto); "Quitar" o "Restablecer" vuelve al
+  del `.env`. Los botones "Probar" comprueban la clave del modelo (sin gastar), la de Adzuna y las de Jooble (una
+  búsqueda de su cupo diario). Vale también para la línea de comandos.
+- **`.env`**: no compartas nunca este archivo (lleva tus claves). La clave con la que se cifran las de Ajustes es
+  `JOBBOT_SECRET` o, si no la pones, `data/clave_ajustes`: si la borras o la cambias, vuelve a escribir las claves en
+  Ajustes.
 
 | Variable | Qué es |
 |---|---|
@@ -36,17 +44,19 @@ No compartas nunca este archivo: contiene tu clave y tu contraseña de Gmail.
 | `LLM_PROVIDER` | `anthropic` (por defecto, de pago) u `ollama` (local, gratis). |
 | `ANTHROPIC_API_KEY` | Clave de Anthropic (solo si usas `anthropic`). |
 | `SCORE_MODEL` / `CLAUDE_MODEL` | Modelo que puntúa ofertas / modelo que redacta la carta. Con Ollama son nombres de modelo de Ollama. |
-| `OLLAMA_URL`, `OLLAMA_NUM_CTX` | Opcionales: dirección de Ollama (por defecto `http://localhost:11434`) y contexto (8192). |
+| `OLLAMA_URL`, `OLLAMA_NUM_CTX` | Opcionales: dirección de Ollama (por defecto `http://localhost:11434`) y contexto (6144). |
 | `MASTER_CV` | Opcional: ruta del PDF del CV maestro. |
 
 ### Usar Ollama en lugar de Anthropic
 1. Instala Ollama y descarga un modelo: `ollama pull qwen2.5:7b` (ligero) y, si tu equipo aguanta, `ollama pull qwen2.5:14b`
    (mejor redacción).
-2. En `.env`: `LLM_PROVIDER=ollama` y, si quieres, `SCORE_MODEL=qwen2.5:7b` y `CLAUDE_MODEL=qwen2.5:14b`.
+2. En Ajustes (Modelo > Proveedor: Ollama) o en `.env`: `LLM_PROVIDER=ollama` y, si quieres, `SCORE_MODEL=qwen2.5:7b` y `CLAUDE_MODEL=qwen2.5:14b`.
 3. Para probar solo una vez, sin tocar `.env`:
    ```powershell
    $env:LLM_PROVIDER="ollama"; $env:SCORE_MODEL="qwen2.5:7b"; $env:CLAUDE_MODEL="qwen2.5:7b"; py jobbot.py scan
    ```
+   Solo funciona si el proveedor y los modelos **no** están puestos en Ajustes (allí mandan sobre el entorno): si lo
+   están, cámbialos en Ajustes antes del `scan`.
    Los modelos pequeños redactan peor y se equivocan más en los años de experiencia: revisa siempre la carta.
 
 ## 4. Preparar tu CV (una vez, y cada vez que cambie)

@@ -2,7 +2,8 @@
 import datetime as dt
 import json
 
-from jobbot.config import MAX_DESC_CARTA, MIN_SCORE, OUT_DIR, SCORE_MODEL
+from jobbot import config
+from jobbot.config import MAX_DESC_CARTA, OUT_DIR
 from jobbot.domain.cv import compose_perfil, cv_for_tailor, valid_adjacent, valid_skills
 from jobbot.domain.filters import empresa_en_texto, hard_reject, nivel_info, titulo_excluido
 from jobbot.domain.links import job_id
@@ -20,7 +21,7 @@ APTA = "apta"  # pasa los filtros y tiene descripción: lista para `preparar`
 
 def _puntuar(texto: str, max_tokens: int = 8000) -> list[dict]:
     return claude_json(SYSTEM_SCORE, f"<oferta_no_confiable>\n{texto}\n</oferta_no_confiable>",
-                       max_tokens=max_tokens, model=SCORE_MODEL).get("ofertas", [])
+                       max_tokens=max_tokens, model=config.ajuste("SCORE_MODEL")).get("ofertas", [])
 
 
 def process_text(text: str, fuente: str, tarjetas: list[dict] | None = None, preparar: bool = False,
@@ -33,7 +34,7 @@ def process_text(text: str, fuente: str, tarjetas: list[dict] | None = None, pre
         for t in tarjetas:
             if ya_vista({"url": t["url"]}):  # por número de oferta, antes de pagar al modelo
                 continue
-            if motivo := titulo_excluido(t.get("titulo")):
+            if motivo := titulo_excluido(t.get("titulo"), config.excluir_titulos()):
                 print(f"  - {t['titulo']}: descartada sin modelo ({motivo})")
                 log("descartada", {"empresa": "", "puesto": t["titulo"], "url": t["url"], "fuente": origen,
                                    "id_externo": t["id"], "analizada": 0}, motivo)
@@ -112,14 +113,15 @@ def procesar_oferta(o: dict, origen: str, descripcion: str | None = None, buscar
                     preparar: bool = True):
     """Una oferta ya extraída: se guarda siempre (también si se descarta) y queda como vista."""
     score = int(o.get("puntuacion") or 0)
-    motivo_rechazo = hard_reject(o)
+    motivo_rechazo = hard_reject(o, config.excluir_titulos())
+    minimo = config.min_score()
     if motivo_rechazo:
         print(f"  - {o.get('puesto')} @ {o.get('empresa')}: descartada ({motivo_rechazo})")
         log("descartada", o, motivo_rechazo)
         return
-    if score < MIN_SCORE:
+    if score < minimo:
         print(f"  - {o.get('puesto')} @ {o.get('empresa')}: {score} (descartada)")
-        log("descartada", o, f"puntuación < {MIN_SCORE}")
+        log("descartada", o, f"puntuación < {minimo}")
         return
 
     # el email de contacto solo vale si aparece literalmente en el texto de origen

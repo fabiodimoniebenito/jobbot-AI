@@ -1,6 +1,6 @@
 # jobbot: candidaturas semiautomáticas
 
-Guía paso a paso y comandos: [`docs/MANUAL.md`](docs/MANUAL.md). Decisiones de diseño y su porqué: [`DECISIONES.md`](DECISIONES.md). Plan de la web: [`docs/PLAN_WEB.md`](docs/PLAN_WEB.md) y, para la lista y el mapa, [`docs/PLAN-LISTA-RADAR.md`](docs/PLAN-LISTA-RADAR.md).
+Guía paso a paso y comandos: [`docs/MANUAL.md`](docs/MANUAL.md). Decisiones de diseño y su porqué: [`DECISIONES.md`](DECISIONES.md). Plan de la web: [`docs/PLAN_WEB.md`](docs/PLAN_WEB.md) ; para la lista y el mapa, [`docs/PLAN-LISTA-RADAR.md`](docs/PLAN-LISTA-RADAR.md), y para Ajustes, Gmail e inglés, [`docs/PLAN-W4.md`](docs/PLAN-W4.md).
 
 Lee alertas de empleo de Gmail, puntúa cada oferta, descarta las que no encajan por nivel, prepara un CV (PDF) y
 una carta adaptados **sin inventar nada**, y te deja revisarlo todo antes de enviar.
@@ -33,7 +33,8 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
 ## Instalación (Windows)
 1. Python 3.10 o superior. En Windows se usa el lanzador `py` (o `python` si está en el PATH).
 2. `py -m pip install -r requirements.txt`
-3. Copia `.env.example` a `.env` y rellénalo:
+3. Copia `.env.example` a `.env` y rellénalo (o, con la web, ponlo en **Herramientas > Ajustes**, que manda sobre
+   `.env` y guarda las claves cifradas):
    - `ANTHROPIC_API_KEY`: clave de console.anthropic.com.
    - `GMAIL_USER` y `GMAIL_APP_PASSWORD`: activa la verificación en 2 pasos de Google y crea una "contraseña de
      aplicación" (myaccount.google.com/apppasswords). IMAP debe estar activado en Gmail.
@@ -84,7 +85,7 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
    menos de `INFO_MIN_PALABRAS` (120) palabras, la información es **baja**: la oferta queda en "falta descripción" y
    **no se gasta el modelo de redacción** en una carta genérica. Pega la descripción con `completar`.
 4c. **Prefiltro sin modelo**: antes de puntuar, los títulos de puestos ajenos (camarero, dependienta, cajero…) se
-   descartan en Python (`titulo_excluido`, lista en `EXCLUIR_TITULOS`, sustituible desde `.env`).
+   descartan en Python (`titulo_excluido`, lista en `EXCLUIR_TITULOS`, sustituible desde Ajustes o `.env`).
 4d. **Bajo demanda**: `scan` deja las que pasan todo en estado **apta**; la carta se hace con `preparar`. Así el modelo
    caro solo trabaja en las ofertas que eliges (ver `DECISIONES.md`, D14 y D15).
 5. **Adaptación** (`CLAUDE_MODEL`, por defecto Sonnet con Anthropic; con `preparar`, `add` o `completar`). Recibe la

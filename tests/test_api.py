@@ -20,9 +20,9 @@ def cliente(monkeypatch, tmp_path):
     monkeypatch.setattr(pipeline, "OUT_DIR", tmp_path / "salidas")
     monkeypatch.setattr(pipeline, "render_cv", lambda pdf, *a, **k: pdf.write_bytes(b"%PDF-1.4 prueba"))
     monkeypatch.setattr(pipeline, "fetch_page", lambda url: "")
-    monkeypatch.setattr(pipeline, "MIN_SCORE", 50)
-    monkeypatch.setattr(adzuna, "ADZUNA_APP_ID", "id")
-    monkeypatch.setattr(adzuna, "ADZUNA_APP_KEY", "key")
+    monkeypatch.setenv("MIN_SCORE", "50")
+    monkeypatch.setenv("ADZUNA_APP_ID", "id")
+    monkeypatch.setenv("ADZUNA_APP_KEY", "key")
     monkeypatch.setattr(geo, "_INTERVALO", 0)
     with TestClient(web.app) as c:
         yield c

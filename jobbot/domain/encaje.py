@@ -3,6 +3,7 @@ al análisis con el modelo. Lógica pura: sin red ni disco."""
 import re
 import unicodedata
 
+from jobbot.config import EXCLUIR_TITULOS_DEFECTO
 from jobbot.domain.filters import hard_reject
 
 _JUNIOR = re.compile(r"\b(junior|jr|trainee|becari[oa]|practicas|internship|intern|graduate|entry[ -]level|sin experiencia)\b")
@@ -45,9 +46,9 @@ def coincidencias(o: dict, cv: dict) -> list[str]:
     return en_titulo + en_desc
 
 
-def encaje_rapido(o: dict, cv: dict) -> tuple[int, list[str]]:
+def encaje_rapido(o: dict, cv: dict, excluir: list[str] = EXCLUIR_TITULOS_DEFECTO) -> tuple[int, list[str]]:
     """Puntuación 0-100 y razones legibles. 0 si la oferta cae en un descarte duro (senior, puesto excluido...)."""
-    if motivo := hard_reject(o):
+    if motivo := hard_reject(o, excluir):
         return 0, [motivo]
     titulo, desc = _norm(o.get("puesto")), _norm(o.get("descripcion"))
     en_titulo, en_desc = _coincidencias(o, cv)

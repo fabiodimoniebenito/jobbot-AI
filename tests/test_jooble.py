@@ -48,9 +48,9 @@ def base(monkeypatch, tmp_path):
     monkeypatch.setattr(db, "DB_FILE", tmp_path / "jobbot.db")
     monkeypatch.setattr(storage, "OFFERS_HTML", tmp_path / "ofertas.html")
     monkeypatch.setattr(storage, "LOG_FILE", tmp_path / "registro.csv")
-    monkeypatch.setattr(adzuna, "ADZUNA_APP_ID", "id")
-    monkeypatch.setattr(adzuna, "ADZUNA_APP_KEY", "key")
-    monkeypatch.setattr(jooble, "JOOBLE_CLAVES", {"es": "clave-es", "ie": "clave-ie"})
+    monkeypatch.setenv("ADZUNA_APP_ID", "id")
+    monkeypatch.setenv("ADZUNA_APP_KEY", "key")
+    monkeypatch.setenv("JOOBLE_CLAVES", "es:clave-es,ie:clave-ie")
     return tmp_path
 
 

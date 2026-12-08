@@ -5,16 +5,19 @@ Arranque: `py jobbot.py web` y documentación interactiva en http://127.0.0.1:80
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from jobbot.config import LLM_PROVIDER, MAPA_ATRIBUCION, MAPA_TESELAS, OUT_DIR
+from jobbot import config
+from jobbot.config import OUT_DIR
 from jobbot.domain.cv import CV
 from jobbot.infra import busquedas, cv_archivo, cvs, db, empresas, storage, tareas
 from jobbot.infra.fuentes import FuenteError, adzuna, ats, jooble
 from jobbot.infra.gmail import scan_gmail
 from jobbot.services import acciones, pipeline, radar, rapido
+from jobbot.services import ajustes as servicio_ajustes
 from jobbot.services import cvs as servicio_cvs
 from jobbot.services.tareas import lanzar
 from jobbot.web import esquemas as e
@@ -31,6 +34,25 @@ app = FastAPI(title="jobbot", version="0.1", lifespan=_vida,
               generate_unique_id_function=lambda ruta: ruta.name,  # operationId legible en el cliente (D19)
               description="Radar de ofertas, análisis y candidaturas. Nada se envía sin confirmación explícita.")
 api = APIRouter(prefix="/api")
+
+# D63: sin login hasta W5, cualquier web abierta en el navegador puede hablar con 127.0.0.1. Se rechaza otro nombre de
+# host (DNS rebinding) y, en lo que cambia algo, un Origin de otra web (CSRF): podría, p. ej., poner su OLLAMA_URL.
+HOSTS_LOCALES = {"127.0.0.1", "localhost", "::1"}
+_SEGUROS = {"GET", "HEAD", "OPTIONS"}
+
+
+def _host(valor: str | None) -> str | None:
+    return urlsplit(f"//{valor}").hostname if valor else None
+
+
+@app.middleware("http")
+async def _solo_esta_web(request: Request, call_next):
+    if _host(request.headers.get("host")) not in HOSTS_LOCALES:
+        return JSONResponse(status_code=403, content={"detail": "Solo se admiten peticiones a 127.0.0.1 o localhost."})
+    origen = request.headers.get("origin")
+    if request.method not in _SEGUROS and origen is not None and urlsplit(origen).hostname not in HOSTS_LOCALES:
+        return JSONResponse(status_code=403, content={"detail": "Petición de otra web rechazada."})
+    return await call_next(request)
 
 
 @app.exception_handler(db.NoEncontrado)
@@ -94,14 +116,14 @@ def _y_ubicar(funcion):
 
 @api.get("/config", response_model=e.ConfigWeb)
 def config_web():
-    return {"mapa_teselas": MAPA_TESELAS, "mapa_atribucion": MAPA_ATRIBUCION,
-            "adzuna_configurada": adzuna.configurada(), "proveedor_modelo": LLM_PROVIDER,
+    return {"mapa_teselas": config.ajuste("MAPA_TESELAS"), "mapa_atribucion": config.ajuste("MAPA_ATRIBUCION"),
+            "adzuna_configurada": adzuna.configurada(), "proveedor_modelo": config.ajuste("LLM_PROVIDER"),
             "paises_adzuna": sorted(adzuna.PAISES), "paises_jooble": jooble.paises()}
 
 
 @api.get("/salud", response_model=e.Salud)
 def salud():
-    return {"ofertas": storage.consultar(limite=1)[1], "proveedor_modelo": LLM_PROVIDER,
+    return {"ofertas": storage.consultar(limite=1)[1], "proveedor_modelo": config.ajuste("LLM_PROVIDER"),
             "adzuna_configurada": adzuna.configurada()}
 
 
@@ -393,6 +415,25 @@ def cv_predeterminado(cv_id: int):
 @api.delete("/cvs/{cv_id}", status_code=204)
 def borrar_cv(cv_id: int):
     cvs.borrar(cv_id)
+
+
+# --- ajustes (D62) ------------------------------------------------------------------------------------------------
+
+@api.get("/ajustes", response_model=list[e.AjusteVista])
+def listar_ajustes():
+    """Lo configurable desde la web y de dónde sale cada valor. Los secretos no se devuelven nunca."""
+    return servicio_ajustes.listar()
+
+
+@api.put("/ajustes", response_model=list[e.AjusteVista])
+def cambiar_ajustes(datos: e.CambioAjustes):
+    return servicio_ajustes.cambiar(datos.cambios)
+
+
+@api.post("/ajustes/probar/{servicio}", response_model=e.Prueba)
+def probar_ajuste(servicio: Literal["modelo", "adzuna", "jooble"]):
+    """Prueba la clave con lo que hay ahora en Ajustes o en .env (no gasta modelo; Adzuna y Jooble, una petición)."""
+    return servicio_ajustes.probar(servicio)
 
 
 # --- adaptación rápida (D51) --------------------------------------------------------------------------------------
