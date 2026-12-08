@@ -3,6 +3,7 @@ import threading
 import traceback
 
 from jobbot.infra import tareas
+from jobbot.llm import cola
 
 _hilos: dict[int, threading.Thread] = {}
 
@@ -15,6 +16,7 @@ def lanzar(tipo: str, funcion, *args, **kwargs) -> int:
         tareas.informar(tarea_id, mensaje, progreso)
 
     def correr():
+        cola.aviso.set(lambda mensaje=None: informar(mensaje))  # la espera del turno del modelo, en la tarea (D66)
         try:
             tareas.terminar(tarea_id, funcion(*args, informar=informar, **kwargs))
         except tareas.Cancelada:  # ya está cerrada como cancelada: solo se deja de trabajar

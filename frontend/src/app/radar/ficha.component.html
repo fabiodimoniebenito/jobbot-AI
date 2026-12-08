@@ -91,6 +91,9 @@
           }
           <button type="button" class="boton-peligro ml-auto" (click)="descartar()" [disabled]="!!ocupado()" i18n>Descartar</button>
         </div>
+        @if (avisoTarea(); as aviso) {
+          <p class="text-xs text-grafito" role="status">{{ aviso }}</p>
+        }
       } @else if (o.url) {
         <a class="boton" [href]="o.url" target="_blank" rel="noopener" i18n>Abrir la oferta</a>
       }

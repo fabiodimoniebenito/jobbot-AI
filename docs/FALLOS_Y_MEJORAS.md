@@ -115,6 +115,14 @@ filtra por ciudad, país, remoto e híbrido. Falta la regla que penaliza la ubic
 - Dependencias de formato: la carta solo sale en español o inglés según la oferta; ofertas en otros idiomas (francés,
   portugués) generan carta en español.
 
+## 14. Preparar con Ollama tarda minutos y falla si coincide con un scan (en parte resuelto, dic-2026)
+**Qué pasa.** Sin GPU, `qwen2.5:14b` va al 100 % en CPU: un "Preparar" tardó 7 minutos y otro acabó en un 500 de Ollama
+tras 8, los dos mientras "Leer alertas" puntuaba correos con el otro modelo.
+**Resuelto en parte (D66).** Las llamadas a Ollama van de una en una, también entre la web y la CLI: ya no compiten por
+la CPU ni cargan dos modelos a la vez. Una carta sola sigue tardando minutos en CPU.
+**Propuesta.** Redactar con `qwen2.5:7b` (Ajustes > Modelo de redacción) o un proveedor aparte para la redacción
+(Anthropic para la carta, Ollama para puntuar).
+
 ## Orden sugerido
 1. Duplicados con empresa errónea (nº 1) y bloqueo de archivos (nº 3): afectan a la corrección de los datos.
 2. Info baja → sin carta automática (nº 2) y persistencia de la adaptación (nº 6): ahorran coste y trabajo.
