@@ -50,7 +50,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `extract_job_cards`), `text.py` (`html_to_text`, `slug`, `huella`).
 - `llm/`: `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_TAILOR`) y `client.py`
   (`claude_json()` sobre `_llm_text()`, que elige Anthropic u Ollama).
-- `infra/`: `gmail.py` (`scan_gmail(procesar, todos)` recibe el callback; `send_mail`), `web.py` (`fetch_page`),
+- `infra/`: `gmail.py` (`scan_gmail(procesar, todos, informar)` recibe el callback y devuelve un resumen; `probar`;
+  `send_mail`; los fallos son `GmailError`, un `ValueError`: 400 en la API, mensaje y salida en la CLI), `web.py` (`fetch_page`),
   `db.py` (conexión SQLite, esquema, `transaccion()` con `BEGIN IMMEDIATE`; copia a `data/copias/` antes de cambiar el
   esquema), `migracion.py` (`migrar`, `falta_migrar`), `cvs.py` (tabla `cvs`; `sincronizar_maestro`, `maestro_id`),
   `ajustes.py` (tabla `ajustes`: `validar`, `guardar`, `listar`; nunca devuelve un secreto), `cifrado.py` (Fernet con
@@ -69,7 +70,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   (`guardar_carta`, `descartar`, `enviada_a_mano`, `enviar(confirmar=True)`: las usan `review` y la web), `review.py`
   (consola), `tareas.py` (`lanzar`: función larga en un hilo con progreso en la base) y `radar.py`
   (`ejecutar_busqueda`, `ejecutar_activas`, `ubicar`). `pipeline.analizar()` puntúa con el modelo una oferta guardada.
-  `ajustes.py` (`probar`: modelo, Adzuna, Jooble; el del modelo no gasta, `llm.client.probar`).
+  `ajustes.py` (`listar`, `cambiar`, `probar`: modelo, Adzuna, Jooble; el del modelo no gasta, `llm.client.probar`) y
+  `gmail.py` (`estado`, `probar`, `leer_alertas`: el `scan` de la CLI y de la web, con ofertas nuevas y aptas).
 - `web/`: `app.py` (FastAPI; rutas en `/api`, errores 404/400/422/502) y `esquemas.py` (Pydantic; `Envio.confirmar` es
   `StrictBool`). La web no lleva lógica: llama a `services/`. `openapi.py` vuelca el esquema; el `operationId` de cada ruta
   es el nombre de su función (no renombrarlas sin regenerar el cliente). Sirve la interfaz compilada de `web/static/` y
@@ -81,7 +83,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `filtros.service.ts` es lo único que escribe la URL; la lista y el mapa los comparten, D53, D54), `radar/` (`mapa.page` en `/mapa`, que pide
   `/api/ofertas/puntos`; `mapa.component`, lo único que carga Leaflet y su `leaflet.css`, D57; `ficha.component`), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
   `busquedas/` (`/herramientas/busquedas`), `empresas/` (`/herramientas/empresas`, D61), `rapido/` (`/herramientas/rapido`, adaptación rápida) y `ajustes/`
-  (`/herramientas/ajustes`, D62; tras guardar, `ConfigService.recargar()`).
+  (`/herramientas/ajustes`, D62; tras guardar, `ConfigService.recargar()`) y `gmail/` (`/herramientas/gmail`: probar y
+  leer alertas).
   `src/app/api/` es generado: no editarlo a mano. Colores y fuente en `src/styles.css` (`@theme`, D41).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
@@ -118,8 +121,10 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   con un valor vacío.
 - **Registro**: `log()` escribe `registro.csv` y llama a `record_offer()`, que guarda en la base y regenera
   `ofertas.html`. Todas las ofertas vistas (también las descartadas) pasan por ahí.
-- **Scan**: `scan_gmail()` descarga todos los correos (UID + `BODY.PEEK[]`) y cierra la conexión antes de procesar
-  (Gmail la corta si el modelo tarda); al final reconecta y marca `\Seen` solo los que `process_text` no falló.
+- **Scan**: `scan_gmail()` lee cuenta y etiqueta una vez (`_cuenta`), abre la etiqueta en solo lectura (EXAMINE),
+  descarga todos los correos (UID + `BODY.PEEK[]`) y cierra la conexión antes de procesar (Gmail la corta si el modelo
+  tarda); al final reconecta al mismo buzón con escritura y marca `\Seen` solo los que `process_text` no falló (también
+  si la tarea se cancela). En la web, `POST /api/fuentes/gmail/scan` (400 si falta la cuenta) informa por correo.
   Una oferta sin empresa no genera carta: queda en `falta descripción` y `completar` rellena la empresa.
 - **Radar**: búsqueda → sus fuentes (`radar.FUENTES`, en orden: Adzuna y luego Jooble; una que falla no para la otra)
   → dedup por `(fuente, id_externo)`, por `text.identidad` (empresa + puesto + ciudad: la misma oferta en dos fuentes,

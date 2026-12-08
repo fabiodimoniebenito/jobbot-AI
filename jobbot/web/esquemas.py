@@ -317,3 +317,18 @@ class CambioAjustes(BaseModel):
 class Prueba(BaseModel):
     ok: bool
     mensaje: str
+
+
+class EstadoGmail(BaseModel):
+    configurado: bool  # cuenta y contraseña de aplicación puestas (en Ajustes o en .env)
+    cuenta: str | None
+    etiqueta: str
+
+
+class ResultadoGmail(BaseModel):
+    """Resultado de la tarea de leer alertas (`/fuentes/gmail/scan`)."""
+    correos: int
+    procesados: int
+    fallidos: int
+    ofertas_nuevas: int
+    aptas: int

@@ -15,9 +15,9 @@ from jobbot.config import OUT_DIR
 from jobbot.domain.cv import CV
 from jobbot.infra import busquedas, cv_archivo, cvs, db, empresas, storage, tareas
 from jobbot.infra.fuentes import FuenteError, adzuna, ats, jooble
-from jobbot.infra.gmail import scan_gmail
 from jobbot.services import acciones, pipeline, radar, rapido
 from jobbot.services import ajustes as servicio_ajustes
+from jobbot.services import gmail as servicio_gmail
 from jobbot.services import cvs as servicio_cvs
 from jobbot.services.tareas import lanzar
 from jobbot.web import esquemas as e
@@ -343,11 +343,24 @@ def resumen_radar(bbox: str | None = Query(None, description="oeste,sur,este,nor
 
 # --- otras herramientas -------------------------------------------------------------------------------------------
 
+@api.get("/fuentes/gmail", response_model=e.EstadoGmail)
+def estado_gmail():
+    return servicio_gmail.estado()
+
+
+@api.post("/fuentes/gmail/probar", response_model=e.Prueba)
+def probar_gmail():
+    """Inicia sesión y abre la etiqueta, sin leer ni marcar ningún correo."""
+    return servicio_gmail.probar()
+
+
 @api.post("/fuentes/gmail/scan", response_model=e.TareaLanzada, status_code=202)
-def scan():
-    """El `scan` de siempre (alertas de Gmail), como herramienta opcional (D24)."""
-    procesar = lambda texto, asunto, tarjetas: pipeline.process_text(texto, asunto, tarjetas, origen="gmail")  # noqa: E731
-    return {"tarea_id": lanzar("gmail", _y_ubicar(lambda informar: scan_gmail(procesar)))}
+def leer_alertas_gmail(todos: bool = False):
+    """El `scan` de siempre (alertas de Gmail, D24): puntúa con el modelo y marca como leídos los correos procesados.
+    `todos`: también los ya leídos. El resultado de la tarea tiene la forma de `ResultadoGmail`."""
+    servicio_gmail.comprobar_cuenta()
+    return {"tarea_id": lanzar("gmail", _y_ubicar(
+        lambda informar: servicio_gmail.leer_alertas(todos, informar=informar)))}
 
 
 @api.get("/tareas/{tarea_id}", response_model=e.Tarea)

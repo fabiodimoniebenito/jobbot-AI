@@ -31,6 +31,11 @@ export const routes: Routes = [
     title: 'Adaptación rápida · jobbot',
   },
   {
+    path: 'herramientas/gmail',
+    loadComponent: () => import('./gmail/gmail.page').then((m) => m.GmailPage),
+    title: 'Gmail · jobbot',
+  },
+  {
     path: 'herramientas/ajustes',
     loadComponent: () => import('./ajustes/ajustes.page').then((m) => m.AjustesPage),
     title: 'Ajustes · jobbot',

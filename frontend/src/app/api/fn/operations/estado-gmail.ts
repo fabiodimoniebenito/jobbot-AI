@@ -7,13 +7,13 @@ import { filter, map } from 'rxjs/operators';
 import { StrictHttpResponse } from '../../strict-http-response';
 import { RequestBuilder } from '../../request-builder';
 
-import { TareaLanzada } from '../../models/tarea-lanzada';
+import { EstadoGmail } from '../../models/estado-gmail';
 
-export interface Scan$Params {
+export interface EstadoGmail$Params {
 }
 
-export function scan(http: HttpClient, rootUrl: string, params?: Scan$Params, context?: HttpContext): Observable<StrictHttpResponse<TareaLanzada>> {
-  const rb = new RequestBuilder(rootUrl, scan.PATH, 'post');
+export function estadoGmail(http: HttpClient, rootUrl: string, params?: EstadoGmail$Params, context?: HttpContext): Observable<StrictHttpResponse<EstadoGmail>> {
+  const rb = new RequestBuilder(rootUrl, estadoGmail.PATH, 'get');
   if (params) {
   }
 
@@ -22,9 +22,9 @@ export function scan(http: HttpClient, rootUrl: string, params?: Scan$Params, co
   ).pipe(
     filter((r: any): r is HttpResponse<any> => r instanceof HttpResponse),
     map((r: HttpResponse<any>) => {
-      return r as StrictHttpResponse<TareaLanzada>;
+      return r as StrictHttpResponse<EstadoGmail>;
     })
   );
 }
 
-scan.PATH = '/api/fuentes/gmail/scan';
+estadoGmail.PATH = '/api/fuentes/gmail';

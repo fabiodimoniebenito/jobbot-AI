@@ -1687,11 +1687,60 @@
         }
       }
     },
+    "/api/fuentes/gmail": {
+      "get": {
+        "summary": "Estado Gmail",
+        "operationId": "estado_gmail",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoGmail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fuentes/gmail/probar": {
+      "post": {
+        "summary": "Probar Gmail",
+        "description": "Inicia sesión y abre la etiqueta, sin leer ni marcar ningún correo.",
+        "operationId": "probar_gmail",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Prueba"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fuentes/gmail/scan": {
       "post": {
-        "summary": "Scan",
-        "description": "El `scan` de siempre (alertas de Gmail), como herramienta opcional (D24).",
-        "operationId": "scan",
+        "summary": "Leer Alertas Gmail",
+        "description": "El `scan` de siempre (alertas de Gmail, D24): puntúa con el modelo y marca como leídos los correos procesados.\n`todos`: también los ya leídos. El resultado de la tarea tiene la forma de `ResultadoGmail`.",
+        "operationId": "leer_alertas_gmail",
+        "parameters": [
+          {
+            "name": "todos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Todos"
+            }
+          }
+        ],
         "responses": {
           "202": {
             "description": "Successful Response",
@@ -1699,6 +1748,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -3256,6 +3315,36 @@
         ],
         "title": "Envio"
       },
+      "EstadoGmail": {
+        "properties": {
+          "configurado": {
+            "type": "boolean",
+            "title": "Configurado"
+          },
+          "cuenta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuenta"
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "configurado",
+          "cuenta",
+          "etiqueta"
+        ],
+        "title": "EstadoGmail"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -4352,6 +4441,40 @@
           "cv_revisado"
         ],
         "title": "ResultadoRapido",
+        "type": "object"
+      },
+      "ResultadoGmail": {
+        "description": "Resultado de la tarea de leer alertas (`/fuentes/gmail/scan`).",
+        "properties": {
+          "correos": {
+            "title": "Correos",
+            "type": "integer"
+          },
+          "procesados": {
+            "title": "Procesados",
+            "type": "integer"
+          },
+          "fallidos": {
+            "title": "Fallidos",
+            "type": "integer"
+          },
+          "ofertas_nuevas": {
+            "title": "Ofertas Nuevas",
+            "type": "integer"
+          },
+          "aptas": {
+            "title": "Aptas",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "correos",
+          "procesados",
+          "fallidos",
+          "ofertas_nuevas",
+          "aptas"
+        ],
+        "title": "ResultadoGmail",
         "type": "object"
       }
     }

@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-/** Herramientas (D53): lo que no es repasar ofertas. W4 añadirá Gmail y Primeros pasos. */
+/** Herramientas (D53): lo que no es repasar ofertas. W4 añadirá Primeros pasos. */
 @Component({
   selector: 'app-herramientas',
   imports: [RouterLink],
@@ -33,6 +33,11 @@ export class HerramientasPage {
       ruta: '/herramientas/empresas',
       nombre: 'Empresas',
       texto: 'Páginas de empleo de empresas concretas (Greenhouse, Lever, Ashby, Personio), filtradas con tus búsquedas.',
+    },
+    {
+      ruta: '/herramientas/gmail',
+      nombre: 'Gmail',
+      texto: 'Lee tus alertas de empleo de una etiqueta de Gmail y las puntúa (lo mismo que py jobbot.py scan).',
     },
     {
       ruta: '/herramientas/rapido',

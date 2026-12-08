@@ -10,12 +10,12 @@ CORREO = (b"Subject: Alerta\r\nContent-Type: text/html; charset=utf-8\r\n\r\n"
 class FakeIMAP:
     conexiones: list["FakeIMAP"] = []
 
-    def __init__(self, *a):
+    def __init__(self, *a, **k):
         self.vivo, self.marcados = True, []
         FakeIMAP.conexiones.append(self)
 
     def login(self, *a): pass
-    def select(self, *a): return "OK", []
+    def select(self, *a, **k): return "OK", []
     def logout(self): self.vivo = False
 
     def uid(self, cmd, *args):

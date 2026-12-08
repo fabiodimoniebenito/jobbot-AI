@@ -1,6 +1,6 @@
 # Plan W4: Ajustes, Gmail, Primeros pasos e inglés
 
-Estado: 8-dic-2026, rama `feat/w4-ajustes` (sale de `feat/rediseno-lista`). **W4.1 hecha.** Detalla la fase **W4** de
+Estado: 8-dic-2026, rama `feat/w4-ajustes` (sale de `feat/rediseno-lista`). **W4.1 y W4.2 hechas.** Detalla la fase **W4** de
 [`PLAN_WEB.md`](PLAN_WEB.md): *alguien sin tocar `.env` configura jobbot desde el navegador*. Decisiones: D62-D64.
 
 ## 0. Decisiones tomadas (8-dic-2026)
@@ -61,9 +61,12 @@ en la respuesta); validación; Host/Origin; que un ajuste cambie de verdad lo qu
 
 ## 2. W4.2 Gmail en Herramientas
 
-- `infra/gmail.py` deja de usar `sys.exit` (en la web mataba el hilo de la tarea sin mensaje): lanza `GmailError` y la
-  CLI lo convierte en el mensaje de siempre.
-- `POST /api/fuentes/gmail/probar`: inicia sesión y abre la etiqueta, sin leer correos.
+- `infra/gmail.py` deja de usar `sys.exit` (en una ruta de la API, como enviar, tumbaba la petición): lanza
+  `GmailError` (un `ValueError`: 400) y la CLI lo convierte en el mensaje de siempre. Conexión con `timeout`, cuenta
+  rechazada y etiqueta inexistente con mensaje propio. La etiqueta se abre en solo lectura salvo para marcar leídos.
+- `services/gmail.py`: `estado`, `probar` y `leer_alertas` (cuenta las ofertas nuevas y aptas); la CLI usa el mismo.
+- `GET /api/fuentes/gmail` (estado), `POST /api/fuentes/gmail/probar` (inicia sesión y abre la etiqueta, sin leer
+  correos) y `POST /api/fuentes/gmail/scan?todos=` (400 si falta la cuenta; resultado `ResultadoGmail`).
 - Página `/herramientas/gmail`: estado (cuenta, etiqueta; enlace a Ajustes si falta algo), "Probar conexión" y "Leer
   alertas" (la tarea `scan` de siempre, con progreso por correo y lo que añadió). Aviso visible: marca como leídos los
   correos que procesa y cada oferta llama al modelo (cuesta).

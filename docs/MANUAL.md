@@ -89,6 +89,7 @@ tecnologías que no tienes), se usa la del maestro.
 | `py jobbot.py radar` | Trae ofertas nuevas de tus búsquedas y les da una puntuación rápida, sin gastar modelo. Quedan como **nuevas**. | Cuando quieras ver ofertas frescas. |
 | `py jobbot.py preparar <id>` | Genera el CV (PDF) y la carta de una oferta apta. Puedes poner varios ids, o `--todas`. | Cuando decides a qué ofertas aplicar. |
 | `py jobbot.py scan --todos` | Igual, pero incluye correos ya leídos. Las ofertas ya vistas se saltan. | Primera vez, o si quieres reprocesar. |
+| Web: Herramientas > Gmail | Lo mismo que `scan` (con la casilla de los ya leídos), con progreso por correo y el resumen de ofertas nuevas y aptas. "Probar conexión" comprueba la cuenta y la etiqueta sin leer ni marcar nada. | Para no usar la consola. |
 | `py jobbot.py add "<url>"` | Procesa una oferta desde una web. LinkedIn suele bloquear la lectura. | Ofertas de webs que sí se dejan leer. |
 | `py jobbot.py add ruta\oferta.txt` | Procesa una oferta desde un archivo de texto. | Cuando copias la descripción completa (mejor resultado). |
 | `py jobbot.py add "texto de la oferta"` | Procesa el texto pegado entre comillas. | Ofertas sueltas rápidas. |

@@ -23,7 +23,7 @@ from jobbot.domain.cv import CV
 from jobbot.infra import busquedas, empresas
 from jobbot.infra.cvs import sincronizar_maestro
 from jobbot.infra.fuentes import adzuna, ats, jooble
-from jobbot.infra.gmail import scan_gmail
+from jobbot.infra.gmail import GmailError
 from jobbot.infra.master_cv import sync_cv
 from jobbot.infra.migracion import MigracionError, falta_migrar, migrar
 from jobbot.infra.storage import pendientes, por_estado, render_offers_html
@@ -31,6 +31,7 @@ from jobbot.infra.web import fetch_page
 from jobbot.services.pipeline import APTA, SIN_DESCRIPCION, completar, preparar, process_text
 from jobbot.services.radar import NUEVA, ejecutar_activas, ubicar
 from jobbot.services.review import review
+from jobbot.services import gmail as servicio_gmail
 
 
 def _leer(f: str) -> str:
@@ -127,7 +128,12 @@ def main():
         sincronizar_maestro(CV)  # cv_base.json es el CV maestro de la tabla cvs
 
     if args.cmd == "scan":
-        scan_gmail(lambda texto, asunto, tarjetas: process_text(texto, asunto, tarjetas, origen="gmail"), args.todos)
+        try:
+            r = servicio_gmail.leer_alertas(args.todos)
+        except GmailError as ex:
+            sys.exit(str(ex))
+        print(f"{r['procesados']} de {r['correos']} correo(s) procesados; {r['ofertas_nuevas']} oferta(s) nuevas, "
+              f"{r['aptas']} apta(s).")
     elif args.cmd == "add":
         process_text(_leer(args.fuente), "add", preparar=True)
     elif args.cmd == "preparar":
