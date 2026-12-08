@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-/** Herramientas (D53): lo que no es repasar ofertas. W4 añadirá Primeros pasos. */
+/** Herramientas (D53): lo que no es repasar ofertas. */
 @Component({
   selector: 'app-herramientas',
   imports: [RouterLink],
@@ -24,6 +24,11 @@ import { RouterLink } from '@angular/router';
 })
 export class HerramientasPage {
   protected readonly herramientas = [
+    {
+      ruta: '/primeros-pasos',
+      nombre: 'Primeros pasos',
+      texto: 'Qué falta para empezar (modelo, CV, fuentes, búsquedas) y dónde se arregla cada cosa.',
+    },
     {
       ruta: '/herramientas/busquedas',
       nombre: 'Búsquedas',

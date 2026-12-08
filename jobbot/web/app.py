@@ -18,6 +18,7 @@ from jobbot.infra.fuentes import FuenteError, adzuna, ats, jooble
 from jobbot.services import acciones, pipeline, radar, rapido
 from jobbot.services import ajustes as servicio_ajustes
 from jobbot.services import gmail as servicio_gmail
+from jobbot.services import primeros_pasos
 from jobbot.services import cvs as servicio_cvs
 from jobbot.services.tareas import lanzar
 from jobbot.web import esquemas as e
@@ -119,6 +120,12 @@ def config_web():
     return {"mapa_teselas": config.ajuste("MAPA_TESELAS"), "mapa_atribucion": config.ajuste("MAPA_ATRIBUCION"),
             "adzuna_configurada": adzuna.configurada(), "proveedor_modelo": config.ajuste("LLM_PROVIDER"),
             "paises_adzuna": sorted(adzuna.PAISES), "paises_jooble": jooble.paises()}
+
+
+@api.get("/primeros-pasos", response_model=e.PrimerosPasos)
+def ver_primeros_pasos():
+    """Qué falta por configurar y dónde se arregla (no llama al modelo ni a las fuentes)."""
+    return primeros_pasos.comprobar()
 
 
 @api.get("/salud", response_model=e.Salud)

@@ -2,6 +2,7 @@
   <!-- Filtros; con la ficha abierta y poco ancho se ocultan para que quede sitio a la lista -->
   <aside class="shrink-0 space-y-4 border-b border-linea bg-white p-4 md:w-[22rem] md:overflow-y-auto md:border-b-0 md:border-r"
          [class]="oferta() ? 'md:max-xl:hidden' : ''" aria-label="Filtros">
+    <app-aviso-primeros-pasos />
     <app-buscar-nuevas (hecho)="recargar()" />
     @if (error()) {
       <p class="rounded-md border border-peligro/30 px-3 py-2 text-sm text-peligro" role="alert">{{ error() }}</p>

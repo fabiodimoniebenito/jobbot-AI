@@ -71,7 +71,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   (consola), `tareas.py` (`lanzar`: función larga en un hilo con progreso en la base) y `radar.py`
   (`ejecutar_busqueda`, `ejecutar_activas`, `ubicar`). `pipeline.analizar()` puntúa con el modelo una oferta guardada.
   `ajustes.py` (`listar`, `cambiar`, `probar`: modelo, Adzuna, Jooble; el del modelo no gasta, `llm.client.probar`) y
-  `gmail.py` (`estado`, `probar`, `leer_alertas`: el `scan` de la CLI y de la web, con ofertas nuevas y aptas).
+  `gmail.py` (`estado`, `probar`, `leer_alertas`: el `scan` de la CLI y de la web, con ofertas nuevas y aptas) y
+  `primeros_pasos.py` (`comprobar`: modelo, CV propio, fuente, búsqueda y ofertas; solo mira config y base).
 - `web/`: `app.py` (FastAPI; rutas en `/api`, errores 404/400/422/502) y `esquemas.py` (Pydantic; `Envio.confirmar` es
   `StrictBool`). La web no lleva lógica: llama a `services/`. `openapi.py` vuelca el esquema; el `operationId` de cada ruta
   es el nombre de su función (no renombrarlas sin regenerar el cliente). Sirve la interfaz compilada de `web/static/` y
@@ -83,8 +84,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `filtros.service.ts` es lo único que escribe la URL; la lista y el mapa los comparten, D53, D54), `radar/` (`mapa.page` en `/mapa`, que pide
   `/api/ofertas/puntos`; `mapa.component`, lo único que carga Leaflet y su `leaflet.css`, D57; `ficha.component`), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
   `busquedas/` (`/herramientas/busquedas`), `empresas/` (`/herramientas/empresas`, D61), `rapido/` (`/herramientas/rapido`, adaptación rápida) y `ajustes/`
-  (`/herramientas/ajustes`, D62; tras guardar, `ConfigService.recargar()`) y `gmail/` (`/herramientas/gmail`: probar y
-  leer alertas).
+  (`/herramientas/ajustes`, D62; tras guardar, `ConfigService.recargar()`) `gmail/` (`/herramientas/gmail`: probar y
+  leer alertas) y `primeros-pasos/` (`/primeros-pasos` y el aviso de Ofertas mientras falte el modelo o el CV).
   `src/app/api/` es generado: no editarlo a mano. Colores y fuente en `src/styles.css` (`@theme`, D41).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).

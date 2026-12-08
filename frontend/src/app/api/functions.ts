@@ -3,6 +3,8 @@
 
 export type { ConfigWeb$Params as ConfigWeb$Params } from './fn/operations/config-web';
 export { configWeb as configWeb } from './fn/operations/config-web';
+export type { VerPrimerosPasos$Params as VerPrimerosPasos$Params } from './fn/operations/ver-primeros-pasos';
+export { verPrimerosPasos as verPrimerosPasos } from './fn/operations/ver-primeros-pasos';
 export type { Salud$Params as Salud$Params } from './fn/operations/salud';
 export { salud as salud } from './fn/operations/salud';
 export type { ListarOfertas$Params as ListarOfertas$Params } from './fn/operations/listar-ofertas';

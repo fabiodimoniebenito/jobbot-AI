@@ -24,6 +24,25 @@
         }
       }
     },
+    "/api/primeros-pasos": {
+      "get": {
+        "summary": "Ver Primeros Pasos",
+        "description": "Qué falta por configurar y dónde se arregla (no llama al modelo ni a las fuentes).",
+        "operationId": "ver_primeros_pasos",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrimerosPasos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/salud": {
       "get": {
         "summary": "Salud",
@@ -4024,6 +4043,51 @@
         ],
         "title": "PaisContado"
       },
+      "Paso": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "modelo",
+              "cv",
+              "fuente",
+              "busqueda",
+              "ofertas"
+            ],
+            "title": "Id"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "hecho": {
+            "type": "boolean",
+            "title": "Hecho"
+          },
+          "detalle": {
+            "type": "string",
+            "title": "Detalle"
+          },
+          "enlace": {
+            "type": "string",
+            "title": "Enlace"
+          },
+          "esencial": {
+            "type": "boolean",
+            "title": "Esencial"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "titulo",
+          "hecho",
+          "detalle",
+          "enlace",
+          "esencial"
+        ],
+        "title": "Paso"
+      },
       "Preparacion": {
         "properties": {
           "cv_id": {
@@ -4040,6 +4104,27 @@
         },
         "type": "object",
         "title": "Preparacion"
+      },
+      "PrimerosPasos": {
+        "properties": {
+          "pasos": {
+            "items": {
+              "$ref": "#/components/schemas/Paso"
+            },
+            "type": "array",
+            "title": "Pasos"
+          },
+          "listo": {
+            "type": "boolean",
+            "title": "Listo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pasos",
+          "listo"
+        ],
+        "title": "PrimerosPasos"
       },
       "Prueba": {
         "properties": {

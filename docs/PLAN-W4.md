@@ -1,6 +1,6 @@
 # Plan W4: Ajustes, Gmail, Primeros pasos e inglés
 
-Estado: 8-dic-2026, rama `feat/w4-ajustes` (sale de `feat/rediseno-lista`). **W4.1 y W4.2 hechas.** Detalla la fase **W4** de
+Estado: 8-dic-2026, rama `feat/w4-ajustes` (sale de `feat/rediseno-lista`). **W4.1, W4.2 y W4.3 hechas.** Detalla la fase **W4** de
 [`PLAN_WEB.md`](PLAN_WEB.md): *alguien sin tocar `.env` configura jobbot desde el navegador*. Decisiones: D62-D64.
 
 ## 0. Decisiones tomadas (8-dic-2026)
@@ -73,9 +73,10 @@ en la respuesta); validación; Host/Origin; que un ajuste cambie de verdad lo qu
 
 ## 3. W4.3 Primeros pasos
 
-- `GET /api/primeros-pasos`: lista de comprobaciones con su estado y a dónde ir para resolverla: modelo listo (clave o
-  Ollama), CV confirmado, alguna búsqueda activa, alguna fuente (Adzuna, Jooble, Gmail o empresas), ofertas en la
-  lista.
+- `GET /api/primeros-pasos` (`services/primeros_pasos.py`): lista de comprobaciones con su estado y a dónde ir para
+  resolverla: modelo listo (clave de Anthropic, o Ollama elegido), CV predeterminado confirmado que no sea el de ejemplo
+  (`cv_base.example.json`), alguna fuente (Adzuna, Jooble, Gmail o empresas), alguna búsqueda activa y ofertas en la
+  lista. Esenciales: modelo y CV. No llama al modelo ni a las fuentes.
 - Página `/primeros-pasos` con esa lista. Ofertas muestra un aviso con enlace mientras falte algo esencial (modelo o
   CV); sin redirigir a la fuerza.
 

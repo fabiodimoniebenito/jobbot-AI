@@ -332,3 +332,17 @@ class ResultadoGmail(BaseModel):
     fallidos: int
     ofertas_nuevas: int
     aptas: int
+
+
+class Paso(BaseModel):
+    id: Literal["modelo", "cv", "fuente", "busqueda", "ofertas"]
+    titulo: str
+    hecho: bool
+    detalle: str
+    enlace: str  # ruta de la interfaz donde se arregla
+    esencial: bool  # sin él no se puede analizar ni preparar
+
+
+class PrimerosPasos(BaseModel):
+    pasos: list[Paso]
+    listo: bool  # están hechos los esenciales

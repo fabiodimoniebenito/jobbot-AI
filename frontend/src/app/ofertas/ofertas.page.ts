@@ -6,6 +6,7 @@ import { Busqueda, OfertaResumen, Ubicaciones } from '../api/models';
 import { colorEncaje, fechaCorta, lugarOferta, nombreEstado, nota, salario } from '../nucleo/encaje';
 import { mensajeError } from '../nucleo/tareas.service';
 import { FichaComponent } from '../radar/ficha.component';
+import { AvisoPrimerosPasosComponent } from '../primeros-pasos/aviso-primeros-pasos.component';
 import { BuscarNuevasComponent } from './buscar-nuevas.component';
 import { Filtros, paraApi } from './filtros';
 import { FiltrosComponent } from './filtros.component';
@@ -17,7 +18,7 @@ export const POR_PAGINA = 50;
 /** Ofertas (vista principal, D53): todas las que cumplen los filtros, con o sin posición en el mapa. */
 @Component({
   selector: 'app-ofertas',
-  imports: [RouterLink, FiltrosComponent, BuscarNuevasComponent, FichaComponent],
+  imports: [RouterLink, FiltrosComponent, BuscarNuevasComponent, FichaComponent, AvisoPrimerosPasosComponent],
   templateUrl: './ofertas.page.html',
   host: { class: 'block h-full' },
 })
