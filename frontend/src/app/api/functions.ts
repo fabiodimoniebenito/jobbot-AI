@@ -3,6 +3,8 @@
 
 export type { ConfigWeb$Params as ConfigWeb$Params } from './fn/operations/config-web';
 export { configWeb as configWeb } from './fn/operations/config-web';
+export type { VerPrimerosPasos$Params as VerPrimerosPasos$Params } from './fn/operations/ver-primeros-pasos';
+export { verPrimerosPasos as verPrimerosPasos } from './fn/operations/ver-primeros-pasos';
 export type { Salud$Params as Salud$Params } from './fn/operations/salud';
 export { salud as salud } from './fn/operations/salud';
 export type { ListarOfertas$Params as ListarOfertas$Params } from './fn/operations/listar-ofertas';
@@ -59,8 +61,12 @@ export type { Ubicar$Params as Ubicar$Params } from './fn/operations/ubicar';
 export { ubicar as ubicar } from './fn/operations/ubicar';
 export type { ResumenRadar$Params as ResumenRadar$Params } from './fn/operations/resumen-radar';
 export { resumenRadar as resumenRadar } from './fn/operations/resumen-radar';
-export type { Scan$Params as Scan$Params } from './fn/operations/scan';
-export { scan as scan } from './fn/operations/scan';
+export type { EstadoGmail$Params as EstadoGmail$Params } from './fn/operations/estado-gmail';
+export { estadoGmail as estadoGmail } from './fn/operations/estado-gmail';
+export type { ProbarGmail$Params as ProbarGmail$Params } from './fn/operations/probar-gmail';
+export { probarGmail as probarGmail } from './fn/operations/probar-gmail';
+export type { LeerAlertasGmail$Params as LeerAlertasGmail$Params } from './fn/operations/leer-alertas-gmail';
+export { leerAlertasGmail as leerAlertasGmail } from './fn/operations/leer-alertas-gmail';
 export type { VerTarea$Params as VerTarea$Params } from './fn/operations/ver-tarea';
 export { verTarea as verTarea } from './fn/operations/ver-tarea';
 export type { CancelarTarea$Params as CancelarTarea$Params } from './fn/operations/cancelar-tarea';
@@ -83,6 +89,12 @@ export type { ConfirmarCv$Params as ConfirmarCv$Params } from './fn/operations/c
 export { confirmarCv as confirmarCv } from './fn/operations/confirmar-cv';
 export type { CvPredeterminado$Params as CvPredeterminado$Params } from './fn/operations/cv-predeterminado';
 export { cvPredeterminado as cvPredeterminado } from './fn/operations/cv-predeterminado';
+export type { ListarAjustes$Params as ListarAjustes$Params } from './fn/operations/listar-ajustes';
+export { listarAjustes as listarAjustes } from './fn/operations/listar-ajustes';
+export type { CambiarAjustes$Params as CambiarAjustes$Params } from './fn/operations/cambiar-ajustes';
+export { cambiarAjustes as cambiarAjustes } from './fn/operations/cambiar-ajustes';
+export type { ProbarAjuste$Params as ProbarAjuste$Params } from './fn/operations/probar-ajuste';
+export { probarAjuste as probarAjuste } from './fn/operations/probar-ajuste';
 export type { AdaptarRapido$Params as AdaptarRapido$Params } from './fn/operations/adaptar-rapido';
 export { adaptarRapido as adaptarRapido } from './fn/operations/adaptar-rapido';
 export type { CvRapidoPdf$Params as CvRapidoPdf$Params } from './fn/operations/cv-rapido-pdf';

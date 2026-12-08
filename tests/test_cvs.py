@@ -186,7 +186,7 @@ def test_importar_usa_modelo_ligero_contexto_justo_e_informa(monkeypatch):
     r = servicio_cvs.importar_archivo("ana.txt", TEXTO_CV.encode(), informar=lambda m=None, progreso=None: fases.append(m))
     assert r["cv_id"] == 7
     [k] = llamadas
-    assert k["model"] == servicio_cvs.IMPORT_MODEL and k["max_tokens"] == servicio_cvs.MAX_TOKENS_IMPORT
+    assert k["model"] == servicio_cvs.config.ajuste("IMPORT_MODEL") == "claude-haiku-5-5" and k["max_tokens"] == servicio_cvs.MAX_TOKENS_IMPORT
     assert k["num_ctx"] == 4096  # CV corto: el mínimo
     assert any("modelo" in f for f in fases)
 

@@ -6,6 +6,7 @@ import { Busqueda, OfertaResumen, Ubicaciones } from '../api/models';
 import { colorEncaje, fechaCorta, lugarOferta, nombreEstado, nota, salario } from '../nucleo/encaje';
 import { mensajeError } from '../nucleo/tareas.service';
 import { FichaComponent } from '../radar/ficha.component';
+import { AvisoPrimerosPasosComponent } from '../primeros-pasos/aviso-primeros-pasos.component';
 import { BuscarNuevasComponent } from './buscar-nuevas.component';
 import { Filtros, paraApi } from './filtros';
 import { FiltrosComponent } from './filtros.component';
@@ -17,7 +18,7 @@ export const POR_PAGINA = 50;
 /** Ofertas (vista principal, D53): todas las que cumplen los filtros, con o sin posición en el mapa. */
 @Component({
   selector: 'app-ofertas',
-  imports: [RouterLink, FiltrosComponent, BuscarNuevasComponent, FichaComponent],
+  imports: [RouterLink, FiltrosComponent, BuscarNuevasComponent, FichaComponent, AvisoPrimerosPasosComponent],
   templateUrl: './ofertas.page.html',
   host: { class: 'block h-full' },
 })
@@ -51,13 +52,16 @@ export class OfertasPage {
   protected readonly salario = salario;
   protected readonly fecha = fechaCorta;
   protected readonly lugar = lugarOferta;
+  protected readonly tituloModelo = $localize`Puntuación del modelo`;
+  protected readonly tituloRapido = $localize`Encaje rápido (sin modelo)`;
+  protected readonly sinEmpresa = $localize`Empresa sin indicar`;
 
   constructor() {
     // el buscador ya espera a que se deje de teclear; aquí cada cambio de filtro recarga desde la primera página
     effect(() => this.cargar(this.filtros()));
     this.api.invoke(listarBusquedas).then(
       (b) => this.busquedas.set(b),
-      (e) => this.errorInicio.set(`No llego a la API: ${mensajeError(e)}. ¿Está arrancado "py jobbot.py web"?`),
+      (e) => this.errorInicio.set($localize`No llego a la API: ${mensajeError(e)}:error:. ¿Está arrancado "py jobbot.py web"?`),
     );
   }
 
@@ -106,7 +110,7 @@ export class OfertasPage {
       this.errorMas.set(null);
     } catch (e) {
       if (mia !== this.peticion) return;
-      this.errorMas.set(`No pude cargar más ofertas: ${mensajeError(e)}`);
+      this.errorMas.set($localize`No pude cargar más ofertas: ${mensajeError(e)}:error:`);
     } finally {
       this.cargandoMas.set(false);
     }
@@ -114,6 +118,10 @@ export class OfertasPage {
 
   protected recargar() {
     this.cargar(this.filtros());
+  }
+
+  protected rotuloMapa(o: OfertaResumen) {
+    return $localize`Ver ${o.puesto}:puesto: en el mapa`;
   }
 
   protected enMapa(o: OfertaResumen): boolean {

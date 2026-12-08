@@ -1,7 +1,7 @@
 import re
 import unicodedata
 
-from jobbot.config import EXCLUIR_TITULOS
+from jobbot.config import EXCLUIR_TITULOS_DEFECTO
 from jobbot.domain import lugares
 
 _SENIOR_RE = re.compile(r"\b(senior|sr\.?|lead|principal|staff|team lead|tech lead)\b", re.I)
@@ -13,8 +13,9 @@ def _sin_tildes(s: str) -> str:
     return unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
 
 
-def titulo_excluido(titulo: str | None, patrones: list[str] = EXCLUIR_TITULOS) -> str | None:
-    """Puestos ajenos (camarero, dependienta...) por el título: se descartan antes de pagar al modelo."""
+def titulo_excluido(titulo: str | None, patrones: list[str] = EXCLUIR_TITULOS_DEFECTO) -> str | None:
+    """Puestos ajenos (camarero, dependienta...) por el título: se descartan antes de pagar al modelo.
+    `patrones`: los de Ajustes (`config.excluir_titulos()`); los pasa `services`, el dominio no lee la base."""
     t = _sin_tildes(titulo)
     for p in patrones:
         if re.search(rf"\b{re.escape(_sin_tildes(p))}", t):
@@ -22,9 +23,9 @@ def titulo_excluido(titulo: str | None, patrones: list[str] = EXCLUIR_TITULOS) -
     return None
 
 
-def hard_reject(o: dict) -> str | None:
+def hard_reject(o: dict, excluir: list[str] = EXCLUIR_TITULOS_DEFECTO) -> str | None:
     """Exclusiones obvias, independientes del LLM. Devuelve el motivo o None."""
-    if motivo := titulo_excluido(o.get("puesto")):
+    if motivo := titulo_excluido(o.get("puesto"), excluir):
         return motivo
     if str(o.get("seniority", "")).lower() in {"senior", "lead"} or _SENIOR_RE.search(o.get("puesto") or ""):
         return "senior/lead"

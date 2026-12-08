@@ -20,9 +20,9 @@ def cliente(monkeypatch, tmp_path):
     monkeypatch.setattr(pipeline, "OUT_DIR", tmp_path / "salidas")
     monkeypatch.setattr(pipeline, "render_cv", lambda pdf, *a, **k: pdf.write_bytes(b"%PDF-1.4 prueba"))
     monkeypatch.setattr(pipeline, "fetch_page", lambda url: "")
-    monkeypatch.setattr(pipeline, "MIN_SCORE", 50)
-    monkeypatch.setattr(adzuna, "ADZUNA_APP_ID", "id")
-    monkeypatch.setattr(adzuna, "ADZUNA_APP_KEY", "key")
+    monkeypatch.setenv("MIN_SCORE", "50")
+    monkeypatch.setenv("ADZUNA_APP_ID", "id")
+    monkeypatch.setenv("ADZUNA_APP_KEY", "key")
     monkeypatch.setattr(geo, "_INTERVALO", 0)
     with TestClient(web.app) as c:
         yield c
@@ -120,11 +120,17 @@ def test_errores(cliente):
     assert cliente.get(f"/api/ofertas/{o['id']}/cv.pdf").status_code == 404  # fuera de data/salidas
 
 
-def test_tarea_gmail_sin_credenciales_falla_sin_tumbar_el_servidor(cliente, monkeypatch):
-    monkeypatch.delenv("GMAIL_USER", raising=False)
-    monkeypatch.delenv("GMAIL_APP_PASSWORD", raising=False)
+def test_tarea_gmail_sin_conexion_falla_sin_tumbar_el_servidor(cliente, monkeypatch):
+    from jobbot.infra import gmail
+
+    monkeypatch.setenv("GMAIL_USER", "x@example.com")
+    monkeypatch.setenv("GMAIL_APP_PASSWORD", "abcdabcdabcdabcd")
+
+    def sin_red(*a, **k):
+        raise OSError("sin red")
+    monkeypatch.setattr(gmail.imaplib, "IMAP4_SSL", sin_red)
     t = _esperar(cliente, cliente.post("/api/fuentes/gmail/scan").json()["tarea_id"])
-    assert t["estado"] == "error" and "GMAIL_USER" in t["error"]
+    assert t["estado"] == "error" and "No pude conectar con Gmail" in t["error"]
     assert cliente.get("/api/salud").status_code == 200
 
 

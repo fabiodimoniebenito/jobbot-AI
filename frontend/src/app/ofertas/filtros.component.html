@@ -1,11 +1,11 @@
 <!-- El buscador se ve siempre; en pantallas estrechas el resto se pliega para que la lista quede a la vista -->
 <div class="flex gap-2">
-  <label class="sr-only" for="texto">Buscar en puesto, empresa, lugar o descripción</label>
-  <input #texto id="texto" class="campo" type="search" placeholder="Buscar: java, Acme, Madrid…" autocomplete="off"
+  <label class="sr-only" for="texto" i18n>Buscar en puesto, empresa, lugar o descripción</label>
+  <input #texto id="texto" class="campo" type="search" placeholder="Buscar: java, Acme, Madrid…" i18n-placeholder autocomplete="off"
          [value]="filtros().q" (input)="teclear($any($event.target).value)" />
   <button type="button" class="boton shrink-0 md:hidden" [attr.aria-expanded]="abierto()" aria-controls="mas-filtros"
           (click)="abierto.set(!abierto())">
-    Filtros@if (activos()) { <span class="rounded-full bg-tinta px-1.5 text-xs text-white">{{ activos() }}</span> }
+    <ng-container i18n>Filtros</ng-container>@if (activos()) { <span class="rounded-full bg-tinta px-1.5 text-xs text-white">{{ activos() }}</span> }
     <svg viewBox="0 0 12 12" class="size-3 transition-transform" [class.rotate-180]="abierto()" aria-hidden="true">
       <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
     </svg>
@@ -14,9 +14,9 @@
 
 <div id="mas-filtros" class="space-y-4 md:block" [class.hidden]="!abierto()">
 <div>
-  <label class="sr-only" for="busqueda">Búsqueda</label>
+  <label class="sr-only" for="busqueda" i18n>Búsqueda</label>
   <select id="busqueda" class="campo" [ngModel]="filtros().busqueda" (ngModelChange)="cambio.emit({ busqueda: $event })">
-    <option [ngValue]="null">Todas las búsquedas</option>
+    <option [ngValue]="null" i18n>Todas las búsquedas</option>
     @for (b of busquedas(); track b.id) {
       <option [ngValue]="b.id">{{ b.nombre }}</option>
     }
@@ -25,9 +25,9 @@
 
 <!-- Ubicación: las ciudades, Remoto y Sin ubicación se suman; Híbrido se queda con las híbridas (D54) -->
 <fieldset>
-  <legend class="etiqueta">Ubicación</legend>
+  <legend class="etiqueta" i18n>Ubicación</legend>
   @if (paises().length) {
-    <div class="mb-2 flex flex-wrap gap-1" aria-label="Países">
+    <div class="mb-2 flex flex-wrap gap-1" aria-label="Países" i18n-aria-label>
       @for (p of paises(); track p.pais) {
         <button type="button" class="chip" [attr.aria-pressed]="filtros().paises.includes(p.pais)"
                 (click)="alternarPais(p.pais)">
@@ -45,28 +45,28 @@
     }
     @if (ubicaciones(); as u) {
       <button type="button" class="chip" [attr.aria-pressed]="filtros().remoto" (click)="cambio.emit({ remoto: !filtros().remoto })"
-              title="Suma las ofertas en remoto a las ciudades elegidas">
-        Remoto <span class="opacity-70">{{ u.remoto }}</span>
+              title="Suma las ofertas en remoto a las ciudades elegidas" i18n-title>
+        <ng-container i18n>Remoto</ng-container>&ngsp;<span class="opacity-70">{{ u.remoto }}</span>
       </button>
       <button type="button" class="chip" [attr.aria-pressed]="filtros().hibrido" (click)="cambio.emit({ hibrido: !filtros().hibrido })"
-              title="Solo las híbridas (presencial unos días)">
-        Híbrido <span class="opacity-70">{{ u.hibrido }}</span>
+              title="Solo las híbridas (presencial unos días)" i18n-title>
+        <ng-container i18n>Híbrido</ng-container>&ngsp;<span class="opacity-70">{{ u.hibrido }}</span>
       </button>
       @if (u.sin_ubicacion || filtros().sinUbicacion) {
         <button type="button" class="chip" [attr.aria-pressed]="filtros().sinUbicacion"
                 (click)="cambio.emit({ sinUbicacion: !filtros().sinUbicacion })"
-                title="Ofertas que no dicen dónde son (ni ciudad ni remoto)">
-          Sin ubicación <span class="opacity-70">{{ u.sin_ubicacion }}</span>
+                title="Ofertas que no dicen dónde son (ni ciudad ni remoto)" i18n-title>
+          <ng-container i18n>Sin ubicación</ng-container>&ngsp;<span class="opacity-70">{{ u.sin_ubicacion }}</span>
         </button>
       }
     }
   </div>
   @if (cuantasMas()) {
     <details class="mt-2 text-sm" (toggle)="buscarCiudad.set('')">
-      <summary class="cursor-pointer text-xs text-e3 hover:underline">Más ciudades ({{ cuantasMas() }})</summary>
+      <summary class="cursor-pointer text-xs text-e3 hover:underline" i18n>Más ciudades ({{ cuantasMas() }})</summary>
       <div class="mt-2 rounded-md border border-linea p-2">
-        <label class="sr-only" for="buscar-ciudad">Buscar ciudad</label>
-        <input id="buscar-ciudad" class="campo mb-2" type="search" placeholder="Buscar ciudad" autocomplete="off"
+        <label class="sr-only" for="buscar-ciudad" i18n>Buscar ciudad</label>
+        <input id="buscar-ciudad" class="campo mb-2" type="search" placeholder="Buscar ciudad" i18n-placeholder autocomplete="off"
                [value]="buscarCiudad()" (input)="buscarCiudad.set($any($event.target).value)" />
         <div class="max-h-60 space-y-2 overflow-y-auto">
           @for (g of resto(); track g.pais) {
@@ -81,7 +81,7 @@
               }
             </div>
           } @empty {
-            <p class="text-xs text-grafito">Ninguna ciudad con ese nombre.</p>
+            <p class="text-xs text-grafito" i18n>Ninguna ciudad con ese nombre.</p>
           }
         </div>
       </div>
@@ -90,11 +90,11 @@
 </fieldset>
 
 <fieldset>
-  <legend class="etiqueta">Encaje</legend>
+  <legend class="etiqueta" i18n>Encaje</legend>
   <div class="flex flex-wrap gap-1">
     @for (n of niveles; track n) {
       <button type="button" class="chip" [attr.aria-pressed]="filtros().encaje.includes(n)" (click)="alternarNivel(n)"
-              [title]="'Encaje ' + rangoNivel[n]">
+              i18n-title title="Encaje {{ rangoNivel[n] }}">
         {{ nombreNivel[n] }} <span class="opacity-70">{{ rangoNivel[n] }}</span>
       </button>
     }
@@ -103,15 +103,15 @@
 
 @if (conOrden()) {
   <div>
-    <label class="etiqueta" for="orden">Ordenar por</label>
+    <label class="etiqueta" for="orden" i18n>Ordenar por</label>
     <select id="orden" class="campo" [ngModel]="filtros().orden" (ngModelChange)="ordenar($event)">
-      <option value="encaje">Mejor encaje</option>
-      <option value="fecha">Más recientes</option>
+      <option value="encaje" i18n>Mejor encaje</option>
+      <option value="fecha" i18n>Más recientes</option>
     </select>
   </div>
 }
 
-<div class="-mx-1 flex flex-wrap gap-1" role="group" aria-label="Estado de las ofertas">
+<div class="-mx-1 flex flex-wrap gap-1" role="group" aria-label="Estado de las ofertas" i18n-aria-label>
   @for (p of pestanas(); track p.valor) {
     <button type="button" [attr.aria-pressed]="filtros().estado === p.valor"
             class="rounded-full px-2.5 py-1 text-xs"
@@ -123,6 +123,6 @@
 </div>
 
 @if (hayFiltros()) {
-  <button type="button" class="text-xs text-e3 underline hover:text-tinta" (click)="limpiarTodo(texto)">Limpiar filtros</button>
+  <button type="button" class="text-xs text-e3 underline hover:text-tinta" (click)="limpiarTodo(texto)" i18n>Limpiar filtros</button>
 }
 </div>

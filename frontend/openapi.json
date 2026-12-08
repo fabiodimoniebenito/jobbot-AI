@@ -24,6 +24,25 @@
         }
       }
     },
+    "/api/primeros-pasos": {
+      "get": {
+        "summary": "Ver Primeros Pasos",
+        "description": "Qué falta por configurar y dónde se arregla (no llama al modelo ni a las fuentes).",
+        "operationId": "ver_primeros_pasos",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrimerosPasos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/salud": {
       "get": {
         "summary": "Salud",
@@ -1687,11 +1706,60 @@
         }
       }
     },
+    "/api/fuentes/gmail": {
+      "get": {
+        "summary": "Estado Gmail",
+        "operationId": "estado_gmail",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoGmail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fuentes/gmail/probar": {
+      "post": {
+        "summary": "Probar Gmail",
+        "description": "Inicia sesión y abre la etiqueta, sin leer ni marcar ningún correo.",
+        "operationId": "probar_gmail",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Prueba"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fuentes/gmail/scan": {
       "post": {
-        "summary": "Scan",
-        "description": "El `scan` de siempre (alertas de Gmail), como herramienta opcional (D24).",
-        "operationId": "scan",
+        "summary": "Leer Alertas Gmail",
+        "description": "El `scan` de siempre (alertas de Gmail, D24): puntúa con el modelo y marca como leídos los correos procesados.\n`todos`: también los ya leídos. El resultado de la tarea tiene la forma de `ResultadoGmail`.",
+        "operationId": "leer_alertas_gmail",
+        "parameters": [
+          {
+            "name": "todos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Todos"
+            }
+          }
+        ],
         "responses": {
           "202": {
             "description": "Successful Response",
@@ -1699,6 +1767,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2121,6 +2199,114 @@
         }
       }
     },
+    "/api/ajustes": {
+      "get": {
+        "summary": "Listar Ajustes",
+        "description": "Lo configurable desde la web y de dónde sale cada valor. Los secretos no se devuelven nunca.",
+        "operationId": "listar_ajustes",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AjusteVista"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Ajustes"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Cambiar Ajustes",
+        "operationId": "cambiar_ajustes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioAjustes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AjusteVista"
+                  },
+                  "type": "array",
+                  "title": "Response Cambiar Ajustes"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ajustes/probar/{servicio}": {
+      "post": {
+        "summary": "Probar Ajuste",
+        "description": "Prueba la clave con lo que hay ahora en Ajustes o en .env (no gasta modelo; Adzuna y Jooble, una petición).",
+        "operationId": "probar_ajuste",
+        "parameters": [
+          {
+            "name": "servicio",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "modelo",
+                "adzuna",
+                "jooble"
+              ],
+              "type": "string",
+              "title": "Servicio"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Prueba"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/adaptar-rapido": {
       "post": {
         "summary": "Adaptar Rapido",
@@ -2283,6 +2469,116 @@
         "type": "object",
         "title": "AdaptacionRapida",
         "description": "Un CV (uno tuyo confirmado o su texto) y una oferta (texto o URL). No se guarda nada en el radar (D51)."
+      },
+      "AjusteVista": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "grupo": {
+            "type": "string",
+            "enum": [
+              "modelo",
+              "ofertas",
+              "fuentes",
+              "gmail",
+              "mapa"
+            ],
+            "title": "Grupo"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "opciones": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Opciones"
+          },
+          "secreto": {
+            "type": "boolean",
+            "title": "Secreto"
+          },
+          "origen": {
+            "type": "string",
+            "enum": [
+              "ajustes",
+              "env",
+              "defecto"
+            ],
+            "title": "Origen"
+          },
+          "valor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor"
+          },
+          "puesto": {
+            "type": "boolean",
+            "title": "Puesto"
+          },
+          "final": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final"
+          },
+          "ilegible": {
+            "type": "boolean",
+            "title": "Ilegible"
+          },
+          "minimo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimo"
+          },
+          "maximo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "grupo",
+          "tipo",
+          "opciones",
+          "secreto",
+          "origen",
+          "valor",
+          "puesto",
+          "final",
+          "ilegible"
+        ],
+        "title": "AjusteVista",
+        "description": "Un ajuste para la página de Ajustes (D62). Un secreto nunca trae su valor: solo `puesto` y `final`."
       },
       "Busqueda": {
         "properties": {
@@ -2600,6 +2896,31 @@
           "palabras"
         ],
         "title": "BusquedaEntrada"
+      },
+      "CambioAjustes": {
+        "properties": {
+          "cambios": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "maxProperties": 50,
+            "title": "Cambios"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cambios"
+        ],
+        "title": "CambioAjustes",
+        "description": "Claves que cambian; `null` o \"\" quita el ajuste (vuelve el del .env o el valor por defecto)."
       },
       "CambioEstado": {
         "properties": {
@@ -3012,6 +3333,36 @@
           "confirmar"
         ],
         "title": "Envio"
+      },
+      "EstadoGmail": {
+        "properties": {
+          "configurado": {
+            "type": "boolean",
+            "title": "Configurado"
+          },
+          "cuenta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuenta"
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "configurado",
+          "cuenta",
+          "etiqueta"
+        ],
+        "title": "EstadoGmail"
       },
       "HTTPValidationError": {
         "properties": {
@@ -3692,6 +4043,64 @@
         ],
         "title": "PaisContado"
       },
+      "Paso": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "modelo",
+              "cv",
+              "fuente",
+              "busqueda",
+              "ofertas"
+            ],
+            "title": "Id"
+          },
+          "variante": {
+            "type": "string",
+            "title": "Variante"
+          },
+          "valores": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Valores"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "hecho": {
+            "type": "boolean",
+            "title": "Hecho"
+          },
+          "detalle": {
+            "type": "string",
+            "title": "Detalle"
+          },
+          "enlace": {
+            "type": "string",
+            "title": "Enlace"
+          },
+          "esencial": {
+            "type": "boolean",
+            "title": "Esencial"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "variante",
+          "valores",
+          "titulo",
+          "hecho",
+          "detalle",
+          "enlace",
+          "esencial"
+        ],
+        "title": "Paso"
+      },
       "Preparacion": {
         "properties": {
           "cv_id": {
@@ -3708,6 +4117,45 @@
         },
         "type": "object",
         "title": "Preparacion"
+      },
+      "PrimerosPasos": {
+        "properties": {
+          "pasos": {
+            "items": {
+              "$ref": "#/components/schemas/Paso"
+            },
+            "type": "array",
+            "title": "Pasos"
+          },
+          "listo": {
+            "type": "boolean",
+            "title": "Listo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pasos",
+          "listo"
+        ],
+        "title": "PrimerosPasos"
+      },
+      "Prueba": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "mensaje": {
+            "type": "string",
+            "title": "Mensaje"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "mensaje"
+        ],
+        "title": "Prueba"
       },
       "Punto": {
         "properties": {
@@ -4091,6 +4539,40 @@
           "cv_revisado"
         ],
         "title": "ResultadoRapido",
+        "type": "object"
+      },
+      "ResultadoGmail": {
+        "description": "Resultado de la tarea de leer alertas (`/fuentes/gmail/scan`).",
+        "properties": {
+          "correos": {
+            "title": "Correos",
+            "type": "integer"
+          },
+          "procesados": {
+            "title": "Procesados",
+            "type": "integer"
+          },
+          "fallidos": {
+            "title": "Fallidos",
+            "type": "integer"
+          },
+          "ofertas_nuevas": {
+            "title": "Ofertas Nuevas",
+            "type": "integer"
+          },
+          "aptas": {
+            "title": "Aptas",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "correos",
+          "procesados",
+          "fallidos",
+          "ofertas_nuevas",
+          "aptas"
+        ],
+        "title": "ResultadoGmail",
         "type": "object"
       }
     }

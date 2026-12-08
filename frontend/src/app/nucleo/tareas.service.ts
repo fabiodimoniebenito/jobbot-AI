@@ -26,7 +26,7 @@ export class TareasService {
         const tarea = await this.api.invoke(verTarea, { tarea_id });
         this.activas.update((t) => t.map((x) => (x.id === tarea_id ? { ...x, tarea } : x)));
         if (tarea.estado === 'hecha') return tarea;
-        if (tarea.estado === 'error') throw new Error(tarea.error || `${titulo}: ha fallado`);
+        if (tarea.estado === 'error') throw new Error(tarea.error || $localize`${titulo}:titulo:: ha fallado`);
         if (tarea.estado === 'cancelada') throw new TareaCancelada(titulo);
         await new Promise((r) => setTimeout(r, cadaMs));
       }
@@ -39,7 +39,7 @@ export class TareasService {
 /** La tarea la canceló el usuario: no es un error que haya que enseñar como tal. */
 export class TareaCancelada extends Error {
   constructor(titulo: string) {
-    super(`${titulo}: cancelada`);
+    super($localize`${titulo}:titulo:: cancelada`);
   }
 }
 
@@ -49,5 +49,5 @@ export function mensajeError(e: unknown): string {
   const detail = err?.error?.detail;
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail)) return detail.map((d: { msg?: string }) => d.msg).join('. ');
-  return err?.message || 'Algo ha fallado. Revisa la consola del servidor.';
+  return err?.message || $localize`Algo ha fallado. Revisa la consola del servidor.`;
 }

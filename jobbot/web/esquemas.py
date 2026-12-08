@@ -291,3 +291,60 @@ class Salud(BaseModel):
     ofertas: int
     proveedor_modelo: str
     adzuna_configurada: bool
+
+
+class AjusteVista(BaseModel):
+    """Un ajuste para la página de Ajustes (D62). Un secreto nunca trae su valor: solo `puesto` y `final`."""
+    clave: str
+    grupo: Literal["modelo", "ofertas", "fuentes", "gmail", "mapa"]
+    tipo: str
+    opciones: list[str]
+    secreto: bool
+    origen: Literal["ajustes", "env", "defecto"]
+    valor: str | None  # None si es secreto
+    puesto: bool
+    final: str | None  # 4 últimos caracteres de un secreto largo
+    ilegible: bool  # secreto guardado que ya no se puede descifrar (clave de cifrado cambiada o perdida)
+    minimo: int | None = None
+    maximo: int | None = None
+
+
+class CambioAjustes(BaseModel):
+    """Claves que cambian; `null` o "" quita el ajuste (vuelve el del .env o el valor por defecto)."""
+    cambios: dict[str, str | None] = Field(max_length=50)
+
+
+class Prueba(BaseModel):
+    ok: bool
+    mensaje: str
+
+
+class EstadoGmail(BaseModel):
+    configurado: bool  # cuenta y contraseña de aplicación puestas (en Ajustes o en .env)
+    cuenta: str | None
+    etiqueta: str
+
+
+class ResultadoGmail(BaseModel):
+    """Resultado de la tarea de leer alertas (`/fuentes/gmail/scan`)."""
+    correos: int
+    procesados: int
+    fallidos: int
+    ofertas_nuevas: int
+    aptas: int
+
+
+class Paso(BaseModel):
+    id: Literal["modelo", "cv", "fuente", "busqueda", "ofertas"]
+    variante: str  # cuál de los textos del paso toca (la interfaz lo escribe en su idioma, D64)
+    valores: dict[str, str]  # lo que va dentro del texto: url, nombre, n
+    titulo: str  # en español
+    hecho: bool
+    detalle: str
+    enlace: str  # ruta de la interfaz donde se arregla
+    esencial: bool  # sin él no se puede analizar ni preparar
+
+
+class PrimerosPasos(BaseModel):
+    pasos: list[Paso]
+    listo: bool  # están hechos los esenciales

@@ -2,13 +2,18 @@ import { Component, DestroyRef, computed, effect, inject, input, output, signal,
 import { FormsModule } from '@angular/forms';
 import { Busqueda, CiudadContada, Ubicaciones } from '../api/models';
 import { ORDEN_ESTADOS, nombreEstado, nombrePais } from '../nucleo/encaje';
+import { idiomaActual } from '../nucleo/idioma';
 import { Filtros, NIVELES, Nivel, Orden } from './filtros';
 
 /** Cuántas ciudades se ven como botón; el resto va en "Más…". */
 const VISIBLES = 8;
 
-const NOMBRE_NIVEL: Record<Nivel, string> = { alto: 'Alto', medio: 'Medio', bajo: 'Bajo' };
-const RANGO_NIVEL: Record<Nivel, string> = { alto: '70 o más', medio: 'de 40 a 69', bajo: 'menos de 40' };
+const NOMBRE_NIVEL: Record<Nivel, string> = { alto: $localize`Alto`, medio: $localize`Medio`, bajo: $localize`Bajo` };
+const RANGO_NIVEL: Record<Nivel, string> = {
+  alto: $localize`70 o más`,
+  medio: $localize`de 40 a 69`,
+  bajo: $localize`menos de 40`,
+};
 
 /** Panel de filtros, el mismo en la lista y en el mapa. No guarda estado: la página los lleva a la URL. */
 @Component({
@@ -73,9 +78,9 @@ export class FiltrosComponent {
       .filter(([e]) => !e.startsWith('descartada') && !e.startsWith('enviada'))
       .reduce((s, [, n]) => s + n, 0);
     return [
-      { valor: '', nombre: 'Activas', n: activas },
+      { valor: '', nombre: $localize`Activas`, n: activas },
       ...ORDEN_ESTADOS.filter((e) => c[e]).map((e) => ({ valor: e, nombre: nombreEstado(e), n: c[e] })),
-      { valor: 'descartada', nombre: 'Descartadas', n: c['descartada'] ?? 0 },
+      { valor: 'descartada', nombre: $localize`Descartadas`, n: c['descartada'] ?? 0 },
     ];
   });
 
@@ -99,10 +104,10 @@ export class FiltrosComponent {
   /** El resto, por país, para "Más…". */
   protected resto = computed(() => {
     const visibles = new Set(this.visibles().map((c) => c.ciudad));
-    const texto = this.buscarCiudad().trim().toLocaleLowerCase('es');
+    const texto = this.buscarCiudad().trim().toLocaleLowerCase(idiomaActual());
     const grupos = new Map<string, CiudadContada[]>();
     for (const c of this.ciudades()) {
-      if (visibles.has(c.ciudad) || (texto && !c.ciudad.toLocaleLowerCase('es').includes(texto))) continue;
+      if (visibles.has(c.ciudad) || (texto && !c.ciudad.toLocaleLowerCase(idiomaActual()).includes(texto))) continue;
       const pais = c.pais ?? '';
       grupos.set(pais, [...(grupos.get(pais) ?? []), c]);
     }

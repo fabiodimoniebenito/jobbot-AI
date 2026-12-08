@@ -606,3 +606,46 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   de la empresa (llenaría la lista de ruido); una columna de empresas en cada búsqueda.
 - **Cuesta:** una migración (con copia de la base antes, como todas). Sin búsquedas activas no entra nada (se avisa).
   Las palabras se buscan como palabras sueltas: "AI engineer" también encaja con "Engineer" + "AI" en la descripción.
+
+### D62. Ajustes en la base, secretos cifrados; mandan sobre el `.env` (W4, dic-2026)
+- **Decisión:** tabla `ajustes` (paso 7 de migración) con lo que el usuario configura: modelo y su clave, umbral,
+  exclusiones, claves de Adzuna y Jooble, Gmail y teselas del mapa (lista en `docs/PLAN-W4.md`). Los secretos van
+  cifrados con Fernet (`cryptography`); la clave es `JOBBOT_SECRET` o, si no existe, una generada en
+  `data/clave_ajustes`. Orden: Ajustes > `.env` > valor por defecto, leído al usarlo (no al importar). La API nunca
+  devuelve un secreto: solo si está puesto, sus 4 últimos caracteres y de dónde sale.
+- **Por qué:** objetivo de W4 (configurar sin tocar `.env`) y base de W5/D22 (instancia desplegada, configuración en la
+  base). Cifrar porque `data/copias/` guarda copias de la base que, si no, llevarían las claves en claro. Que manden los
+  Ajustes para que lo que se cambia en la web se note, sin romper el `.env` de hoy.
+- **Descartado:** base sin cifrar; que la web reescriba `.env`; que el `.env` mande.
+- **Cuesta:** una dependencia (`cryptography`, que ya llegaba de forma indirecta), una migración y cambiar los módulos
+  que leían constantes de `config`. Si se pierde la clave hay que volver a escribir los secretos.
+
+### D63. La API solo acepta peticiones de la propia web (W4, dic-2026)
+- **Decisión:** middleware que responde 403 si el `Host` no es `127.0.0.1` o `localhost`, y si una petición que cambia
+  algo trae un `Origin` de otra web.
+- **Por qué:** hasta el login (W5) cualquier página abierta en el navegador puede mandar peticiones a
+  `127.0.0.1:8000` (CSRF) o llegar con otro nombre de host (DNS rebinding). Con Ajustes, eso permitiría cambiar
+  `OLLAMA_URL` por un servidor ajeno y recibir el CV y las ofertas.
+- **Descartado:** un token por sesión (llega con el login de W5); no proteger nada.
+- **Cuesta:** poco; al desplegar (W5) la lista de hosts permitidos pasa a configurarse.
+
+### D64. Inglés con el i18n oficial de Angular, una sola compilación (W4, dic-2026)
+- **Decisión:** `@angular/localize`; textos marcados con `i18n` y `$localize`; traducción en
+  `src/locale/messages.en.json`; el idioma se carga al arrancar (`loadTranslations`) y cambiarlo recarga la página.
+- **Por qué:** sin librerías de terceros, extracción automática de textos (`ng extract-i18n`) y plurales ICU. Una sola
+  compilación para que FastAPI siga sirviendo una única carpeta. Español e inglés porque el objetivo es Irlanda y Suiza.
+- **Descartado:** Transloco (dependencia externa; cambia sin recargar, que aquí no hace falta); diccionario propio
+  (sin extracción ni plurales); una compilación por idioma (dos carpetas y rutas `/es` y `/en`).
+- **Cuesta:** marcar todos los textos de las plantillas; los mensajes de error del servidor siguen en español.
+
+### D65. Lo que la API devuelve para leer en la interfaz va como datos, no como frase (W4.4, dic-2026)
+- **Decisión:** cada paso de `GET /api/primeros-pasos` trae `variante` (cuál de sus textos toca: `sin_clave`,
+  `ejemplo`, `hay`…) y `valores` (lo que va dentro: URL, nombre del CV, número); la interfaz escribe título y detalle en
+  su idioma (`primeros-pasos/textos.ts`). `titulo` y `detalle` siguen llegando en español y son el respaldo si llega una
+  variante que la interfaz no conoce. El idioma se elige sin preguntar: el guardado en el navegador o, si no hay, inglés
+  solo si el navegador lo prefiere.
+- **Por qué:** con D64 la traducción vive en la interfaz; si el servidor manda frases hechas, el inglés se queda a
+  medias. Pasar el idioma a la API obligaría a traducir también en Python, con un segundo sistema de traducciones.
+- **Descartado:** `?idioma=` en la API con textos en Python; dejar Primeros pasos en español.
+- **Cuesta:** un texto nuevo de un paso se añade en los dos lados (servicio y `textos.ts`). Los errores y avisos del
+  servidor (Gmail, fuentes, tareas) siguen en español, como dice D64.

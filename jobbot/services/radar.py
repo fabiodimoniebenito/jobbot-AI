@@ -1,6 +1,8 @@
 """Radar: ejecuta las búsquedas en las fuentes, puntúa con el encaje rápido (sin modelo, D25) y guarda lo nuevo."""
 import threading
 
+from jobbot import config
+
 from jobbot.domain.cv import CV
 from jobbot.domain.encaje import coincidencias, encaje_rapido
 from jobbot.domain.filters import cumple_busqueda, hard_reject, nivel_info
@@ -52,6 +54,7 @@ def _guardar(pares: list[tuple[dict, dict]]) -> tuple[int, int, int]:
     filas, vistas, repetidas, descartadas = [], set(), 0, 0
     guardadas = storage.identidades()
     cvs_: dict = {}
+    excluir = config.excluir_titulos()
     for o, b in pares:
         clave = (o["fuente"], o["id_externo"])
         ident = identidad(o)
@@ -66,9 +69,9 @@ def _guardar(pares: list[tuple[dict, dict]]) -> tuple[int, int, int]:
             cvs_[b["id"]] = _cv(b)
         cv = cvs_[b["id"]]
         o.update(busqueda_id=b["id"], analizada=0, info=nivel_info(o.get("descripcion")))
-        o["encaje_rapido"], razones = encaje_rapido(o, cv)
+        o["encaje_rapido"], razones = encaje_rapido(o, cv, excluir)
         o["encaje_competencias"] = coincidencias(o, cv)
-        if motivo := hard_reject(o):
+        if motivo := hard_reject(o, excluir):
             descartadas += 1
             filas.append(("descartada", o, motivo))
         else:

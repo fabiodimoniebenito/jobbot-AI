@@ -1,7 +1,7 @@
 <div class="mx-auto grid max-w-5xl gap-8 p-6 md:grid-cols-[1fr_20rem]">
   <section>
-    <h1 class="text-2xl font-semibold tracking-tight">Empresas</h1>
-    <p class="mt-1 max-w-prose text-sm text-grafito">
+    <h1 class="text-2xl font-semibold tracking-tight" i18n>Empresas</h1>
+    <p class="mt-1 max-w-prose text-sm text-grafito" i18n>
       Ofertas sacadas directamente de la página de empleo de las empresas que te interesan. De todo lo que publican,
       solo entran en tu <a routerLink="/ofertas" class="text-e3 underline">lista de ofertas</a> las que encajan con alguna de tus
       <a routerLink="/herramientas/busquedas" class="text-e3 underline">búsquedas activas</a> (palabras, país y ciudad).
@@ -22,50 +22,64 @@
         <li class="flex flex-wrap items-center gap-3 py-3">
           <div class="min-w-0 flex-1">
             <p class="font-medium" [class.text-grafito]="!e.activa">
-              {{ e.nombre }}@if (!e.activa) { <span class="text-xs font-normal"> (en pausa)</span> }
+              {{ e.nombre }}@if (!e.activa) { <span class="text-xs font-normal" i18n> (en pausa)</span> }
             </p>
             <p class="text-sm text-grafito">
               {{ plataforma[e.ats] }} · {{ e.token }}.
-              {{ e.ultima_ejecucion ? 'Última consulta: ' + e.ultima_ejecucion : 'Aún no se ha consultado.' }}
+              @if (e.ultima_ejecucion) {
+                <ng-container i18n>Última consulta: {{ fechaLarga(e.ultima_ejecucion) }}</ng-container>
+              } @else {
+                <ng-container i18n>Aún no se ha consultado.</ng-container>
+              }
             </p>
           </div>
           @if (borrar() === e.id) {
-            <span class="text-sm">¿Dejar de vigilarla? Las ofertas se quedan.</span>
-            <button type="button" class="boton-peligro" (click)="confirmarBorrado(e)">Quitar</button>
-            <button type="button" class="boton" (click)="borrar.set(null)">Cancelar</button>
+            <span class="text-sm" i18n>¿Dejar de vigilarla? Las ofertas se quedan.</span>
+            <button type="button" class="boton-peligro" (click)="confirmarBorrado(e)" i18n>Quitar</button>
+            <button type="button" class="boton" (click)="borrar.set(null)" i18n>Cancelar</button>
           } @else {
             <button type="button" class="boton-principal" (click)="ejecutar(e)" [disabled]="ocupada() === e.id">
-              {{ ocupada() === e.id ? 'Consultando…' : 'Consultar ahora' }}
+              @if (ocupada() === e.id) {
+                <ng-container i18n>Consultando…</ng-container>
+              } @else {
+                <ng-container i18n>Consultar ahora</ng-container>
+              }
             </button>
-            <button type="button" class="boton" (click)="alternar(e)">{{ e.activa ? 'Pausar' : 'Activar' }}</button>
-            <button type="button" class="boton" (click)="borrar.set(e.id)" [attr.aria-label]="'Quitar ' + e.nombre">Quitar</button>
+            <button type="button" class="boton" (click)="alternar(e)">
+              @if (e.activa) {
+                <ng-container i18n>Pausar</ng-container>
+              } @else {
+                <ng-container i18n>Activar</ng-container>
+              }
+            </button>
+            <button type="button" class="boton" (click)="borrar.set(e.id)" [attr.aria-label]="rotuloQuitar(e)" i18n>Quitar</button>
           }
         </li>
       } @empty {
-        <li class="py-6 text-sm text-grafito">Aún no vigilas ninguna empresa. Añade la primera con el formulario.</li>
+        <li class="py-6 text-sm text-grafito" i18n>Aún no vigilas ninguna empresa. Añade la primera con el formulario.</li>
       }
     </ul>
   </section>
 
   <form class="space-y-4 self-start rounded-lg border border-linea bg-white p-4" (ngSubmit)="anadir()">
-    <h2 class="font-semibold">Añadir empresa</h2>
+    <h2 class="font-semibold" i18n>Añadir empresa</h2>
     @if (errorForm()) {
       <p class="rounded-md border border-peligro/30 px-3 py-2 text-sm text-peligro" role="alert">{{ errorForm() }}</p>
     }
     <div>
-      <label class="etiqueta" for="url">Página de empleo</label>
-      <input id="url" name="url" class="campo" required maxlength="300" placeholder="https://jobs.lever.co/empresa"
+      <label class="etiqueta" for="url" i18n>Página de empleo</label>
+      <input id="url" name="url" class="campo" required maxlength="300" placeholder="https://jobs.lever.co/empresa" i18n-placeholder
              [ngModel]="url()" (ngModelChange)="url.set($event)" />
-      <p class="mt-1 text-xs text-grafito">
+      <p class="mt-1 text-xs text-grafito" i18n>
         La de la empresa en Greenhouse (boards.greenhouse.io/…), Lever (jobs.lever.co/…), Ashby (jobs.ashbyhq.com/…)
         o Personio (empresa.jobs.personio.de). Suele estar en el enlace «Trabaja con nosotros» de su web.
       </p>
     </div>
     <div>
-      <label class="etiqueta" for="nombre">Nombre (opcional)</label>
-      <input id="nombre" name="nombre" class="campo" maxlength="80" placeholder="Sale de la URL si lo dejas vacío"
+      <label class="etiqueta" for="nombre" i18n>Nombre (opcional)</label>
+      <input id="nombre" name="nombre" class="campo" maxlength="80" placeholder="Sale de la URL si lo dejas vacío" i18n-placeholder
              [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" />
     </div>
-    <button type="submit" class="boton-principal" [disabled]="url().trim().length < 8">Añadir</button>
+    <button type="submit" class="boton-principal" [disabled]="url().trim().length < 8" i18n>Añadir</button>
   </form>
 </div>

@@ -8,3 +8,4 @@ pypdf
 fastapi
 uvicorn
 pypdfium2
+cryptography

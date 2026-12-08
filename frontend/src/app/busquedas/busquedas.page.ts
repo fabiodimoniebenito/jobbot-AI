@@ -5,14 +5,9 @@ import { Api } from '../api/api';
 import { borrarBusqueda, cambiarBusqueda, crearBusqueda, ejecutarBusqueda, listarBusquedas } from '../api/functions';
 import { Busqueda, BusquedaEntrada, ConfigWeb } from '../api/models';
 import { ConfigService } from '../nucleo/config.service';
+import { fechaLarga, nombrePais } from '../nucleo/encaje';
+import { idiomaActual } from '../nucleo/idioma';
 import { TareasService, mensajeError } from '../nucleo/tareas.service';
-
-const NOMBRES_PAIS: Record<string, string> = {
-  es: 'España', ch: 'Suiza', gb: 'Reino Unido', de: 'Alemania', nl: 'Países Bajos', fr: 'Francia', it: 'Italia',
-  at: 'Austria', be: 'Bélgica', pl: 'Polonia', us: 'Estados Unidos', ca: 'Canadá', au: 'Australia',
-  nz: 'Nueva Zelanda', sg: 'Singapur', in: 'India', br: 'Brasil', mx: 'México', za: 'Sudáfrica',
-  ie: 'Irlanda', pt: 'Portugal',
-};
 
 type Fuente = 'adzuna' | 'jooble';
 /** En este orden se consultan: si la misma oferta está en las dos, se queda la de la primera (D59). */
@@ -66,7 +61,7 @@ export class BusquedasPage implements OnInit {
   }
 
   protected nombresFuentes(b: Busqueda) {
-    return FUENTES.filter((f) => b.fuentes?.includes(f.id)).map((f) => f.nombre).join(' y ');
+    return FUENTES.filter((f) => b.fuentes?.includes(f.id)).map((f) => f.nombre).join($localize` y `);
   }
 
   async ngOnInit() {
@@ -75,8 +70,8 @@ export class BusquedasPage implements OnInit {
       this.config.set(c);
       this.paises.set(
         [...new Set([...c.paises_adzuna, ...c.paises_jooble])]
-          .map((codigo) => ({ codigo, nombre: NOMBRES_PAIS[codigo] ?? codigo.toUpperCase() }))
-          .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
+          .map((codigo) => ({ codigo, nombre: nombrePais(codigo) }))
+          .sort((a, b) => a.nombre.localeCompare(b.nombre, idiomaActual())),
       );
       await this.recargar();
     } catch (e) {
@@ -112,7 +107,9 @@ export class BusquedasPage implements OnInit {
       const id = this.editando();
       if (id) await this.api.invoke(cambiarBusqueda, { busqueda_id: id, body: f });
       else await this.api.invoke(crearBusqueda, { body: f });
-      this.aviso.set(id ? 'Búsqueda guardada.' : `Búsqueda «${f.nombre}» creada. Pulsa «Buscar ahora» para traer ofertas.`);
+      this.aviso.set(
+        id ? $localize`Búsqueda guardada.` : $localize`Búsqueda «${f.nombre}:nombre:» creada. Pulsa «Buscar ahora» para traer ofertas.`,
+      );
       this.cancelar();
       await this.recargar();
     } catch (e) {
@@ -129,10 +126,12 @@ export class BusquedasPage implements OnInit {
     this.ocupada.set(b.id);
     this.error.set(null);
     try {
-      const t = await this.tareas.seguir(`Buscando: ${b.nombre}`, this.api.invoke(ejecutarBusqueda, { busqueda_id: b.id }));
+      const t = await this.tareas.seguir($localize`Buscando: ${b.nombre}:nombre:`, this.api.invoke(ejecutarBusqueda, { busqueda_id: b.id }));
       const r = t.resultado as { nuevas: number; repetidas: number; descartadas: number; errores?: string[] };
-      const fallos = r.errores?.length ? ` No respondió: ${r.errores.join('; ')}` : '';
-      this.aviso.set(`${b.nombre}: ${r.nuevas} nuevas, ${r.repetidas} ya vistas, ${r.descartadas} descartadas.${fallos}`);
+      const fallos = r.errores?.length ? ' ' + $localize`No respondió: ${r.errores.join('; ')}:fuentes:` : '';
+      this.aviso.set(
+        $localize`${b.nombre}:nombre:: ${r.nuevas}:nuevas: nuevas, ${r.repetidas}:repetidas: ya vistas, ${r.descartadas}:descartadas: descartadas.` + fallos,
+      );
       await this.recargar();
     } catch (e) {
       this.error.set(mensajeError(e));
@@ -144,11 +143,17 @@ export class BusquedasPage implements OnInit {
   protected async confirmarBorrado(b: Busqueda) {
     await this.api.invoke(borrarBusqueda, { busqueda_id: b.id });
     this.borrar.set(null);
-    this.aviso.set(`Búsqueda «${b.nombre}» borrada. Sus ofertas siguen en el radar.`);
+    this.aviso.set($localize`Búsqueda «${b.nombre}:nombre:» borrada. Sus ofertas siguen en el radar.`);
     await this.recargar();
   }
 
+  protected readonly fechaLarga = fechaLarga;
+
+  protected rotuloBorrar(b: Busqueda) {
+    return $localize`Borrar la búsqueda ${b.nombre}:nombre:`;
+  }
+
   protected nombrePais(codigo?: string | null) {
-    return codigo ? (NOMBRES_PAIS[codigo] ?? codigo.toUpperCase()) : '';
+    return codigo ? nombrePais(codigo) : '';
   }
 }

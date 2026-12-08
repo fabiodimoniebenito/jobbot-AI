@@ -4,8 +4,10 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "types": [
-      "vitest/globals"
-    ]
+      "vitest/globals",
+      "@angular/localize"
+    ],
+    "resolveJsonModule": true
   },
   "include": [
     "src/**/*.d.ts",

@@ -5,7 +5,7 @@
     <app-buscar-nuevas (hecho)="recargar()">
       @if (sinUbicar()) {
         <button type="button" class="boton" (click)="ubicar()"
-                [title]="sinUbicar() + ' ofertas tienen ciudad pero no posición en el mapa'">
+                [title]="tituloUbicar()" i18n>
           Situar {{ sinUbicar() }} en el mapa
         </button>
       }
@@ -15,7 +15,7 @@
     }
     <app-filtros [filtros]="filtros()" [busquedas]="busquedas()" [estados]="estados()" [ubicaciones]="ubicaciones()"
                  (cambio)="url.cambiar($event)" (limpiar)="url.limpiar()" />
-    <p class="text-xs text-grafito" aria-live="polite">
+    <p class="text-xs text-grafito" aria-live="polite" i18n>
       {{ totalEnZona() }} en esta zona del mapa.
       <a routerLink="/ofertas" queryParamsHandling="preserve" class="text-e3 underline">Ver todas en la lista</a>
     </p>
@@ -30,16 +30,16 @@
 
     @if (truncado()) {
       <p class="absolute left-1/2 top-3 z-[500] -translate-x-1/2 rounded-lg border border-linea bg-white/95 px-3 py-2 text-xs shadow-sm backdrop-blur"
-         role="status">
+         role="status" i18n>
         Se ven las {{ enMapa().length }} de mejor encaje de {{ totalEnZona() }}. Acerca el mapa para ver todas.
       </p>
     }
 
     @if (remotas()) {
       <p class="absolute bottom-3 left-14 z-[500] rounded-lg border border-linea bg-white/95 px-3 py-2 text-xs shadow-sm backdrop-blur">
-        {{ remotas() === 1 ? '1 oferta en remoto no sale' : remotas() + ' ofertas en remoto no salen' }} en el mapa.
+        <ng-container i18n>{remotas(), plural, =1 {1 oferta en remoto no sale en el mapa.} other {{{ remotas() }} ofertas en remoto no salen en el mapa.}}</ng-container>&ngsp;
         <a routerLink="/ofertas" [queryParams]="{ remoto: 1, ciudad: null, hibrido: null, sin_ubicacion: null }"
-           queryParamsHandling="merge" class="text-e3 underline">Verlas en la lista</a>
+           queryParamsHandling="merge" class="text-e3 underline" i18n>Verlas en la lista</a>
       </p>
     }
 

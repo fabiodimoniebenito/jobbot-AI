@@ -1,0 +1,89 @@
+<div class="mx-auto max-w-3xl p-6">
+  <h1 class="text-2xl font-semibold tracking-tight" i18n>Gmail</h1>
+  <p class="mt-1 max-w-prose text-sm text-grafito" i18n>
+    Lee las alertas de empleo (LinkedIn, InfoJobs, Indeed…) que llegan a una etiqueta de tu Gmail, puntúa cada oferta con
+    el modelo y las añade a tu <a routerLink="/ofertas" class="text-e3 underline">lista de ofertas</a>. Es lo mismo que
+    <code>py jobbot.py scan</code>.
+  </p>
+
+  @if (errorCarga()) {
+    <p class="mt-4 rounded-md border border-peligro/30 px-3 py-2 text-sm text-peligro" role="alert">{{ errorCarga() }}</p>
+  }
+
+  @if (estado(); as e) {
+    <section class="mt-6 rounded-lg border border-linea bg-white p-4" aria-labelledby="cuenta-gmail">
+      <h2 id="cuenta-gmail" class="font-semibold" i18n>Cuenta</h2>
+      @if (e.configurado) {
+        <p class="mt-1 text-sm" i18n>
+          {{ e.cuenta }}, etiqueta «{{ e.etiqueta }}».
+          <a routerLink="/herramientas/ajustes" class="text-e3 underline">Cambiar en Ajustes</a>
+        </p>
+        <div class="mt-3 flex flex-wrap items-center gap-3">
+          <button type="button" class="boton" (click)="probar()" [disabled]="probando()">
+            @if (probando()) {
+              <ng-container i18n>Probando…</ng-container>
+            } @else {
+              <ng-container i18n>Probar conexión</ng-container>
+            }
+          </button>
+          @if (prueba(); as p) {
+            <p class="text-sm" [class.text-e3]="p.ok" [class.text-peligro]="!p.ok" role="status">{{ p.mensaje }}</p>
+          }
+        </div>
+        <p class="mt-2 text-xs text-grafito" i18n>Probar solo inicia sesión y abre la etiqueta: no lee ni marca ningún correo.</p>
+      } @else {
+        <p class="mt-1 text-sm" i18n>
+          Falta la cuenta o la contraseña de aplicación. Ponlas en
+          <a routerLink="/herramientas/ajustes" class="text-e3 underline">Ajustes</a> (grupo Gmail).
+        </p>
+        <p class="mt-2 text-xs text-grafito" i18n>
+          Hace falta la verificación en dos pasos de Google, una contraseña de aplicación (myaccount.google.com/apppasswords),
+          IMAP activado en Gmail y un filtro que lleve tus alertas a la etiqueta.
+        </p>
+      }
+    </section>
+
+    @if (e.configurado) {
+      <section class="mt-6 rounded-lg border border-linea bg-white p-4" aria-labelledby="leer-alertas">
+        <h2 id="leer-alertas" class="font-semibold" i18n>Leer alertas</h2>
+        <p class="mt-1 rounded-md bg-ocre-claro px-3 py-2 text-xs text-tinta" i18n>
+          Cada oferta nueva llama al modelo (cuesta dinero con Anthropic) y los correos procesados quedan marcados como
+          leídos en Gmail. Un correo que falla se queda sin leer para el próximo intento.
+        </p>
+        <label class="mt-3 flex items-center gap-2 text-sm">
+          <input type="checkbox" [ngModel]="todos()" (ngModelChange)="todos.set($event)" [disabled]="leyendo()" />
+          <ng-container i18n>Incluir los correos ya leídos (las ofertas ya vistas se saltan sin llamar al modelo)</ng-container>
+        </label>
+        <div class="mt-3">
+          <button type="button" class="boton-principal" (click)="leer()" [disabled]="leyendo()">
+            @if (leyendo()) {
+              <ng-container i18n>Leyendo…</ng-container>
+            } @else {
+              <ng-container i18n>Leer alertas</ng-container>
+            }
+          </button>
+        </div>
+        @if (errorLeer()) {
+          <p class="mt-3 rounded-md border border-peligro/30 px-3 py-2 text-sm text-peligro" role="alert">{{ errorLeer() }}</p>
+        }
+        @if (resultado(); as r) {
+          <p class="mt-3 text-sm" role="status">
+            @if (r.correos === 0) {
+              @if (todos()) {
+                <ng-container i18n>No hay correos en la etiqueta.</ng-container>
+              } @else {
+                <ng-container i18n>No hay correos sin leer en la etiqueta.</ng-container>
+              }
+            } @else {
+              <ng-container i18n>{{ r.procesados }} de {{ r.correos }} correo(s) procesados: {{ r.ofertas_nuevas }} oferta(s) nuevas
+              en tu <a routerLink="/ofertas" class="text-e3 underline">lista</a>, {{ r.aptas }} apta(s) para preparar.</ng-container>
+              @if (r.fallidos) {
+                <span i18n> {{ r.fallidos }} correo(s) fallaron y siguen sin leer.</span>
+              }
+            }
+          </p>
+        }
+      </section>
+    }
+  }
+</div>

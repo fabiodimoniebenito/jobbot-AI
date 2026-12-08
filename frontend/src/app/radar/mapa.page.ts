@@ -51,6 +51,7 @@ export class MapaPage {
   protected truncado = signal(false);
   protected remotas = signal(0);
   protected sinUbicar = signal(0);
+  protected tituloUbicar = computed(() => $localize`${this.sinUbicar()}:n: ofertas tienen ciudad pero no posición en el mapa`);
   // dos errores distintos: una carga correcta no debe borrar el fallo de arranque
   private errorInicio = signal<string | null>(null);
   private errorCarga = signal<string | null>(null);
@@ -125,12 +126,12 @@ export class MapaPage {
 
   protected async ubicar() {
     try {
-      const t = await this.tareas.seguir('Situando ofertas en el mapa', this.api.invoke(ubicar));
+      const t = await this.tareas.seguir($localize`Situando ofertas en el mapa`, this.api.invoke(ubicar));
       const r = t.resultado as { ubicadas: number; revisadas: number; en_curso?: boolean };
       this.buscador()?.avisar(
         r.en_curso
-          ? 'Ya se estaban situando ofertas: se añaden en cuanto termine.'
-          : `${r.ubicadas} de ${r.revisadas} ofertas situadas en el mapa.`,
+          ? $localize`Ya se estaban situando ofertas: se añaden en cuanto termine.`
+          : $localize`${r.ubicadas}:ubicadas: de ${r.revisadas}:revisadas: ofertas situadas en el mapa.`,
       );
       this.recargar();
     } catch (e) {

@@ -14,11 +14,11 @@ import { CvDetalle, CvResumen, TareaLanzada } from '../api/models';
 import { TareasService, mensajeError } from '../nucleo/tareas.service';
 
 const SECCIONES: [string, string][] = [
-  ['backend', 'Backend'],
-  ['bases_de_datos', 'Bases de datos'],
-  ['testing', 'Testing'],
-  ['herramientas', 'DevOps y herramientas'],
-  ['frontend', 'Frontend'],
+  ['backend', $localize`Backend`],
+  ['bases_de_datos', $localize`Bases de datos`],
+  ['testing', $localize`Testing`],
+  ['herramientas', $localize`DevOps y herramientas`],
+  ['frontend', $localize`Frontend`],
 ];
 
 /** Mis CVs: subir uno (el modelo lo convierte), revisarlo y confirmarlo antes de poder usarlo (D29, D46, D47). */
@@ -44,7 +44,7 @@ export class CvsPage implements OnInit {
   /** Fase de la importación en curso (OCR, modelo...): en local puede tardar minutos y no debe parecer colgada. */
   protected fase = computed(() => {
     const t = this.tareas.activas().find((x) => x.tarea?.tipo === 'importar_cv')?.tarea;
-    return t ? `${t.mensajes.at(-1) ?? 'Empezando…'} (${t.progreso} %)` : null;
+    return t ? `${t.mensajes.at(-1) ?? $localize`Empezando…`} (${t.progreso} %)` : null;
   });
   protected modoTexto = signal(false);
   protected nombreNuevo = signal('');
@@ -58,8 +58,8 @@ export class CvsPage implements OnInit {
   protected resto = signal('');
   protected readonly secciones = SECCIONES;
   protected readonly campos: [string, string][] = [
-    ['nombre', 'Nombre completo'], ['ubicacion', 'Ubicación'], ['email', 'Email'],
-    ['linkedin', 'LinkedIn'], ['github', 'GitHub'], ['carnet', 'Carnet'],
+    ['nombre', $localize`Nombre completo`], ['ubicacion', $localize`Ubicación`], ['email', $localize`Email`],
+    ['linkedin', 'LinkedIn'], ['github', 'GitHub'], ['carnet', $localize`Carnet`],
   ];
   protected sinGuardar = computed(() => {
     const cv = this.abierto();
@@ -140,7 +140,7 @@ export class CvsPage implements OnInit {
       const body = this.sinGuardar() && !this.esMaestro() ? { nombre: this.nombre(), datos: this.datosEditados(cv) } : { nombre: this.nombre() };
       await this.api.invoke(editarCv, { cv_id: cv.id, body });
       await this.abrir(cv.id);
-    }, 'CV guardado. Si cambiaste su contenido, vuelve a confirmarlo.');
+    }, $localize`CV guardado. Si cambiaste su contenido, vuelve a confirmarlo.`);
   }
 
   protected confirmar() {
@@ -148,14 +148,14 @@ export class CvsPage implements OnInit {
     return this.hacer(async () => {
       await this.api.invoke(confirmarCv, { cv_id: cv.id });
       await this.abrir(cv.id);
-    }, 'CV confirmado: ya puedes elegirlo al preparar una oferta.');
+    }, $localize`CV confirmado: ya puedes elegirlo al preparar una oferta.`);
   }
 
   protected predeterminado(id: number) {
     return this.hacer(async () => {
       await this.api.invoke(cvPredeterminado, { cv_id: id });
       if (this.abierto()?.id === id) await this.abrir(id);
-    }, 'Predeterminado cambiado.');
+    }, $localize`Predeterminado cambiado.`);
   }
 
   protected confirmarBorrado(id: number) {
@@ -163,7 +163,7 @@ export class CvsPage implements OnInit {
       await this.api.invoke(borrarCv, { cv_id: id });
       this.borrar.set(null);
       if (this.abierto()?.id === id) this.abierto.set(null);
-    }, 'CV borrado.');
+    }, $localize`CV borrado.`);
   }
 
   // --- importar ---------------------------------------------------------------------------------------------
@@ -181,12 +181,12 @@ export class CvsPage implements OnInit {
       if (!r.ok) throw { error: await r.json().catch(() => ({})) };
       return (await r.json()) as TareaLanzada;
     });
-    return this.importar(`Leyendo ${archivo.name}`, lanzar);
+    return this.importar($localize`Leyendo ${archivo.name}:archivo:`, lanzar);
   }
 
   protected importarTexto() {
-    const body = { nombre: this.nombreNuevo().trim() || 'CV subido', texto: this.textoNuevo() };
-    return this.importar('Leyendo el CV', this.api.invoke(importarCvTexto, { body }));
+    const body = { nombre: this.nombreNuevo().trim() || $localize`CV subido`, texto: this.textoNuevo() };
+    return this.importar($localize`Leyendo el CV`, this.api.invoke(importarCvTexto, { body }));
   }
 
   private async importar(titulo: string, lanzar: Promise<TareaLanzada>) {
@@ -202,7 +202,7 @@ export class CvsPage implements OnInit {
       await this.recargar();
       await this.abrir(r.cv_id);
       this.avisos.set(r.avisos);
-      this.aviso.set('CV importado. Revísalo con cuidado: no se puede usar hasta que lo confirmes.');
+      this.aviso.set($localize`CV importado. Revísalo con cuidado: no se puede usar hasta que lo confirmes.`);
     } catch (e) {
       this.error.set(mensajeError(e));
     } finally {

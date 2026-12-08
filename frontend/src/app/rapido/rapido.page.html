@@ -1,8 +1,8 @@
 <div class="mx-auto grid max-w-6xl gap-8 p-6 lg:grid-cols-[26rem_1fr]">
   <form class="space-y-4 self-start" (ngSubmit)="adaptar()">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight">Adaptación rápida</h1>
-      <p class="mt-1 text-sm text-grafito">
+      <h1 class="text-2xl font-semibold tracking-tight" i18n>Adaptación rápida</h1>
+      <p class="mt-1 text-sm text-grafito" i18n>
         Un CV y una oferta: jobbot escribe la carta, reordena tu CV y te dice qué te falta. No guarda la oferta en el
         radar. La carta y el CV solo usan hechos de tu CV.
       </p>
@@ -13,16 +13,16 @@
     }
 
     <fieldset class="space-y-2 rounded-lg border border-linea bg-white p-4">
-      <legend class="px-1 font-medium">Tu CV</legend>
-      <label class="etiqueta" for="origen-cv">CV</label>
+      <legend class="px-1 font-medium" i18n>Tu CV</legend>
+      <label class="etiqueta" for="origen-cv" i18n>CV</label>
       <select id="origen-cv" name="origen-cv" class="campo" [ngModel]="origenCv()" (ngModelChange)="origenCv.set($event)">
         @for (c of cvs(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
-        <option ngValue="pegar">Pegar el texto de un CV (sin guardarlo)</option>
+        <option ngValue="pegar" i18n>Pegar el texto de un CV (sin guardarlo)</option>
       </select>
       @if (origenCv() === 'pegar') {
-        <label class="etiqueta" for="texto-cv">Texto del CV</label>
+        <label class="etiqueta" for="texto-cv" i18n>Texto del CV</label>
         <textarea id="texto-cv" name="texto-cv" class="campo h-40" [ngModel]="textoCv()" (ngModelChange)="textoCv.set($event)"></textarea>
-        <p class="text-xs text-grafito">
+        <p class="text-xs text-grafito" i18n>
           Se convierte al momento y nadie lo revisa: comprueba bien el PDF. Para usarlo más veces, súbelo en
           <a routerLink="/cvs" class="text-e3 underline">Mis CVs</a> y confírmalo.
         </p>
@@ -30,20 +30,20 @@
     </fieldset>
 
     <fieldset class="space-y-2 rounded-lg border border-linea bg-white p-4">
-      <legend class="px-1 font-medium">La oferta</legend>
-      <label class="etiqueta" for="oferta">Texto de la oferta</label>
+      <legend class="px-1 font-medium" i18n>La oferta</legend>
+      <label class="etiqueta" for="oferta" i18n>Texto de la oferta</label>
       <textarea id="oferta" name="oferta" class="campo h-48" [ngModel]="oferta()" (ngModelChange)="oferta.set($event)"
-                [disabled]="!!url().trim()" placeholder="Funciones, requisitos, condiciones…"></textarea>
-      <label class="etiqueta" for="url">… o su enlace</label>
+                [disabled]="!!url().trim()" placeholder="Funciones, requisitos, condiciones…" i18n-placeholder></textarea>
+      <label class="etiqueta" for="url" i18n>… o su enlace</label>
       <input id="url" name="url" class="campo" type="url" [ngModel]="url()" (ngModelChange)="url.set($event)"
              [disabled]="!!oferta().trim()" placeholder="https://…" />
       <div class="grid gap-2 sm:grid-cols-2">
         <div>
-          <label class="etiqueta" for="empresa">Empresa (opcional)</label>
+          <label class="etiqueta" for="empresa" i18n>Empresa (opcional)</label>
           <input id="empresa" name="empresa" class="campo" [ngModel]="empresa()" (ngModelChange)="empresa.set($event)" maxlength="120" />
         </div>
         <div>
-          <label class="etiqueta" for="puesto">Puesto (opcional)</label>
+          <label class="etiqueta" for="puesto" i18n>Puesto (opcional)</label>
           <input id="puesto" name="puesto" class="campo" [ngModel]="puesto()" (ngModelChange)="puesto.set($event)" maxlength="160" />
         </div>
       </div>
@@ -51,11 +51,19 @@
 
     <div class="flex gap-2">
       <button type="submit" class="boton-principal flex-1" [disabled]="ocupado() || !listo()">
-        {{ ocupado() ? 'Adaptando…' : 'Adaptar' }}
+        @if (ocupado()) {
+          <ng-container i18n>Adaptando…</ng-container>
+        } @else {
+          <ng-container i18n>Adaptar</ng-container>
+        }
       </button>
       @if (ocupado()) {
         <button type="button" class="boton-peligro" (click)="cancelar()" [disabled]="!puedeCancelar()">
-          {{ cancelando() ? 'Cancelando…' : 'Cancelar' }}
+          @if (cancelando()) {
+            <ng-container i18n>Cancelando…</ng-container>
+          } @else {
+            <ng-container i18n>Cancelar</ng-container>
+          }
         </button>
       }
     </div>
@@ -71,29 +79,35 @@
     @if (resultado(); as r) {
       <div class="space-y-5 rounded-lg border border-linea bg-white p-5 text-sm">
         <header class="flex flex-wrap items-center gap-3">
-          <h2 class="text-lg font-semibold">Resultado</h2>
-          <a class="boton-principal" [href]="'/api/adaptar-rapido/' + r.id + '/cv.pdf'" target="_blank" rel="noopener">
+          <h2 class="text-lg font-semibold" i18n>Resultado</h2>
+          <a class="boton-principal" [href]="'/api/adaptar-rapido/' + r.id + '/cv.pdf'" target="_blank" rel="noopener" i18n>
             Descargar el CV en PDF
           </a>
-          <button type="button" class="boton" (click)="copiar(r.carta)">{{ copiada() ? 'Carta copiada' : 'Copiar la carta' }}</button>
+          <button type="button" class="boton" (click)="copiar(r.carta)">
+            @if (copiada()) {
+              <ng-container i18n>Carta copiada</ng-container>
+            } @else {
+              <ng-container i18n>Copiar la carta</ng-container>
+            }
+          </button>
         </header>
 
         @if (!r.cv_revisado) {
-          <p class="rounded-md bg-ocre-claro px-3 py-2 text-ocre">
+          <p class="rounded-md bg-ocre-claro px-3 py-2 text-ocre" i18n>
             Este CV se convirtió al momento y no lo has revisado: comprueba en el PDF que todo es correcto antes de usarlo.
           </p>
         }
 
         @if (r.avisos.length) {
           <section class="rounded-md bg-ocre-claro px-3 py-2">
-            <h3 class="mb-1 font-medium text-ocre">Revisa antes de enviar</h3>
+            <h3 class="mb-1 font-medium text-ocre" i18n>Revisa antes de enviar</h3>
             <ul class="list-disc space-y-1 pl-4">@for (a of r.avisos; track a) { <li>{{ a }}</li> }</ul>
           </section>
         }
 
         @if (r.huecos.length) {
           <section>
-            <h3 class="mb-1 font-medium">Lo que piden y no está en tu CV</h3>
+            <h3 class="mb-1 font-medium" i18n>Lo que piden y no está en tu CV</h3>
             <ul class="flex flex-wrap gap-1.5">
               @for (h of r.huecos; track h) {
                 <li class="rounded-full border border-ocre/40 px-2 py-0.5 text-xs text-ocre">{{ h }}</li>
@@ -104,22 +118,22 @@
 
         @if (r.competencias.length || r.adyacentes.length) {
           <section>
-            <h3 class="mb-1 font-medium">Competencias que se destacan</h3>
+            <h3 class="mb-1 font-medium" i18n>Competencias que se destacan</h3>
             <p class="text-grafito">{{ r.competencias.concat(r.adyacentes).join(' · ') }}</p>
           </section>
         }
 
         <section>
-          <h3 class="mb-1 font-medium">Carta</h3>
+          <h3 class="mb-1 font-medium" i18n>Carta</h3>
           <p class="whitespace-pre-line leading-relaxed">{{ r.carta }}</p>
         </section>
       </div>
     } @else {
       <p class="rounded-lg border border-dashed border-linea p-8 text-center text-sm text-grafito">
         @if (ocupado()) {
-          Trabajando… en local puede tardar unos minutos.
+          <ng-container i18n>Trabajando… en local puede tardar unos minutos.</ng-container>
         } @else {
-          El resultado aparecerá aquí.
+          <ng-container i18n>El resultado aparecerá aquí.</ng-container>
         }
       </p>
     }

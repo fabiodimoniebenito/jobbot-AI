@@ -36,7 +36,7 @@ export class RapidoPage implements OnInit {
   private enCurso = computed(() => this.tareas.activas().find((x) => x.tarea?.tipo === 'adaptar_rapido'));
   protected fase = computed(() => {
     const t = this.enCurso()?.tarea;
-    return t ? `${t.mensajes.at(-1) ?? 'Empezando…'} (${t.progreso} %)` : null;
+    return t ? `${t.mensajes.at(-1) ?? $localize`Empezando…`} (${t.progreso} %)` : null;
   });
   /** Se puede cancelar en cuanto se conoce el id de la tarea (tras el primer sondeo). */
   protected puedeCancelar = computed(() => this.ocupado() && !!this.enCurso() && !this.cancelando());
@@ -72,10 +72,10 @@ export class RapidoPage implements OnInit {
     this.copiada.set(false);
     this.aviso.set(null);
     try {
-      const t = await this.tareas.seguir('Adaptación rápida', this.api.invoke(adaptarRapido, { body }), 1200);
+      const t = await this.tareas.seguir($localize`Adaptación rápida`, this.api.invoke(adaptarRapido, { body }), 1200);
       this.resultado.set(t.resultado as unknown as ResultadoRapido);
     } catch (e) {
-      if (e instanceof TareaCancelada) this.aviso.set('Adaptación cancelada.');
+      if (e instanceof TareaCancelada) this.aviso.set($localize`Adaptación cancelada.`);
       else this.error.set(mensajeError(e));
     } finally {
       this.ocupado.set(false);

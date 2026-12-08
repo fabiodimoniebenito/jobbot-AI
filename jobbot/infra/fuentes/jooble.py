@@ -7,7 +7,8 @@ from html import unescape
 
 import requests
 
-from jobbot.config import JOOBLE_CLAVES, JOOBLE_URL
+from jobbot import config
+from jobbot.config import JOOBLE_URL
 from jobbot.domain import lugares
 from jobbot.domain.text import html_to_text
 from jobbot.infra.fuentes import FuenteError, sin_query
@@ -26,11 +27,12 @@ class JoobleError(FuenteError):
 
 def paises() -> list[str]:
     """Países con clave puesta en JOOBLE_CLAVES."""
-    return sorted(JOOBLE_CLAVES)
+    return sorted(config.jooble_claves())
 
 
 def configurada(pais: str | None = None) -> bool:
-    return bool(JOOBLE_CLAVES) if pais is None else (pais or "").lower() in JOOBLE_CLAVES
+    claves = config.jooble_claves()
+    return bool(claves) if pais is None else (pais or "").lower() in claves
 
 
 def _radio(km: int | None) -> int:
@@ -71,19 +73,20 @@ def buscar(palabras: str, pais: str, lugar: str | None = None, radio_km: int | N
            sesion=requests) -> list[dict]:
     """Una sola petición por búsqueda (el plan gratuito da 100 al día por país)."""
     pais = (pais or "").lower()
-    if not configurada(pais):
-        raise JoobleError(f"No hay clave de Jooble para '{pais}': pon JOOBLE_CLAVES={pais}:tu-clave en .env "
+    clave = config.jooble_claves().get(pais)  # una sola lectura: comprobar y usar la misma
+    if not clave:
+        raise JoobleError(f"No hay clave de Jooble para '{pais}': ponla en Herramientas > Ajustes "
                           f"(gratis en {pais}.jooble.org/api/about).")
     cuerpo = {"keywords": palabras, "location": lugar or _NOMBRE_PAIS.get(pais, ""), "page": 1,
               "ResultOnPage": por_pagina}
     if lugar and radio_km is not None:
         cuerpo["radius"] = str(_radio(radio_km))
     try:
-        r = sesion.post(JOOBLE_URL.format(pais=pais, clave=JOOBLE_CLAVES[pais]), json=cuerpo, timeout=30)
+        r = sesion.post(JOOBLE_URL.format(pais=pais, clave=clave), json=cuerpo, timeout=30)
     except requests.RequestException as ex:
         raise JoobleError(f"No pude conectar con Jooble: {ex}") from ex
     if r.status_code == 403:
-        raise JoobleError(f"Jooble rechaza la clave de '{pais}' (revisa JOOBLE_CLAVES).")
+        raise JoobleError(f"Jooble rechaza la clave de '{pais}' (revisa JOOBLE_CLAVES en Ajustes).")
     if r.status_code == 429:
         raise JoobleError("Límite diario de Jooble alcanzado (100 peticiones por país); prueba mañana.")
     if r.status_code != 200:

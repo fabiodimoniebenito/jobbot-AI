@@ -136,6 +136,15 @@ MIGRACIONES = [
         UNIQUE (ats, token)
     );
     """,
+    # 7: ajustes hechos desde la web; mandan sobre el .env. Los secretos van cifrados (D62)
+    """
+    CREATE TABLE IF NOT EXISTS ajustes (
+        clave       TEXT PRIMARY KEY,
+        valor       TEXT NOT NULL,
+        secreto     INTEGER NOT NULL DEFAULT 0,   -- 1 = valor cifrado con infra.cifrado
+        actualizado TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    );
+    """,
 ]
 VERSION = len(MIGRACIONES)
 
