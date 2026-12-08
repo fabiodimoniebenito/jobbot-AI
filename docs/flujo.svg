@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="610" viewBox="0 0 680 610" role="img">
+<title>Flujo de datos de jobbot</title>
+<desc>Las ofertas llegan del radar (Adzuna, Jooble), de las páginas de empleo de empresas, de las alertas de Gmail o pegadas a mano. Las del radar y las empresas pasan por el filtro duro y el encaje rápido sin modelo; las de Gmail y las pegadas las puntúa el modelo. Todo se guarda en la base SQLite. Desde la interfaz web eliges una oferta, el modelo prepara el CV y la carta, tú las revisas y solo se envían si confirmas.</desc>
+<style>
+text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+.th { font-size: 14px; font-weight: 500; }
+.ts { font-size: 12px; }
+.gris rect { fill: #F1EFE8; stroke: #888780; } .gris .th { fill: #2C2C2A; } .gris .ts { fill: #5F5E5A; }
+.teal rect { fill: #E1F5EE; stroke: #0F6E56; } .teal .th { fill: #085041; } .teal .ts { fill: #0F6E56; }
+.morado rect { fill: #EEEDFE; stroke: #534AB7; } .morado .th { fill: #3C3489; } .morado .ts { fill: #534AB7; }
+.flecha { stroke: #888780; stroke-width: 1.5; fill: none; }
+.leyenda { fill: #5F5E5A; }
+@media (prefers-color-scheme: dark) {
+  .gris rect { fill: #2C2C2A; stroke: #888780; } .gris .th { fill: #F1EFE8; } .gris .ts { fill: #B4B2A9; }
+  .teal rect { fill: #085041; stroke: #5DCAA5; } .teal .th { fill: #E1F5EE; } .teal .ts { fill: #9FE1CB; }
+  .morado rect { fill: #3C3489; stroke: #AFA9EC; } .morado .th { fill: #EEEDFE; } .morado .ts { fill: #CECBF6; }
+  .flecha { stroke: #B4B2A9; }
+  .leyenda { fill: #B4B2A9; }
+}
+</style>
+<defs><marker id="punta" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+
+<g class="gris">
+<rect x="40" y="40" width="135" height="56" rx="8" stroke-width="0.75"/>
+<text class="th" x="107" y="58" text-anchor="middle" dominant-baseline="central">Radar</text>
+<text class="ts" x="107" y="78" text-anchor="middle" dominant-baseline="central">Adzuna, Jooble</text>
+<rect x="195" y="40" width="135" height="56" rx="8" stroke-width="0.75"/>
+<text class="th" x="262" y="58" text-anchor="middle" dominant-baseline="central">Empresas</text>
+<text class="ts" x="262" y="78" text-anchor="middle" dominant-baseline="central">ATS sin clave</text>
+<rect x="350" y="40" width="135" height="56" rx="8" stroke-width="0.75"/>
+<text class="th" x="417" y="58" text-anchor="middle" dominant-baseline="central">Gmail</text>
+<text class="ts" x="417" y="78" text-anchor="middle" dominant-baseline="central">Alertas, scan</text>
+<rect x="505" y="40" width="135" height="56" rx="8" stroke-width="0.75"/>
+<text class="th" x="572" y="58" text-anchor="middle" dominant-baseline="central">Pegar oferta</text>
+<text class="ts" x="572" y="78" text-anchor="middle" dominant-baseline="central">URL o texto</text>
+</g>
+
+<line x1="107" y1="96" x2="107" y2="148" class="flecha" marker-end="url(#punta)"/>
+<line x1="262" y1="96" x2="262" y2="148" class="flecha" marker-end="url(#punta)"/>
+<line x1="417" y1="96" x2="417" y2="148" class="flecha" marker-end="url(#punta)"/>
+<line x1="572" y1="96" x2="572" y2="148" class="flecha" marker-end="url(#punta)"/>
+
+<g class="teal">
+<rect x="40" y="150" width="290" height="56" rx="8" stroke-width="0.75"/>
+<text class="th" x="185" y="168" text-anchor="middle" dominant-baseline="central">Filtro duro y encaje rápido</text>
+<text class="ts" x="185" y="188" text-anchor="middle" dominant-baseline="central">Sin modelo, gratis</text>
+</g>
+<g class="morado">
+<rect x="350" y="150" width="290" height="56" rx="8" stroke-width="0.75"/>
+<text class="th" x="495" y="168" text-anchor="middle" dominant-baseline="central">Puntuación con el modelo</text>
+<text class="ts" x="495" y="188" text-anchor="middle" dominant-baseline="central">Luego filtro duro y umbral</text>
+</g>
+
+<line x1="185" y1="206" x2="185" y2="258" class="flecha" marker-end="url(#punta)"/>
+<line x1="495" y1="206" x2="495" y2="258" class="flecha" marker-end="url(#punta)"/>
+
+<g class="gris">
+<rect x="40" y="260" width="600" height="56" rx="8" stroke-width="0.75"/>
+<text class="th" x="340" y="278" text-anchor="middle" dominant-baseline="central">Base SQLite (data/jobbot.db)</text>
+<text class="ts" x="340" y="298" text-anchor="middle" dominant-baseline="central">Ofertas y sus estados, CVs, búsquedas, tareas</text>
+</g>
+
+<line x1="125" y1="316" x2="125" y2="368" class="flecha" marker-end="url(#punta)"/>
+
+<g class="gris">
+<rect x="40" y="370" width="170" height="56" rx="8" stroke-width="0.75"/>
+<text class="th" x="125" y="388" text-anchor="middle" dominant-baseline="central">Interfaz web</text>
+<text class="ts" x="125" y="408" text-anchor="middle" dominant-baseline="central">Lista, mapa, filtros</text>
+</g>
+<line x1="210" y1="398" x2="253" y2="398" class="flecha" marker-end="url(#punta)"/>
+<g class="morado">
+<rect x="255" y="370" width="170" height="56" rx="8" stroke-width="0.75"/>
+<text class="th" x="340" y="388" text-anchor="middle" dominant-baseline="central">Preparar</text>
+<text class="ts" x="340" y="408" text-anchor="middle" dominant-baseline="central">CV y carta adaptados</text>
+</g>
+<line x1="425" y1="398" x2="468" y2="398" class="flecha" marker-end="url(#punta)"/>
+<g class="gris">
+<rect x="470" y="370" width="170" height="56" rx="8" stroke-width="0.75"/>
+<text class="th" x="555" y="388" text-anchor="middle" dominant-baseline="central">Revisión humana</text>
+<text class="ts" x="555" y="408" text-anchor="middle" dominant-baseline="central">Editar o descartar</text>
+</g>
+
+<line x1="555" y1="426" x2="555" y2="478" class="flecha" marker-end="url(#punta)"/>
+<g class="gris">
+<rect x="470" y="480" width="170" height="56" rx="8" stroke-width="0.75"/>
+<text class="th" x="555" y="498" text-anchor="middle" dominant-baseline="central">Envío</text>
+<text class="ts" x="555" y="518" text-anchor="middle" dominant-baseline="central">Solo si confirmas</text>
+</g>
+
+<g class="morado"><rect x="40" y="566" width="14" height="14" rx="3" stroke-width="0.75"/></g>
+<text class="ts leyenda" x="62" y="573" dominant-baseline="central">Usa el modelo (con Ollama, uno a la vez)</text>
+<g class="teal"><rect x="370" y="566" width="14" height="14" rx="3" stroke-width="0.75"/></g>
+<text class="ts leyenda" x="392" y="573" dominant-baseline="central">Sin modelo</text>
+</svg>

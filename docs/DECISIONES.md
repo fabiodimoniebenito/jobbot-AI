@@ -93,7 +93,7 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
 - **Por qué:** en un `scan` real ~1 de cada 4 ofertas era hostelería o comercio; puntuarlas no aporta nada y cuesta.
 - **Cuidado:** raíces con límite de palabra al inicio; se evitaron "monitor" (Monitoring Engineer) y "store".
 - **Descartado:** filtrar por asunto del correo: los correos de "solicitud enviada" de LinkedIn traen recomendaciones
-  útiles (de uno salió un borrador de METRICA).
+  útiles (de uno salió un borrador real).
 
 ### D14. Adaptación bajo demanda (dic-2026)
 - **Decisión:** `scan` solo puntúa y clasifica; las que encajan y tienen descripción quedan `apta`. El CV y la carta se

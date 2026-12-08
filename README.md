@@ -6,6 +6,10 @@ Lee alertas de empleo de Gmail, puntúa cada oferta, descarta las que no encajan
 una carta adaptados **sin inventar nada**, y te deja revisarlo todo antes de enviar.
 **Nunca envía nada sin que pulses `s` y escribas "si" en `review`.**
 
+![Flujo de datos de jobbot: fuentes, filtro y puntuación, base, interfaz, preparar, revisión y envío](docs/flujo.svg)
+
+Detalle del camino de Gmail y `add` (los pasos con modelo):
+
 ```
 Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
         │                                   │
