@@ -49,8 +49,10 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `ciudad_de_areas`, `pais_de`, `modalidad`, `ubicar`: ciudad, país y presencial/híbrido/remoto; alias en `ALIAS`, D54),
   `links.py` (`job_id`, `extract_job_links`,
   `extract_job_cards`), `text.py` (`html_to_text`, `slug`, `huella`).
-- `llm/`: `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_TAILOR`) y `client.py`
-  (`claude_json()` sobre `_llm_text()`, que elige Anthropic u Ollama).
+- `llm/`: `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_TAILOR`), `client.py`
+  (`claude_json()` sobre `_llm_text()`, que elige Anthropic u Ollama) y `cola.py` (`turno()`: una llamada a Ollama a la
+  vez, también entre la web y la CLI, con cerrojo en `data/ollama.lock`; quien espera lo dice por `cola.aviso`, que
+  `services.tareas.lanzar` apunta al `informar` de la tarea, y puede cancelarse; D66).
 - `infra/`: `gmail.py` (`scan_gmail(procesar, todos, informar)` recibe el callback y devuelve un resumen; `probar`;
   `send_mail`; los fallos son `GmailError`, un `ValueError`: 400 en la API, mensaje y salida en la CLI), `web.py` (`fetch_page`),
   `db.py` (conexión SQLite, esquema, `transaccion()` con `BEGIN IMMEDIATE`; copia a `data/copias/` antes de cambiar el
@@ -164,7 +166,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   defecto; cada test pone los suyos con `monkeypatch.setenv` o `ajustes.guardar`). Tampoco usan red (`conftest.py` deja
   el geocodificador sin red): Adzuna, Jooble, Nominatim y el modelo se simulan (`tests/test_fuentes.py`,
   `test_jooble.py`, `test_radar.py`, `test_api.py`). `TestClient` llama con Host `testserver`, que `conftest.py` añade a
-  `HOSTS_LOCALES` solo en los tests.
+  `HOSTS_LOCALES` solo en los tests. También `cola.COLA_FILE` va a la carpeta temporal.
 - `domain` no lee ajustes: `hard_reject`, `titulo_excluido` y `encaje_rapido` reciben las exclusiones como parámetro
   (`services` les pasa `config.excluir_titulos()`; por defecto, la lista de fábrica).
 - El CV solo puede variar por oferta en el orden de competencias y en `perfil_cierre` (última frase del perfil, validada por

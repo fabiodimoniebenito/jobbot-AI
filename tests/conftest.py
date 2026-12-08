@@ -16,9 +16,11 @@ def _aislado(monkeypatch, tmp_path):
     los ejecuta: valen los valores por defecto y cada test pone los suyos con setenv o ajustes.guardar (D62)."""
     from jobbot import config
     from jobbot.infra import cifrado, db
+    from jobbot.llm import cola
 
     monkeypatch.setattr(db, "DB_FILE", tmp_path / "jobbot.db")
     monkeypatch.setattr(cifrado, "CLAVE_FILE", tmp_path / "clave_ajustes")
+    monkeypatch.setattr(cola, "COLA_FILE", tmp_path / "ollama.lock")  # el turno del modelo, tampoco en data/
     for clave in [*config.AJUSTES, "JOBBOT_SECRET"]:
         monkeypatch.delenv(clave, raising=False)
 

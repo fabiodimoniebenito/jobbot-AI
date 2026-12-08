@@ -649,3 +649,17 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
 - **Descartado:** `?idioma=` en la API con textos en Python; dejar Primeros pasos en español.
 - **Cuesta:** un texto nuevo de un paso se añade en los dos lados (servicio y `textos.ts`). Los errores y avisos del
   servidor (Gmail, fuentes, tareas) siguen en español, como dice D64.
+
+### D66. Ollama atiende una llamada a la vez, con turno entre procesos (dic-2026)
+- **Decisión:** `llm/cola.turno()` envuelve cada llamada a Ollama: un `threading.Lock` para los hilos de la web y un
+  cerrojo de archivo (`data/ollama.lock`, `msvcrt`/`fcntl`) para la web y la CLI a la vez. El turno es por llamada, no
+  por tarea. Quien espera lo avisa una vez ("Esperando turno…", en los mensajes de la tarea y en la ficha) y, mientras
+  espera, llama al `informar` de su tarea para poder cancelarse. Anthropic no pasa por el turno.
+- **Por qué:** en CPU, dos llamadas a la vez no acaban antes: se reparten los núcleos y Ollama carga dos modelos en
+  memoria (puntuar y redactar usan modelos distintos). Se vio un "Preparar" de 7 minutos y otro que acabó en un 500 de
+  Ollama mientras "Leer alertas" puntuaba correos. Por llamada, un "Preparar" espera solo a la oferta en curso del scan,
+  no al scan entero. Un cerrojo de archivo lo suelta el sistema si el proceso muere: no quedan turnos colgados.
+- **Descartado:** una cola de tareas entera (un scan largo bloquearía "Preparar" durante minutos); `OLLAMA_NUM_PARALLEL`
+  (no evita que dos modelos compitan por la CPU); cerrojo solo en el proceso (no cubre `scan` en consola con la web).
+- **Cuesta:** quien llega segundo espera la llamada en curso (hasta unos minutos con un modelo de 14B en CPU); el
+  archivo `data/ollama.lock` queda en `data/` (vacío, ignorado por git).

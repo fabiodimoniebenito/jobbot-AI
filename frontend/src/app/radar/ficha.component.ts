@@ -47,6 +47,12 @@ export class FichaComponent {
   protected o = signal<OfertaDetalle | null>(null);
   protected error = signal<string | null>(null);
   protected ocupado = signal<Accion | null>(null); // la acción en curso
+  private tareaId = signal<number | null>(null);
+  /** Último aviso de la tarea en curso (p. ej. que espera turno del modelo local, D66); viene del servidor, en español. */
+  protected avisoTarea = computed(() => {
+    const id = this.tareaId();
+    return id === null ? null : (this.tareas.activas().find((t) => t.id === id)?.tarea?.mensajes.at(-1) ?? null);
+  });
   protected carta = signal('');
   protected cartaCambiada = computed(() => !!this.o() && this.carta() !== (this.o()!.carta ?? ''));
   protected descripcion = signal('');
@@ -97,6 +103,7 @@ export class FichaComponent {
     try {
       const r = await accion();
       if (r && typeof r === 'object' && 'tarea_id' in r) {
+        this.tareaId.set((r as TareaLanzada).tarea_id);
         await this.tareas.seguir(TITULOS[cual], Promise.resolve(r as TareaLanzada));
       }
       await this.cargar(this.id());
@@ -105,6 +112,7 @@ export class FichaComponent {
       this.error.set(mensajeError(e));
     } finally {
       this.ocupado.set(null);
+      this.tareaId.set(null);
     }
   }
 

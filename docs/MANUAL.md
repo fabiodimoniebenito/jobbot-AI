@@ -58,6 +58,9 @@ Hay dos sitios, y si una opción está en los dos **manda Ajustes**:
    Solo funciona si el proveedor y los modelos **no** están puestos en Ajustes (allí mandan sobre el entorno): si lo
    están, cámbialos en Ajustes antes del `scan`.
    Los modelos pequeños redactan peor y se equivocan más en los años de experiencia: revisa siempre la carta.
+4. Ollama hace **una cosa a la vez** (D66): si "Preparar" coincide con un `scan` o con "Leer alertas", espera a que acabe
+   la oferta que se está puntuando (la ficha lo dice: "Esperando turno…") y luego sigue. Sin GPU, el modelo de 14B tarda
+   minutos en una carta; con `qwen2.5:7b` como modelo de redacción tarda menos y la carta sale algo más sencilla.
 
 ## 4. Preparar tu CV (una vez, y cada vez que cambie)
 jobbot usa tu **PDF maestro** como fuente de verdad: lo que ves en el PDF es lo que sale en cada CV generado.

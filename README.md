@@ -160,4 +160,5 @@ Primera vez: `py -m pip install -r requirements.txt` y `py -m playwright install
 
 ## Ollama (modelo local)
 `ollama pull qwen2.5:14b` y `ollama pull qwen2.5:7b`; en `.env`: `LLM_PROVIDER=ollama` (y, si quieres otros modelos,
-`SCORE_MODEL`/`CLAUDE_MODEL` con su nombre en Ollama). `OLLAMA_URL` y `OLLAMA_NUM_CTX` son opcionales.
+`SCORE_MODEL`/`CLAUDE_MODEL` con su nombre en Ollama). `OLLAMA_URL` y `OLLAMA_NUM_CTX` son opcionales. Las llamadas a
+Ollama van de una en una, también entre la web y la CLI (D66).

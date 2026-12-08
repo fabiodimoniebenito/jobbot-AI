@@ -5,16 +5,18 @@ import requests
 
 from jobbot import config
 from jobbot.config import OLLAMA_NUM_CTX
+from jobbot.llm import cola
 
 
 def _llm_text(system: str, user: str, max_tokens: int, model: str, num_ctx: int | None = None,
               proveedor: str = "anthropic") -> str:
     if proveedor == "ollama":
-        r = requests.post(f"{config.ajuste('OLLAMA_URL').rstrip('/')}/api/chat", timeout=600, json={
-            "model": model, "stream": False, "format": "json",
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "options": {"num_ctx": num_ctx or OLLAMA_NUM_CTX, "num_predict": max_tokens, "temperature": 0.3},
-        })
+        with cola.turno():  # una llamada a la vez: en CPU, dos a la vez tardan más que una tras otra (D66)
+            r = requests.post(f"{config.ajuste('OLLAMA_URL').rstrip('/')}/api/chat", timeout=600, json={
+                "model": model, "stream": False, "format": "json",
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                "options": {"num_ctx": num_ctx or OLLAMA_NUM_CTX, "num_predict": max_tokens, "temperature": 0.3},
+            })
         if r.status_code == 404:  # Ollama responde 404 si el modelo no está descargado
             raise ValueError(f"Ollama no tiene el modelo '{model}' ({r.text.strip()[:200]}). "
                              f"Descárgalo con: ollama pull {model}  (o revisa SCORE_MODEL/CLAUDE_MODEL en Ajustes)")
