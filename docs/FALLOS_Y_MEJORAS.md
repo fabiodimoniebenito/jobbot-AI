@@ -6,20 +6,19 @@ Orden: de mayor a menor impacto.
 ## 1. ~~Ofertas duplicadas con empresa errónea~~ (prevención hecha, dic-2026)
 **Resuelto para ofertas nuevas.** `extract_job_cards()` corta el correo en una tarjeta por oferta y el modelo puntúa una
 tarjeta por llamada; el enlace es siempre el de la tarjeta y, si la empresa del modelo no aparece en ella, la oferta
-lleva un aviso. **Pendiente**: los duplicados que ya estaban guardados (Mirakl). Comprobar con alertas reales que las
+lleva un aviso. **Pendiente**: los duplicados que ya estaban guardados (una empresa, dos entradas). Comprobar con alertas reales que las
 tarjetas cortan bien (si LinkedIn cambia el formato del correo, revisar `extract_job_cards`).
 
 **Qué pasa.** El modelo barato mezcla empresas y enlaces cuando una alerta trae varias ofertas. Resultado: la misma
-oferta aparece dos veces con empresas distintas y el mismo enlace. Con borrador generado hay 8 grupos:
-Santander/PrimeIT (4492162702), Plexus ×2, GRUPO NS/Hays, TECDATA/Hays (×2), SOLUZIO/Sopra Steria, METRICA/Revolut,
-Mirakl ×2. Una de las dos empresas es falsa y **su carta menciona la empresa equivocada**.
+oferta aparece dos veces con empresas distintas y el mismo enlace. Con borrador generado hay 8 grupos
+(empresa A/empresa B con el mismo enlace, o la misma empresa dos veces). Una de las dos empresas es falsa y **su carta menciona la empresa equivocada**.
 **Causa.** Se le pide a Haiku extraer muchas ofertas de un HTML aplanado a texto; pierde la asociación empresa↔enlace.
 **Propuesta.** Extraer en Python la "tarjeta" de cada oferta (texto entre un enlace de oferta y el siguiente: título,
 empresa, ubicación) y pasarle al modelo una oferta por tarjeta, o validar su empresa contra el texto de la tarjeta.
 Para lo ya guardado: conservar el borrador cuya empresa aparece en la tarjeta del enlace y marcar el otro como
 duplicado erróneo (y borrar su carta).
 **Limpieza hecha (21-nov).** Se quitaron 9 duplicados comparando la empresa con el texto de la tarjeta del correo
-(quedan 49 borradores). Pendiente: Mirakl, dos entradas casi iguales. **Sigue sin prevención**: el próximo `scan` puede
+(quedan 49 borradores). Pendiente: una empresa con dos entradas casi iguales. **Sigue sin prevención**: el próximo `scan` puede
 volver a generarlos hasta que se implemente la extracción por tarjeta.
 **Hecho ya.** `resolve_url()` corrige el enlace por título para ofertas nuevas, pero con títulos idénticos no distingue
 empresa. Los datos antiguos no se corrigieron.
@@ -97,7 +96,7 @@ filtra por ciudad, país, remoto e híbrido. Falta la regla que penaliza la ubic
 `scan`. Considerar Haiku también para la carta si el usuario la retoca siempre.
 
 ## 11. Ruido en los avisos (bajo)
-**Qué pasa.** El modelo avisa "revisa las fechas de NOWHUB/Burger King" porque cree que son futuras (son correctas).
+**Qué pasa.** El modelo avisa "revisa las fechas" de empleos del CV porque cree que son futuras (son correctas).
 **Propuesta.** Indicar en el prompt la fecha de hoy (`dt.date.today()`) o filtrar ese tipo de aviso.
 
 ## 12. Competencias adyacentes sin usar (bajo)
