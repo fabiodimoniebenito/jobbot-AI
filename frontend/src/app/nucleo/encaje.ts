@@ -1,4 +1,5 @@
 import { OfertaResumen } from '../api/models';
+import { idiomaActual } from './idioma';
 
 /** Nota que se enseña: la del modelo si la oferta está analizada; si no, el encaje rápido (D25). */
 export function nota(o: Pick<OfertaResumen, 'puntuacion' | 'encaje_rapido'>): number | null {
@@ -18,7 +19,11 @@ export function colorEncaje(valor: number | null | undefined): string {
   return { alto: '#1b3e99', medio: '#3f6fc2', bajo: '#7f93ad' }[nivel(valor)];
 }
 
-const MODALIDADES: Record<string, string> = { remoto: 'En remoto', hibrido: 'Híbrido', presencial: 'Presencial' };
+const MODALIDADES: Record<string, string> = {
+  remoto: $localize`En remoto`,
+  hibrido: $localize`Híbrido`,
+  presencial: $localize`Presencial`,
+};
 
 export function nombreModalidad(m: string | null | undefined): string | null {
   return m ? (MODALIDADES[m] ?? m) : null;
@@ -30,15 +35,15 @@ export function lugarOferta(
 ): string {
   const sitio = o.ciudad || (o.modalidad === 'remoto' ? '' : o.ubicacion);
   const texto = [sitio, nombreModalidad(o.modalidad)].filter(Boolean).join(' · ');
-  if (!texto) return 'Sin ubicación';
+  if (!texto) return $localize`Sin ubicación`;
   return o.pais && o.ciudad && o.pais !== 'es' ? `${texto} (${nombrePais(o.pais)})` : texto;
 }
 
-const regiones = new Intl.DisplayNames(['es'], { type: 'region' });
+const regiones = new Intl.DisplayNames([idiomaActual()], { type: 'region' });
 
 /** "es" -> "España"; un código raro se enseña tal cual. */
 export function nombrePais(codigo: string | null | undefined): string {
-  if (!codigo) return 'Sin país';
+  if (!codigo) return $localize`Sin país`;
   try {
     return regiones.of(codigo.toUpperCase()) ?? codigo.toUpperCase();
   } catch {
@@ -46,22 +51,32 @@ export function nombrePais(codigo: string | null | undefined): string {
   }
 }
 
-/** "2026-12-05T10:00:00Z" o "2026-12-05" -> "5 dic". */
+/** "2026-12-05T10:00:00Z" o "2026-12-05" -> "5 dic" ("5 Dec" en inglés). */
 export function fechaCorta(f: string | null | undefined): string | null {
   const d = f ? new Date(f.length === 10 ? f + 'T12:00:00' : f) : null;
   if (!d || isNaN(d.getTime())) return null;
-  return d.toLocaleDateString('es', { day: 'numeric', month: 'short' }).replace('.', '');
+  return d.toLocaleDateString(idiomaActual(), { day: 'numeric', month: 'short' }).replace('.', '');
+}
+
+/** "2026-12-05" -> "5 dic 2026"; "2026-12-05 10:30:00" (hora local de la base) -> "5 dic 2026, 10:30". En el idioma
+ *  de la interfaz; si no se entiende, tal cual. */
+export function fechaLarga(f: string | null | undefined): string {
+  if (!f) return '';
+  const soloDia = f.length === 10;
+  const d = new Date(soloDia ? f + 'T12:00:00' : f.replace(' ', 'T'));
+  if (isNaN(d.getTime())) return f;
+  return d.toLocaleString(idiomaActual(), soloDia ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 const ESTADOS: Record<string, string> = {
-  nueva: 'Nueva',
-  apta: 'Lista para preparar',
-  'falta descripción': 'Falta la descripción',
-  pendiente: 'Borrador listo',
-  enviada: 'Enviada',
-  'enviada a mano': 'Enviada a mano',
-  descartada: 'Descartada',
-  'descartada por mí': 'Descartada por ti',
+  nueva: $localize`Nueva`,
+  apta: $localize`Lista para preparar`,
+  'falta descripción': $localize`Falta la descripción`,
+  pendiente: $localize`Borrador listo`,
+  enviada: $localize`Enviada`,
+  'enviada a mano': $localize`Enviada a mano`,
+  descartada: $localize`Descartada`,
+  'descartada por mí': $localize`Descartada por ti`,
 };
 
 export function nombreEstado(estado: string): string {

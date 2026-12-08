@@ -1,7 +1,7 @@
 # Plan W4: Ajustes, Gmail, Primeros pasos e inglés
 
-Estado: 8-dic-2026, rama `feat/w4-ajustes` (sale de `feat/rediseno-lista`). **W4.1, W4.2 y W4.3 hechas.** Detalla la fase **W4** de
-[`PLAN_WEB.md`](PLAN_WEB.md): *alguien sin tocar `.env` configura jobbot desde el navegador*. Decisiones: D62-D64.
+Estado: 8-dic-2026, rama `feat/w4-ajustes` (sale de `feat/rediseno-lista`). **W4 hecha** (W4.1 a W4.4). Detalla la fase **W4** de
+[`PLAN_WEB.md`](PLAN_WEB.md): *alguien sin tocar `.env` configura jobbot desde el navegador*. Decisiones: D62-D65.
 
 ## 0. Decisiones tomadas (8-dic-2026)
 
@@ -86,7 +86,9 @@ en la respuesta); validación; Host/Origin; que un ajuste cambie de verdad lo qu
   `src/locale/messages.en.json` (`ng extract-i18n`). Una sola compilación: `main.ts` carga el idioma (guardado en el
   navegador; por defecto, el del navegador si es inglés) con `loadTranslations` antes de arrancar. Selector ES/EN en la
   cabecera (recarga la página). Fechas y números con `registerLocaleData`.
-- Un test comprueba que no queda ningún texto sin traducir en `messages.en.json`.
+- Un test comprueba que no queda ningún texto sin traducir en `messages.en.json` (ni sobra ninguno, y que conserva
+  marcadores y espacios de los extremos); otro, en el e2e, que la interfaz sale en inglés y vuelve al español.
+- Primeros pasos manda `variante` y `valores` en cada paso y la interfaz escribe el texto en su idioma (D65).
 - **Fuera de W4:** los mensajes de error que vienen del servidor siguen en español; la carta y el CV salen en el idioma
   del CV (D48), como hasta ahora.
 

@@ -8,4 +8,8 @@ export interface Paso {
   hecho: boolean;
   id: 'modelo' | 'cv' | 'fuente' | 'busqueda' | 'ofertas';
   titulo: string;
+  valores: {
+[key: string]: string;
+};
+  variante: string;
 }

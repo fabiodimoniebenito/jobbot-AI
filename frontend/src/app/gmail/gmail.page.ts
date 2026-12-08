@@ -32,7 +32,7 @@ export class GmailPage implements OnInit {
     try {
       this.estado.set(await this.api.invoke(estadoGmail));
     } catch (e) {
-      this.errorCarga.set(`No pude saber si Gmail está configurado: ${mensajeError(e)}`);
+      this.errorCarga.set($localize`No pude saber si Gmail está configurado: ${mensajeError(e)}:error:`);
     }
   }
 
@@ -53,7 +53,7 @@ export class GmailPage implements OnInit {
     this.errorLeer.set(null);
     this.resultado.set(null);
     try {
-      const t = await this.tareas.seguir('Leyendo alertas de Gmail', this.api.invoke(leerAlertasGmail, { todos: this.todos() }));
+      const t = await this.tareas.seguir($localize`Leyendo alertas de Gmail`, this.api.invoke(leerAlertasGmail, { todos: this.todos() }));
       // el resultado de una tarea no tiene tipo en la API: lo que falte cuenta como 0
       const r = (t.resultado ?? {}) as Partial<ResultadoGmail>;
       this.resultado.set({
@@ -64,7 +64,7 @@ export class GmailPage implements OnInit {
         aptas: r.aptas ?? 0,
       });
     } catch (e) {
-      this.errorLeer.set(e instanceof TareaCancelada ? 'Cancelada. Los correos ya procesados quedan como leídos.' : mensajeError(e));
+      this.errorLeer.set(e instanceof TareaCancelada ? $localize`Cancelada. Los correos ya procesados quedan como leídos.` : mensajeError(e));
     } finally {
       this.leyendo.set(false);
     }

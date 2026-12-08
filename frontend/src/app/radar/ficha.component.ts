@@ -12,10 +12,23 @@ import {
   verOferta,
 } from '../api/functions';
 import { CvResumen, OfertaDetalle, TareaLanzada } from '../api/models';
-import { colorEncaje, lugarOferta, nombreEstado, nota, salario } from '../nucleo/encaje';
+import { colorEncaje, fechaLarga, lugarOferta, nombreEstado, nota, salario } from '../nucleo/encaje';
 import { TareasService, mensajeError } from '../nucleo/tareas.service';
 
 /** Ficha de una oferta: por qué encaja, qué falta y qué se puede hacer con ella. */
+type Accion = 'analizar' | 'preparar' | 'completar' | 'guardar' | 'descartar' | 'a_mano' | 'enviar';
+
+/** Nombre de cada acción en la cabecera mientras dura (`TareasService`). */
+const TITULOS: Record<Accion, string> = {
+  analizar: $localize`Analizando`,
+  preparar: $localize`Preparando CV y carta`,
+  completar: $localize`Preparando con la descripción`,
+  guardar: $localize`Guardando carta`,
+  descartar: $localize`Descartando`,
+  a_mano: $localize`Marcando como enviada`,
+  enviar: $localize`Enviando`,
+};
+
 @Component({
   selector: 'app-ficha',
   imports: [FormsModule],
@@ -33,7 +46,7 @@ export class FichaComponent {
 
   protected o = signal<OfertaDetalle | null>(null);
   protected error = signal<string | null>(null);
-  protected ocupado = signal<string | null>(null); // nombre de la acción en curso
+  protected ocupado = signal<Accion | null>(null); // la acción en curso
   protected carta = signal('');
   protected cartaCambiada = computed(() => !!this.o() && this.carta() !== (this.o()!.carta ?? ''));
   protected descripcion = signal('');
@@ -49,6 +62,10 @@ export class FichaComponent {
   protected cerrada = computed(() => !!this.o()?.estado.match(/^(enviada|descartada)/));
   protected readonly nombreEstado = nombreEstado;
   protected readonly lugar = lugarOferta;
+  protected readonly fechaLarga = fechaLarga;
+  protected readonly tituloModelo = $localize`Puntuación del modelo`;
+  protected readonly tituloRapido = $localize`Encaje rápido, sin modelo`;
+  protected readonly sinEmpresa = $localize`Empresa sin indicar`;
 
   constructor() {
     effect(() => this.cargar(this.id()));
@@ -74,13 +91,13 @@ export class FichaComponent {
   }
 
   /** Ejecuta una acción; si devuelve una tarea, la sigue hasta el final. Luego recarga la ficha y el radar. */
-  private async hacer(nombre: string, accion: () => Promise<unknown>) {
-    this.ocupado.set(nombre);
+  private async hacer(cual: Accion, accion: () => Promise<unknown>) {
+    this.ocupado.set(cual);
     this.error.set(null);
     try {
       const r = await accion();
       if (r && typeof r === 'object' && 'tarea_id' in r) {
-        await this.tareas.seguir(nombre, Promise.resolve(r as TareaLanzada));
+        await this.tareas.seguir(TITULOS[cual], Promise.resolve(r as TareaLanzada));
       }
       await this.cargar(this.id());
       this.cambio.emit();
@@ -92,35 +109,35 @@ export class FichaComponent {
   }
 
   protected analizar() {
-    this.hacer('Analizando', () => this.api.invoke(analizarOferta, { ident: this.id() }));
+    this.hacer('analizar', () => this.api.invoke(analizarOferta, { ident: this.id() }));
   }
 
   protected preparar() {
-    this.hacer('Preparando CV y carta', () => this.api.invoke(prepararOferta, { ident: this.id(), body: { cv_id: this.cvElegido() } }),
+    this.hacer('preparar', () => this.api.invoke(prepararOferta, { ident: this.id(), body: { cv_id: this.cvElegido() } }),
     );
   }
 
   protected completar() {
     const texto = this.descripcion().trim();
-    this.hacer('Preparando con la descripción', () =>
+    this.hacer('completar', () =>
       this.api.invoke(completarOferta, { ident: this.id(), body: { texto } }),
     );
   }
 
   protected guardar() {
-    this.hacer('Guardando carta', () =>
+    this.hacer('guardar', () =>
       this.api.invoke(guardarCarta, { ident: this.id(), body: { texto: this.carta() } }),
     );
   }
 
   protected descartar() {
-    this.hacer('Descartando', () =>
+    this.hacer('descartar', () =>
       this.api.invoke(cambiarEstado, { ident: this.id(), body: { accion: 'descartar' } }),
     );
   }
 
   protected enviadaAMano() {
-    this.hacer('Marcando como enviada', () =>
+    this.hacer('a_mano', () =>
       this.api.invoke(cambiarEstado, { ident: this.id(), body: { accion: 'enviada_a_mano' } }),
     );
   }
@@ -128,6 +145,6 @@ export class FichaComponent {
   /** Solo llega aquí tras pulsar "Enviar ahora" en la confirmación, que enseña destinatario, CV y carta (D2). */
   protected enviarAhora() {
     this.confirmarEnvio.set(false);
-    this.hacer('Enviando', () => this.api.invoke(enviar, { ident: this.id(), body: { confirmar: true } }));
+    this.hacer('enviar', () => this.api.invoke(enviar, { ident: this.id(), body: { confirmar: true } }));
   }
 }

@@ -64,7 +64,8 @@ def pagina(servidor):
             navegador = p.chromium.launch()
         except Exception as ex:  # Chromium de Playwright sin instalar
             pytest.skip(f"sin Chromium de Playwright: {ex}")
-        page = navegador.new_page(viewport={"width": 1280, "height": 800})
+        # sin idioma guardado, la interfaz sale en inglés si el navegador lo prefiere (D64): aquí, en español
+        page = navegador.new_page(viewport={"width": 1280, "height": 800}, locale="es-ES")
         # sin red: solo el servidor de la prueba
         page.route("**/*", lambda ruta: ruta.continue_() if ruta.request.url.startswith(servidor)
                    else ruta.abort())
@@ -101,3 +102,20 @@ def test_de_la_lista_al_mapa_y_vuelta(servidor, pagina):
     # pulsar el otro punto abre su ficha
     pagina.locator(".punto:not(.elegido)").click()
     expect(pagina.locator("#ficha-titulo")).to_have_text("Desarrollador Python")
+
+
+def test_interfaz_en_ingles_y_vuelta(servidor, pagina):
+    """Inglés (D64): traducción cargada al arrancar, también fechas y países; el botón de la cabecera lo cambia."""
+    expect = sync_api.expect
+    pagina.goto(f"{servidor}/ofertas")
+    pagina.evaluate("localStorage.setItem('jobbot.idioma', 'en')")
+    pagina.reload()
+    expect(pagina).to_have_title("Offers · jobbot")
+    expect(pagina.get_by_role("link", name="Tools")).to_be_visible()
+    expect(pagina.get_by_role("button", name=re.compile(r"^Switzerland"))).to_be_visible()  # Intl en inglés
+    expect(pagina.get_by_text("5 offers")).to_be_visible()  # plural ICU
+
+    pagina.get_by_role("button", name="Cambiar a español").click()
+    expect(pagina).to_have_title("Ofertas · jobbot")
+    expect(pagina.get_by_role("button", name=re.compile(r"^Suiza"))).to_be_visible()
+    assert pagina.evaluate("localStorage.getItem('jobbot.idioma')") == "es"

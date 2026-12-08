@@ -1,6 +1,6 @@
 <div class="mx-auto max-w-3xl p-6">
-  <h1 class="text-2xl font-semibold tracking-tight">Ajustes</h1>
-  <p class="mt-1 max-w-prose text-sm text-grafito">
+  <h1 class="text-2xl font-semibold tracking-tight" i18n>Ajustes</h1>
+  <p class="mt-1 max-w-prose text-sm text-grafito" i18n>
     Lo que pongas aquí manda sobre el archivo <code>.env</code> y vale también para la línea de comandos. Las claves y
     contraseñas se guardan cifradas y no vuelven a mostrarse: solo sus últimas letras.
   </p>
@@ -22,7 +22,13 @@
                 <label class="etiqueta" [for]="'aj-' + a.clave">{{ textos[a.clave]?.nombre ?? a.clave }}</label>
                 <span class="text-xs" [class.text-grafito]="!a.ilegible" [class.text-peligro]="a.ilegible">
                   @if (cambiado(a.clave)) {
-                    <span class="font-medium text-e3">{{ valorDe(a.clave) === null ? 'se quitará al guardar' : 'sin guardar' }}</span>
+                    <span class="font-medium text-e3">
+                      @if (valorDe(a.clave) === null) {
+                        <ng-container i18n>se quitará al guardar</ng-container>
+                      } @else {
+                        <ng-container i18n>sin guardar</ng-container>
+                      }
+                    </span>
                   } @else {
                     {{ origenTexto(a) }}
                   }
@@ -33,19 +39,29 @@
                 <div class="flex flex-wrap items-center gap-2">
                   <p class="flex-1 text-sm" [id]="'aj-' + a.clave">
                     @if (cambiado(a.clave) && valorDe(a.clave) === null) {
-                      <span class="text-grafito">Se quitará</span>
+                      <span class="text-grafito" i18n>Se quitará</span>
                     } @else if (a.puesto) {
-                      Puesta{{ a.final ? ', termina en …' + a.final : '' }}
+                      @if (a.final) {
+                        <ng-container i18n>Puesta, termina en …{{ a.final }}</ng-container>
+                      } @else {
+                        <ng-container i18n>Puesta</ng-container>
+                      }
                     } @else {
-                      <span class="text-grafito">Sin poner</span>
+                      <span class="text-grafito" i18n>Sin poner</span>
                     }
                   </p>
-                  <button type="button" class="boton" (click)="abrir(a)">{{ a.puesto ? 'Cambiar' : 'Poner' }}</button>
+                  <button type="button" class="boton" (click)="abrir(a)">
+                    @if (a.puesto) {
+                      <ng-container i18n>Cambiar</ng-container>
+                    } @else {
+                      <ng-container i18n>Poner</ng-container>
+                    }
+                  </button>
                   @if (a.origen === 'ajustes' && !cambiado(a.clave)) {
-                    <button type="button" class="boton" (click)="quitar(a)">Quitar</button>
+                    <button type="button" class="boton" (click)="quitar(a)" i18n>Quitar</button>
                   }
                   @if (cambiado(a.clave)) {
-                    <button type="button" class="boton" (click)="deshacer(a)">Deshacer</button>
+                    <button type="button" class="boton" (click)="deshacer(a)" i18n>Deshacer</button>
                   }
                 </div>
               } @else {
@@ -64,19 +80,20 @@
                     <input class="campo flex-1" [id]="'aj-' + a.clave" [name]="a.clave" autocomplete="off"
                            [type]="a.secreto ? 'password' : a.tipo === 'entero' ? 'number' : a.tipo === 'correo' ? 'email' : 'text'"
                            [attr.min]="a.minimo ?? null" [attr.max]="a.maximo ?? null"
-                           [attr.placeholder]="a.secreto ? 'Escribe la nueva' : null"
+                           [attr.placeholder]="a.secreto ? nuevaClave : null"
                            [ngModel]="valorDe(a.clave) ?? ''"
                            (ngModelChange)="poner(a, $event)" />
                   }
                   @if (a.secreto) {
-                    <button type="button" class="boton" (click)="deshacer(a)">Cancelar</button>
+                    <button type="button" class="boton" (click)="deshacer(a)" i18n>Cancelar</button>
                   } @else if (a.origen === 'ajustes' && !cambiado(a.clave)) {
                     <button type="button" class="boton" (click)="quitar(a)"
-                            [attr.aria-label]="'Volver al valor del .env o por defecto: ' + (textos[a.clave]?.nombre ?? a.clave)">
+                            [attr.aria-label]="rotuloRestablecer(a.clave)"
+                            i18n>
                       Restablecer
                     </button>
                   } @else if (cambiado(a.clave)) {
-                    <button type="button" class="boton" (click)="deshacer(a)">Deshacer</button>
+                    <button type="button" class="boton" (click)="deshacer(a)" i18n>Deshacer</button>
                   }
                 </div>
               }
@@ -92,7 +109,11 @@
             @for (s of g.probar; track s) {
               <div class="flex flex-wrap items-center gap-3">
                 <button type="button" class="boton" (click)="probar(s)" [disabled]="hayCambios() || pruebas()[s] === 'probando'">
-                  {{ pruebas()[s] === 'probando' ? 'Probando…' : 'Probar ' + nombreServicio[s] }}
+                  @if (pruebas()[s] === 'probando') {
+                    <ng-container i18n>Probando…</ng-container>
+                  } @else {
+                    {{ rotuloProbar[s] }}
+                  }
                 </button>
                 @if (resultado(s); as r) {
                   <p class="text-sm" [class.text-peligro]="!r.ok" [class.text-e3]="r.ok" role="status">{{ r.mensaje }}</p>
@@ -100,7 +121,7 @@
               </div>
             }
             @if (hayCambios()) {
-              <p class="text-xs text-grafito">Guarda los cambios antes de probar: se prueba lo guardado.</p>
+              <p class="text-xs text-grafito" i18n>Guarda los cambios antes de probar: se prueba lo guardado.</p>
             }
           </div>
         }
@@ -109,9 +130,13 @@
 
     <div class="sticky bottom-0 -mx-6 flex flex-wrap items-center gap-3 border-t border-linea bg-papel/95 px-6 py-3">
       <button type="submit" class="boton-principal" [disabled]="!hayCambios() || guardando()">
-        {{ guardando() ? 'Guardando…' : 'Guardar cambios' }}
+        @if (guardando()) {
+          <ng-container i18n>Guardando…</ng-container>
+        } @else {
+          <ng-container i18n>Guardar cambios</ng-container>
+        }
       </button>
-      <button type="button" class="boton" [disabled]="!hayCambios() || guardando()" (click)="descartar()">
+      <button type="button" class="boton" [disabled]="!hayCambios() || guardando()" (click)="descartar()" i18n>
         Descartar cambios
       </button>
       @if (errorGuardar()) {

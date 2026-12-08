@@ -1,7 +1,7 @@
 <div class="mx-auto grid max-w-5xl gap-8 p-6 md:grid-cols-[1fr_20rem]">
   <section>
-    <h1 class="text-2xl font-semibold tracking-tight">Búsquedas</h1>
-    <p class="mt-1 max-w-prose text-sm text-grafito">
+    <h1 class="text-2xl font-semibold tracking-tight" i18n>Búsquedas</h1>
+    <p class="mt-1 max-w-prose text-sm text-grafito" i18n>
       Cada búsqueda trae ofertas de Adzuna o Jooble con su ubicación y las añade a tu <a routerLink="/ofertas" class="text-e3 underline">lista de ofertas</a>
       (y al <a routerLink="/mapa" class="text-e3 underline">mapa</a>).
       Se puntúan al momento sin gastar modelo; el análisis completo lo pides tú en cada oferta.
@@ -16,62 +16,85 @@
         <li class="flex flex-wrap items-center gap-3 py-3">
           <div class="min-w-0 flex-1">
             <p class="font-medium" [class.text-grafito]="!b.activa">
-              {{ b.nombre }}@if (!b.activa) { <span class="text-xs font-normal"> (en pausa)</span> }
+              {{ b.nombre }}@if (!b.activa) { <span class="text-xs font-normal" i18n> (en pausa)</span> }
             </p>
             <p class="text-sm text-grafito">
-              «{{ b.palabras }}» en {{ b.lugar || nombrePais(b.pais) }}@if (b.lugar && b.radio_km) { a {{ b.radio_km }}&nbsp;km}@if (b.remoto) {, solo en remoto}, de {{ nombresFuentes(b) }}.
-              {{ b.ultima_ejecucion ? 'Última búsqueda: ' + b.ultima_ejecucion : 'Aún no se ha ejecutado.' }}
+              <ng-container i18n>«{{ b.palabras }}» en {{ b.lugar || nombrePais(b.pais) }}</ng-container>@if (b.lugar && b.radio_km) {
+                <ng-container i18n> a {{ b.radio_km }}&nbsp;km</ng-container>
+              }@if (b.remoto) {<ng-container i18n>, solo en remoto</ng-container>}<ng-container i18n>, de {{ nombresFuentes(b) }}.</ng-container>&ngsp;<span>
+                @if (b.ultima_ejecucion) {
+                  <ng-container i18n>Última búsqueda: {{ fechaLarga(b.ultima_ejecucion) }}</ng-container>
+                } @else {
+                  <ng-container i18n>Aún no se ha ejecutado.</ng-container>
+                }
+              </span>
             </p>
           </div>
           @if (borrar() === b.id) {
-            <span class="text-sm">¿Borrar? Las ofertas se quedan.</span>
-            <button type="button" class="boton-peligro" (click)="confirmarBorrado(b)">Borrar</button>
-            <button type="button" class="boton" (click)="borrar.set(null)">Cancelar</button>
+            <span class="text-sm" i18n>¿Borrar? Las ofertas se quedan.</span>
+            <button type="button" class="boton-peligro" (click)="confirmarBorrado(b)" i18n>Borrar</button>
+            <button type="button" class="boton" (click)="borrar.set(null)" i18n>Cancelar</button>
           } @else {
             <button type="button" class="boton-principal" (click)="ejecutar(b)" [disabled]="ocupada() === b.id">
-              {{ ocupada() === b.id ? 'Buscando…' : 'Buscar ahora' }}
+              @if (ocupada() === b.id) {
+                <ng-container i18n>Buscando…</ng-container>
+              } @else {
+                <ng-container i18n>Buscar ahora</ng-container>
+              }
             </button>
-            <button type="button" class="boton" (click)="editar(b)">Editar</button>
-            <button type="button" class="boton" (click)="alternar(b)">{{ b.activa ? 'Pausar' : 'Activar' }}</button>
-            <button type="button" class="boton" (click)="borrar.set(b.id)" aria-label="Borrar la búsqueda {{ b.nombre }}">Borrar</button>
+            <button type="button" class="boton" (click)="editar(b)" i18n>Editar</button>
+            <button type="button" class="boton" (click)="alternar(b)">
+              @if (b.activa) {
+                <ng-container i18n>Pausar</ng-container>
+              } @else {
+                <ng-container i18n>Activar</ng-container>
+              }
+            </button>
+            <button type="button" class="boton" (click)="borrar.set(b.id)" [attr.aria-label]="rotuloBorrar(b)" i18n>Borrar</button>
           }
         </li>
       } @empty {
-        <li class="py-6 text-sm text-grafito">Aún no hay búsquedas. Crea la primera con el formulario.</li>
+        <li class="py-6 text-sm text-grafito" i18n>Aún no hay búsquedas. Crea la primera con el formulario.</li>
       }
     </ul>
   </section>
 
   <form class="space-y-4 self-start rounded-lg border border-linea bg-white p-4" (ngSubmit)="guardar()">
-    <h2 class="font-semibold">{{ editando() ? 'Editar búsqueda' : 'Nueva búsqueda' }}</h2>
+    <h2 class="font-semibold">
+      @if (editando()) {
+        <ng-container i18n>Editar búsqueda</ng-container>
+      } @else {
+        <ng-container i18n>Nueva búsqueda</ng-container>
+      }
+    </h2>
     @if (error()) {
       <p class="rounded-md border border-peligro/30 px-3 py-2 text-sm text-peligro" role="alert">{{ error() }}</p>
     }
     <div>
-      <label class="etiqueta" for="nombre">Nombre</label>
-      <input id="nombre" name="nombre" class="campo" required maxlength="80" placeholder="Java en Madrid"
+      <label class="etiqueta" for="nombre" i18n>Nombre</label>
+      <input id="nombre" name="nombre" class="campo" required maxlength="80" placeholder="Java en Madrid" i18n-placeholder
              [ngModel]="form().nombre" (ngModelChange)="campo('nombre', $event)" />
     </div>
     <div>
-      <label class="etiqueta" for="palabras">Qué buscar</label>
-      <input id="palabras" name="palabras" class="campo" required maxlength="200" placeholder="java junior"
+      <label class="etiqueta" for="palabras" i18n>Qué buscar</label>
+      <input id="palabras" name="palabras" class="campo" required maxlength="200" placeholder="java junior" i18n-placeholder
              [ngModel]="form().palabras" (ngModelChange)="campo('palabras', $event)" />
     </div>
     <div class="grid grid-cols-[1fr_6rem] gap-2">
       <div>
-        <label class="etiqueta" for="lugar">Dónde</label>
+        <label class="etiqueta" for="lugar" i18n>Dónde</label>
         <input id="lugar" name="lugar" class="campo" placeholder="Madrid"
                [ngModel]="form().lugar" (ngModelChange)="campo('lugar', $event)" />
       </div>
       <div>
-        <label class="etiqueta" for="radio">Radio (km)</label>
+        <label class="etiqueta" for="radio" i18n>Radio (km)</label>
         <input id="radio" name="radio" type="number" min="0" max="200" class="campo" [disabled]="!form().lugar"
                [ngModel]="form().radio_km" (ngModelChange)="campo('radio_km', $event)" />
       </div>
-      <p class="col-span-2 text-xs text-grafito">Déjalo vacío para buscar en todo el país.</p>
+      <p class="col-span-2 text-xs text-grafito" i18n>Déjalo vacío para buscar en todo el país.</p>
     </div>
     <div>
-      <label class="etiqueta" for="pais">País</label>
+      <label class="etiqueta" for="pais" i18n>País</label>
       <select id="pais" name="pais" class="campo" [ngModel]="form().pais" (ngModelChange)="campo('pais', $event)">
         @for (p of paises(); track p.codigo) {
           <option [value]="p.codigo">{{ p.nombre }}</option>
@@ -79,31 +102,41 @@
       </select>
     </div>
     <fieldset>
-      <legend class="etiqueta">De dónde</legend>
+      <legend class="etiqueta" i18n>De dónde</legend>
       @for (f of fuentes; track f.id) {
         <label class="flex items-center gap-2 text-sm" [class.text-grafito]="!cubre(f.id)">
           <input type="checkbox" [name]="'fuente-' + f.id" class="accent-e3"
                  [ngModel]="form().fuentes?.includes(f.id)" (ngModelChange)="marcarFuente(f.id, $event)" />
           {{ f.nombre }}
           @if (!cubre(f.id)) {
-            <span class="text-xs">{{ f.id === 'jooble' ? '(sin clave para este país en JOOBLE_CLAVES)' : '(no cubre este país)' }}</span>
+            <span class="text-xs">
+              @if (f.id === 'jooble') {
+                <ng-container i18n>(sin clave para este país en JOOBLE_CLAVES)</ng-container>
+              } @else {
+                <ng-container i18n>(no cubre este país)</ng-container>
+              }
+            </span>
           }
         </label>
       }
       @if (sinFuente()) {
-        <p class="mt-1 text-xs text-peligro">Elige una fuente que cubra el país.</p>
+        <p class="mt-1 text-xs text-peligro" i18n>Elige una fuente que cubra el país.</p>
       }
     </fieldset>
     <label class="flex items-center gap-2 text-sm">
       <input type="checkbox" name="remoto" class="accent-e3" [ngModel]="form().remoto" (ngModelChange)="campo('remoto', $event)" />
-      Solo ofertas en remoto
+      <ng-container i18n>Solo ofertas en remoto</ng-container>
     </label>
     <div class="flex gap-2">
       <button type="submit" class="boton-principal" [disabled]="!form().nombre.trim() || !form().palabras.trim() || sinFuente()">
-        {{ editando() ? 'Guardar cambios' : 'Crear búsqueda' }}
+        @if (editando()) {
+          <ng-container i18n>Guardar cambios</ng-container>
+        } @else {
+          <ng-container i18n>Crear búsqueda</ng-container>
+        }
       </button>
       @if (editando()) {
-        <button type="button" class="boton" (click)="cancelar()">Cancelar</button>
+        <button type="button" class="boton" (click)="cancelar()" i18n>Cancelar</button>
       }
     </div>
   </form>

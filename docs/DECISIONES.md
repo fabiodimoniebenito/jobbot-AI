@@ -637,3 +637,15 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
 - **Descartado:** Transloco (dependencia externa; cambia sin recargar, que aquí no hace falta); diccionario propio
   (sin extracción ni plurales); una compilación por idioma (dos carpetas y rutas `/es` y `/en`).
 - **Cuesta:** marcar todos los textos de las plantillas; los mensajes de error del servidor siguen en español.
+
+### D65. Lo que la API devuelve para leer en la interfaz va como datos, no como frase (W4.4, dic-2026)
+- **Decisión:** cada paso de `GET /api/primeros-pasos` trae `variante` (cuál de sus textos toca: `sin_clave`,
+  `ejemplo`, `hay`…) y `valores` (lo que va dentro: URL, nombre del CV, número); la interfaz escribe título y detalle en
+  su idioma (`primeros-pasos/textos.ts`). `titulo` y `detalle` siguen llegando en español y son el respaldo si llega una
+  variante que la interfaz no conoce. El idioma se elige sin preguntar: el guardado en el navegador o, si no hay, inglés
+  solo si el navegador lo prefiere.
+- **Por qué:** con D64 la traducción vive en la interfaz; si el servidor manda frases hechas, el inglés se queda a
+  medias. Pasar el idioma a la API obligaría a traducir también en Python, con un segundo sistema de traducciones.
+- **Descartado:** `?idioma=` en la API con textos en Python; dejar Primeros pasos en español.
+- **Cuesta:** un texto nuevo de un paso se añade en los dos lados (servicio y `textos.ts`). Los errores y avisos del
+  servidor (Gmail, fuentes, tareas) siguen en español, como dice D64.

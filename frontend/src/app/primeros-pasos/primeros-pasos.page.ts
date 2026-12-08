@@ -4,6 +4,7 @@ import { Api } from '../api/api';
 import { verPrimerosPasos } from '../api/functions';
 import { PrimerosPasos } from '../api/models';
 import { mensajeError } from '../nucleo/tareas.service';
+import { textoPaso } from './textos';
 
 /** Primeros pasos (W4.3): qué falta para usar jobbot y dónde se arregla. */
 @Component({
@@ -11,8 +12,8 @@ import { mensajeError } from '../nucleo/tareas.service';
   imports: [RouterLink],
   template: `
     <div class="mx-auto max-w-3xl p-6">
-      <h1 class="text-2xl font-semibold tracking-tight">Primeros pasos</h1>
-      <p class="mt-1 max-w-prose text-sm text-grafito">
+      <h1 class="text-2xl font-semibold tracking-tight" i18n>Primeros pasos</h1>
+      <p class="mt-1 max-w-prose text-sm text-grafito" i18n>
         Lo que hace falta para que jobbot busque ofertas, las puntúe y te prepare la carta y el CV. Los marcados como
         esenciales son imprescindibles para analizar y preparar.
       </p>
@@ -23,10 +24,15 @@ import { mensajeError } from '../nucleo/tareas.service';
 
       @if (estado(); as e) {
         <p class="mt-4 text-sm" role="status">
-          {{ e.listo ? 'Lo esencial está listo.' : 'Falta algo esencial: empieza por lo que no está hecho.' }}
+          @if (e.listo) {
+            <ng-container i18n>Lo esencial está listo.</ng-container>
+          } @else {
+            <ng-container i18n>Falta algo esencial: empieza por lo que no está hecho.</ng-container>
+          }
         </p>
         <ol class="mt-4 space-y-3">
           @for (p of e.pasos; track p.id; let i = $index) {
+            @let t = texto(p);
             <li class="flex gap-3 rounded-lg border border-linea bg-white p-4">
               <span class="grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold"
                     [class]="p.hecho ? 'bg-e3 text-white' : 'border border-linea text-grafito'" aria-hidden="true">
@@ -34,16 +40,20 @@ import { mensajeError } from '../nucleo/tareas.service';
               </span>
               <div class="min-w-0 flex-1">
                 <p class="font-medium">
-                  {{ p.titulo }}
-                  <span class="sr-only">{{ p.hecho ? '(hecho)' : '(pendiente)' }}</span>
+                  {{ t.titulo }}
+                  @if (p.hecho) {
+                    <span class="sr-only" i18n>(hecho)</span>
+                  } @else {
+                    <span class="sr-only" i18n>(pendiente)</span>
+                  }
                   @if (p.esencial) {
-                    <span class="ml-1 text-xs font-normal text-grafito">esencial</span>
+                    <span class="ml-1 text-xs font-normal text-grafito" i18n>esencial</span>
                   }
                 </p>
-                <p class="mt-0.5 text-sm text-grafito">{{ p.detalle }}</p>
+                <p class="mt-0.5 text-sm text-grafito">{{ t.detalle }}</p>
               </div>
               @if (!p.hecho) {
-                <a [routerLink]="p.enlace" class="boton self-center">Ir</a>
+                <a [routerLink]="p.enlace" class="boton self-center" i18n>Ir</a>
               }
             </li>
           }
@@ -51,7 +61,11 @@ import { mensajeError } from '../nucleo/tareas.service';
       }
 
       <button type="button" class="boton mt-6" (click)="cargar()" [disabled]="cargando()">
-        {{ cargando() ? 'Comprobando…' : 'Volver a comprobar' }}
+        @if (cargando()) {
+          <ng-container i18n>Comprobando…</ng-container>
+        } @else {
+          <ng-container i18n>Volver a comprobar</ng-container>
+        }
       </button>
     </div>
   `,
@@ -63,6 +77,7 @@ export class PrimerosPasosPage implements OnInit {
   protected error = signal<string | null>(null);
   protected cargando = signal(false);
   private peticion = 0;
+  protected readonly texto = textoPaso;
 
   ngOnInit() {
     this.cargar();
@@ -78,7 +93,7 @@ export class PrimerosPasosPage implements OnInit {
       this.error.set(null);
     } catch (e) {
       if (mia !== this.peticion) return;
-      this.error.set(`No pude comprobarlo: ${mensajeError(e)}`);
+      this.error.set($localize`No pude comprobarlo: ${mensajeError(e)}:error:`);
     } finally {
       if (mia === this.peticion) this.cargando.set(false);
     }

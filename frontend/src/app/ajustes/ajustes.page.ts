@@ -11,39 +11,39 @@ type Servicio = 'modelo' | 'adzuna' | 'jooble';
 
 /** Nombre y ayuda de cada ajuste (la API solo da la clave, el tipo y su estado). */
 const TEXTOS: Record<string, { nombre: string; ayuda?: string }> = {
-  LLM_PROVIDER: { nombre: 'Proveedor', ayuda: 'Anthropic (de pago, en la nube) u Ollama (gratis, en tu equipo y más lento).' },
-  ANTHROPIC_API_KEY: { nombre: 'Clave de Anthropic', ayuda: 'En console.anthropic.com, apartado API keys.' },
-  CLAUDE_MODEL: { nombre: 'Modelo de redacción', ayuda: 'Escribe la carta y adapta el CV.' },
-  SCORE_MODEL: { nombre: 'Modelo de puntuación', ayuda: 'Lee las ofertas y las puntúa: conviene uno barato.' },
-  IMPORT_MODEL: { nombre: 'Modelo para importar CVs', ayuda: 'Pasa a datos un CV subido; si no lo pones, el de puntuación.' },
-  OLLAMA_URL: { nombre: 'Dirección de Ollama' },
-  MIN_SCORE: { nombre: 'Puntuación mínima', ayuda: 'De 0 a 100. Por debajo, una oferta analizada se descarta.' },
+  LLM_PROVIDER: { nombre: $localize`Proveedor`, ayuda: $localize`Anthropic (de pago, en la nube) u Ollama (gratis, en tu equipo y más lento).` },
+  ANTHROPIC_API_KEY: { nombre: $localize`Clave de Anthropic`, ayuda: $localize`En console.anthropic.com, apartado API keys.` },
+  CLAUDE_MODEL: { nombre: $localize`Modelo de redacción`, ayuda: $localize`Escribe la carta y adapta el CV.` },
+  SCORE_MODEL: { nombre: $localize`Modelo de puntuación`, ayuda: $localize`Lee las ofertas y las puntúa: conviene uno barato.` },
+  IMPORT_MODEL: { nombre: $localize`Modelo para importar CVs`, ayuda: $localize`Pasa a datos un CV subido; si no lo pones, el de puntuación.` },
+  OLLAMA_URL: { nombre: $localize`Dirección de Ollama` },
+  MIN_SCORE: { nombre: $localize`Puntuación mínima`, ayuda: $localize`De 0 a 100. Por debajo, una oferta analizada se descarta.` },
   EXCLUIR_TITULOS: {
-    nombre: 'Puestos excluidos',
-    ayuda: 'Raíces separadas por comas: si el título contiene una, la oferta se descarta sin llamar al modelo.',
+    nombre: $localize`Puestos excluidos`,
+    ayuda: $localize`Raíces separadas por comas: si el título contiene una, la oferta se descarta sin llamar al modelo.`,
   },
-  ADZUNA_APP_ID: { nombre: 'Adzuna: App ID', ayuda: 'Gratis en developer.adzuna.com (uso personal).' },
-  ADZUNA_APP_KEY: { nombre: 'Adzuna: App Key' },
+  ADZUNA_APP_ID: { nombre: $localize`Adzuna: App ID`, ayuda: $localize`Gratis en developer.adzuna.com (uso personal).` },
+  ADZUNA_APP_KEY: { nombre: $localize`Adzuna: App Key` },
   JOOBLE_CLAVES: {
-    nombre: 'Jooble: una clave por país',
-    ayuda: 'Con la forma es:CLAVE,ie:CLAVE. Gratis en es.jooble.org/api/about, ie.jooble.org/api/about…',
+    nombre: $localize`Jooble: una clave por país`,
+    ayuda: $localize`Con la forma es:CLAVE,ie:CLAVE. Gratis en es.jooble.org/api/about, ie.jooble.org/api/about…`,
   },
-  GMAIL_USER: { nombre: 'Cuenta de Gmail' },
+  GMAIL_USER: { nombre: $localize`Cuenta de Gmail` },
   GMAIL_APP_PASSWORD: {
-    nombre: 'Contraseña de aplicación',
-    ayuda: 'Las 16 letras de myaccount.google.com/apppasswords. No es la contraseña de tu cuenta.',
+    nombre: $localize`Contraseña de aplicación`,
+    ayuda: $localize`Las 16 letras de myaccount.google.com/apppasswords. No es la contraseña de tu cuenta.`,
   },
-  ALERT_LABEL: { nombre: 'Etiqueta de las alertas', ayuda: 'La etiqueta de Gmail en la que entran tus alertas de empleo.' },
-  MAPA_TESELAS: { nombre: 'Teselas del mapa', ayuda: 'Dirección con {z}, {x} e {y}.' },
-  MAPA_ATRIBUCION: { nombre: 'Atribución del mapa', ayuda: 'Lo que exigen las condiciones del proveedor de teselas.' },
+  ALERT_LABEL: { nombre: $localize`Etiqueta de las alertas`, ayuda: $localize`La etiqueta de Gmail en la que entran tus alertas de empleo.` },
+  MAPA_TESELAS: { nombre: $localize`Teselas del mapa`, ayuda: $localize`Dirección con {z}, {x} e {y}.` },
+  MAPA_ATRIBUCION: { nombre: $localize`Atribución del mapa`, ayuda: $localize`Lo que exigen las condiciones del proveedor de teselas.` },
 };
 
 const GRUPOS: { id: Grupo; nombre: string; texto: string; probar?: Servicio[] }[] = [
-  { id: 'modelo', nombre: 'Modelo', texto: 'Quién analiza las ofertas y redacta la carta y el CV.', probar: ['modelo'] },
-  { id: 'ofertas', nombre: 'Ofertas', texto: 'Qué ofertas se descartan sin que las veas.' },
-  { id: 'fuentes', nombre: 'Fuentes', texto: 'Claves de los portales que consulta el radar.', probar: ['adzuna', 'jooble'] },
-  { id: 'gmail', nombre: 'Gmail', texto: 'Para leer tus alertas de empleo y enviar candidaturas.' },
-  { id: 'mapa', nombre: 'Mapa', texto: 'El fondo del mapa de ofertas.' },
+  { id: 'modelo', nombre: $localize`Modelo`, texto: $localize`Quién analiza las ofertas y redacta la carta y el CV.`, probar: ['modelo'] },
+  { id: 'ofertas', nombre: $localize`Ofertas`, texto: $localize`Qué ofertas se descartan sin que las veas.` },
+  { id: 'fuentes', nombre: $localize`Fuentes`, texto: $localize`Claves de los portales que consulta el radar.`, probar: ['adzuna', 'jooble'] },
+  { id: 'gmail', nombre: $localize`Gmail`, texto: $localize`Para leer tus alertas de empleo y enviar candidaturas.` },
+  { id: 'mapa', nombre: $localize`Mapa`, texto: $localize`El fondo del mapa de ofertas.` },
 ];
 
 const SOLO_OLLAMA = new Set(['OLLAMA_URL']);
@@ -96,7 +96,7 @@ export class AjustesPage implements OnInit {
       this.errorCarga.set(null);
     } catch (e) {
       if (mia !== this.peticion) return;
-      this.errorCarga.set(`No pude leer los ajustes: ${mensajeError(e)}`);
+      this.errorCarga.set($localize`No pude leer los ajustes: ${mensajeError(e)}:error:`);
     }
   }
 
@@ -181,7 +181,7 @@ export class AjustesPage implements OnInit {
       this.borrador.set(Object.fromEntries(pendientes));
       this.editando.update((s) => new Set([...s].filter((c) => pendientes.some(([p]) => p === c))));
       this.pruebas.set({});
-      this.aviso.set('Guardado. Vale ya para la web y para la línea de comandos.');
+      this.aviso.set($localize`Guardado. Vale ya para la web y para la línea de comandos.`);
     } catch (e) {
       this.errorGuardar.set(mensajeError(e));
       return;
@@ -191,7 +191,7 @@ export class AjustesPage implements OnInit {
     try {
       await this.config.recargar(); // el mapa y el aviso de Adzuna lo leen de /api/config
     } catch {
-      this.aviso.set('Guardado, pero el mapa y las fuentes no se han enterado aún: recarga la página.');
+      this.aviso.set($localize`Guardado, pero el mapa y las fuentes no se han enterado aún: recarga la página.`);
     }
   }
 
@@ -214,9 +214,18 @@ export class AjustesPage implements OnInit {
   }
 
   protected origenTexto(a: AjusteVista): string {
-    if (a.ilegible) return 'guardado, pero no se puede leer: vuelve a escribirlo';
-    return { ajustes: 'puesto aquí', env: 'del archivo .env', defecto: 'valor por defecto' }[a.origen];
+    if (a.ilegible) return $localize`guardado, pero no se puede leer: vuelve a escribirlo`;
+    return { ajustes: $localize`puesto aquí`, env: $localize`del archivo .env`, defecto: $localize`valor por defecto` }[a.origen];
   }
 
-  protected readonly nombreServicio: Record<Servicio, string> = { modelo: 'el modelo', adzuna: 'Adzuna', jooble: 'Jooble' };
+  protected readonly rotuloProbar: Record<Servicio, string> = {
+    modelo: $localize`Probar el modelo`,
+    adzuna: $localize`Probar Adzuna`,
+    jooble: $localize`Probar Jooble`,
+  };
+  protected readonly nuevaClave = $localize`Escribe la nueva`;
+
+  protected rotuloRestablecer(clave: string) {
+    return $localize`Volver al valor del .env o por defecto: ${this.textos[clave]?.nombre ?? clave}:ajuste:`;
+  }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colorEncaje, fechaCorta, nivel, nombreEstado, nombrePais, nota, salario } from './encaje';
+import { colorEncaje, fechaCorta, fechaLarga, nivel, nombreEstado, nombrePais, nota, salario } from './encaje';
 
 describe('encaje', () => {
   it('usa la nota del modelo si existe y si no el encaje rápido', () => {
@@ -23,6 +23,9 @@ describe('encaje', () => {
     expect(nombrePais(null)).toBe('Sin país');
     expect(fechaCorta('2026-12-05')).toBe('5 dic');
     expect(fechaCorta('basura')).toBeNull();
+    expect(fechaLarga('2026-12-05')).toBe(new Date('2026-12-05T12:00:00').toLocaleString('es', { dateStyle: 'medium' }));
+    expect(fechaLarga('2026-12-05 10:30:00')).toContain('10:30');
+    expect(fechaLarga('basura')).toBe('basura');
   });
 
   it('nombra los estados para personas', () => {

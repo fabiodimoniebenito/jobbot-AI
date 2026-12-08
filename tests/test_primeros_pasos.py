@@ -33,6 +33,9 @@ def test_de_cero_no_esta_listo(monkeypatch, tmp_path):
     assert listo is False
     detalle_cv = next(p for p in primeros_pasos.comprobar()["pasos"] if p["id"] == "cv")["detalle"]
     assert "CV de ejemplo" in detalle_cv
+    variantes = {p["id"]: p["variante"] for p in primeros_pasos.comprobar()["pasos"]}
+    assert variantes == {"modelo": "sin_clave", "cv": "ejemplo", "fuente": "falta", "busqueda": "falta",
+                         "ofertas": "falta"}
 
 
 def test_todo_hecho(monkeypatch, tmp_path):

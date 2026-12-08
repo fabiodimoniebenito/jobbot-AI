@@ -7,7 +7,7 @@ import { RouterLink } from '@angular/router';
   imports: [RouterLink],
   template: `
     <div class="mx-auto max-w-4xl p-6">
-      <h1 class="text-2xl font-semibold tracking-tight">Herramientas</h1>
+      <h1 class="text-2xl font-semibold tracking-tight" i18n>Herramientas</h1>
       <ul class="mt-6 grid gap-4 sm:grid-cols-2">
         @for (h of herramientas; track h.ruta) {
           <li>
@@ -26,33 +26,33 @@ export class HerramientasPage {
   protected readonly herramientas = [
     {
       ruta: '/primeros-pasos',
-      nombre: 'Primeros pasos',
-      texto: 'Qué falta para empezar (modelo, CV, fuentes, búsquedas) y dónde se arregla cada cosa.',
+      nombre: $localize`Primeros pasos`,
+      texto: $localize`Qué falta para empezar (modelo, CV, fuentes, búsquedas) y dónde se arregla cada cosa.`,
     },
     {
       ruta: '/herramientas/busquedas',
-      nombre: 'Búsquedas',
-      texto: 'Qué ofertas trae el radar: palabras, lugar, radio y CV de cada búsqueda.',
+      nombre: $localize`Búsquedas`,
+      texto: $localize`Qué ofertas trae el radar: palabras, lugar, radio y CV de cada búsqueda.`,
     },
     {
       ruta: '/herramientas/empresas',
-      nombre: 'Empresas',
-      texto: 'Páginas de empleo de empresas concretas (Greenhouse, Lever, Ashby, Personio), filtradas con tus búsquedas.',
+      nombre: $localize`Empresas`,
+      texto: $localize`Páginas de empleo de empresas concretas (Greenhouse, Lever, Ashby, Personio), filtradas con tus búsquedas.`,
     },
     {
       ruta: '/herramientas/gmail',
-      nombre: 'Gmail',
-      texto: 'Lee tus alertas de empleo de una etiqueta de Gmail y las puntúa (lo mismo que py jobbot.py scan).',
+      nombre: $localize`Gmail`,
+      texto: $localize`Lee tus alertas de empleo de una etiqueta de Gmail y las puntúa (lo mismo que py jobbot.py scan).`,
     },
     {
       ruta: '/herramientas/rapido',
-      nombre: 'Adaptación rápida',
-      texto: 'Un CV y una oferta suelta: carta, CV en PDF y lo que te falta, sin guardar nada.',
+      nombre: $localize`Adaptación rápida`,
+      texto: $localize`Un CV y una oferta suelta: carta, CV en PDF y lo que te falta, sin guardar nada.`,
     },
     {
       ruta: '/herramientas/ajustes',
-      nombre: 'Ajustes',
-      texto: 'Modelo y su clave, claves de Adzuna, Jooble y Gmail, puntuación mínima y mapa, sin tocar el .env.',
+      nombre: $localize`Ajustes`,
+      texto: $localize`Modelo y su clave, claves de Adzuna, Jooble y Gmail, puntuación mínima y mapa, sin tocar el .env.`,
     },
   ];
 }

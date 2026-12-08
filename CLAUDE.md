@@ -9,8 +9,9 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 - `py jobbot.py scan [--todos]`, `preparar <id>… | --todas`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … [--fuentes adzuna jooble] | --empresa URL [--nombre N] | --ubicar]`, `web [--puerto]` (también `py -m jobbot ...`)
 - Web: `py jobbot.py web` → http://127.0.0.1:8000 (interfaz) y `/docs` (API); solo en este equipo, sin login hasta W5.
 - Interfaz (Angular, `frontend/`): `npm install`, `npm run build` (compila en `jobbot/web/static/`, ignorado por git),
-  `npm start` (desarrollo en :4200 con proxy de `/api` a :8000), `npm test` (vitest) y `npm run api` (regenera
-  `openapi.json` y el cliente `src/app/api/`: tras cambiar rutas o esquemas de la API).
+  `npm start` (desarrollo en :4200 con proxy de `/api` a :8000), `npm test` (vitest), `npm run api` (regenera
+  `openapi.json` y el cliente `src/app/api/`: tras cambiar rutas o esquemas de la API) y `npm run i18n` (extrae los
+  textos a `src/locale/messages.json`: tras cambiar textos de la interfaz; luego se traducen en `messages.en.json`).
 - Tests (sin red ni API): `py -m pip install -r requirements-dev.txt` y `py -m pytest`. Usan `cv_base.example.json`.
   `tests/test_e2e.py` prueba la interfaz **compilada** en Chromium (`py -m playwright install chromium`): tras tocar el
   frontend, `npm run build` antes; si falta la compilación o Chromium, se omite (D58).
@@ -78,15 +79,18 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   es el nombre de su función (no renombrarlas sin regenerar el cliente). Sirve la interfaz compilada de `web/static/` y
   devuelve `index.html` en cualquier ruta que no sea `/api` (rutas de Angular). Middleware D63: 403 si el `Host` no es
   `127.0.0.1`/`localhost` o si una petición que cambia algo trae un `Origin` de otra web (`HOSTS_LOCALES`).
-- `frontend/` (Angular 22, standalone, signals, Tailwind v4, Leaflet + markercluster 1.5): `nucleo/` (encaje y colores,
-  tareas con sondeo de `/api/tareas`, config), `ofertas/` (Ofertas en `/ofertas`, la vista principal: lista
+- `frontend/` (Angular 22, standalone, signals, Tailwind v4, Leaflet + markercluster 1.5): `main.ts` carga el idioma
+  antes de arrancar (D64), `nucleo/` (encaje y colores, tareas con sondeo de `/api/tareas`, config, `idioma.ts`: español
+  o inglés, guardado en el navegador; cambiarlo recarga), `ofertas/` (Ofertas en `/ofertas`, la vista principal: lista
   de 50 en 50 con "Cargar más"; `/` redirige ahí; `filtros.ts` pasa los filtros de la URL a la API y vuelta y
   `filtros.service.ts` es lo único que escribe la URL; la lista y el mapa los comparten, D53, D54), `radar/` (`mapa.page` en `/mapa`, que pide
   `/api/ofertas/puntos`; `mapa.component`, lo único que carga Leaflet y su `leaflet.css`, D57; `ficha.component`), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
   `busquedas/` (`/herramientas/busquedas`), `empresas/` (`/herramientas/empresas`, D61), `rapido/` (`/herramientas/rapido`, adaptación rápida) y `ajustes/`
   (`/herramientas/ajustes`, D62; tras guardar, `ConfigService.recargar()`) `gmail/` (`/herramientas/gmail`: probar y
-  leer alertas) y `primeros-pasos/` (`/primeros-pasos` y el aviso de Ofertas mientras falte el modelo o el CV).
-  `src/app/api/` es generado: no editarlo a mano. Colores y fuente en `src/styles.css` (`@theme`, D41).
+  leer alertas) y `primeros-pasos/` (`/primeros-pasos` y el aviso de Ofertas mientras falte el modelo o el CV; los
+  textos de cada paso, en `textos.ts` según su `variante`, D65).
+  `src/app/api/` es generado: no editarlo a mano. Traducción en `src/locale/` (`messages.json` generado por
+  `npm run i18n`, `messages.en.json` a mano; un test comprueba que no falte ni sobre ninguno). Colores y fuente en `src/styles.css` (`@theme`, D41).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
 - `cli.py`: argparse. `jobbot.py` en la raíz es solo un wrapper.
@@ -146,6 +150,13 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   **descarta las respuestas antiguas**: número de petición comprobado antes de tocar el estado (como `mapa.page.ts`),
   `switchMap` o `resource()`. El debounce no basta: reduce llamadas pero no impide que se crucen. Y un error por cada
   origen (arranque, consulta…): una carga correcta no debe borrar el error de otra.
+- **Frontend: todo texto visible va marcado** (D64): `i18n`/`i18n-title`/`i18n-placeholder` en plantillas y
+  `$localize` en el código (también constantes y títulos de rutas); nada de `'Texto' : 'Otro'` en una plantilla
+  (`@if` con dos `<ng-container i18n>`). Fechas, países y minúsculas con `idiomaActual()`. Trampas: un atributo
+  `i18n-…` con `{{ }}` en un elemento cuyo contenido también lleva `i18n` no se pinta (usar `[attr.x]` con
+  `$localize`); el espacio entre un `<ng-container i18n>` y otro elemento o bloque `@if` desaparece (`&ngsp;` entre dos
+  elementos, no entre bloques). Lo que la API devuelve para leer va como datos y lo escribe la interfaz (D65); los
+  errores del servidor siguen en español. El e2e abre el navegador en español (`locale="es-ES"`).
 - **No editar `data/jobbot.db` a mano** ni borrar filas sin preguntar: es la única copia de los datos. Las transacciones
   evitan que dos procesos se pisen, pero una limpieza manual se hace con `scan` parado y tras copiar la base.
 - Los tests nunca tocan la base real: `conftest.py` (`_aislado`, automático) pone `db.DB_FILE` y `cifrado.CLAVE_FILE`

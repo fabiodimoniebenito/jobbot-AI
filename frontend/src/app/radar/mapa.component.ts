@@ -37,7 +37,7 @@ export type Posicion = { id: string; lat?: number | null; lon?: number | null };
  * carga Leaflet y sus estilos (D57). */
 @Component({
   selector: 'app-mapa',
-  template: `<div #lienzo class="size-full" role="application" aria-label="Mapa de ofertas"></div>`,
+  template: `<div #lienzo class="size-full" role="application" aria-label="Mapa de ofertas" i18n-aria-label></div>`,
   styleUrl: './mapa.component.css',
   encapsulation: ViewEncapsulation.None,
   host: { class: 'block size-full' },

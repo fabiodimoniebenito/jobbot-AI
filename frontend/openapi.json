@@ -4056,6 +4056,17 @@
             ],
             "title": "Id"
           },
+          "variante": {
+            "type": "string",
+            "title": "Variante"
+          },
+          "valores": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Valores"
+          },
           "titulo": {
             "type": "string",
             "title": "Titulo"
@@ -4080,6 +4091,8 @@
         "type": "object",
         "required": [
           "id",
+          "variante",
+          "valores",
           "titulo",
           "hecho",
           "detalle",

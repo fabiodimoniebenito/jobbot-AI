@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../api/api';
 import { borrarEmpresa, cambiarEmpresa, crearEmpresa, ejecutarEmpresa, listarEmpresas } from '../api/functions';
 import { Empresa } from '../api/models';
+import { fechaLarga } from '../nucleo/encaje';
 import { TareasService, mensajeError } from '../nucleo/tareas.service';
 
 const PLATAFORMAS: Record<Empresa['ats'], string> = {
@@ -30,6 +31,8 @@ export class EmpresasPage implements OnInit {
   protected aviso = signal<string | null>(null);
   protected ocupada = signal<number | null>(null);
   protected borrar = signal<number | null>(null);
+  protected readonly fechaLarga = fechaLarga;
+  protected rotuloQuitar = (e: Empresa) => $localize`Quitar ${e.nombre}:nombre:`;
   protected readonly plataforma = PLATAFORMAS;
 
   // un error por origen: que una cosa salga bien no borra el fallo de otra
@@ -57,7 +60,7 @@ export class EmpresasPage implements OnInit {
       this.errorCarga.set(null);
     } catch (e) {
       if (mia !== this.peticion) return;
-      this.errorCarga.set(`No pude leer la lista de empresas: ${mensajeError(e)}`);
+      this.errorCarga.set($localize`No pude leer la lista de empresas: ${mensajeError(e)}:error:`);
     }
   }
 
@@ -69,7 +72,9 @@ export class EmpresasPage implements OnInit {
       });
       this.url.set('');
       this.nombre.set('');
-      this.aviso.set(`${e.nombre} (${PLATAFORMAS[e.ats]}) añadida. Pulsa «Consultar ahora» o espera a la próxima búsqueda.`);
+      this.aviso.set(
+        $localize`${e.nombre}:nombre: (${PLATAFORMAS[e.ats]}:plataforma:) añadida. Pulsa «Consultar ahora» o espera a la próxima búsqueda.`,
+      );
     } catch (e) {
       this.errorForm.set(mensajeError(e));
       return;
@@ -81,12 +86,11 @@ export class EmpresasPage implements OnInit {
     this.ocupada.set(e.id);
     this.errorAccion.set(null);
     try {
-      const t = await this.tareas.seguir(`Consultando ${e.nombre}`, this.api.invoke(ejecutarEmpresa, { empresa_id: e.id }));
+      const t = await this.tareas.seguir($localize`Consultando ${e.nombre}:nombre:`, this.api.invoke(ejecutarEmpresa, { empresa_id: e.id }));
       // el resultado de una tarea no tiene tipo en la API: si falta un número, se cuenta como 0
       const r = (t.resultado ?? {}) as Partial<Record<'encontradas' | 'de_tus_busquedas' | 'nuevas', number>>;
       this.aviso.set(
-        `${e.nombre}: ${r.encontradas ?? 0} ofertas publicadas, ${r.de_tus_busquedas ?? 0} encajan con tus búsquedas, ` +
-          `${r.nuevas ?? 0} nuevas.`,
+        $localize`${e.nombre}:nombre:: ${r.encontradas ?? 0}:encontradas: ofertas publicadas, ${r.de_tus_busquedas ?? 0}:encajan: encajan con tus búsquedas, ${r.nuevas ?? 0}:nuevas: nuevas.`,
       );
     } catch (err) {
       this.errorAccion.set(mensajeError(err));
@@ -101,7 +105,11 @@ export class EmpresasPage implements OnInit {
     try {
       await this.api.invoke(cambiarEmpresa, { empresa_id: e.id, body: { activa: !e.activa } });
     } catch (err) {
-      this.errorAccion.set(`No pude ${e.activa ? 'pausar' : 'activar'} ${e.nombre}: ${mensajeError(err)}`);
+      this.errorAccion.set(
+        e.activa
+          ? $localize`No pude pausar ${e.nombre}:nombre:: ${mensajeError(err)}:error:`
+          : $localize`No pude activar ${e.nombre}:nombre:: ${mensajeError(err)}:error:`,
+      );
     }
     await this.recargar();
   }
@@ -112,11 +120,11 @@ export class EmpresasPage implements OnInit {
       await this.api.invoke(borrarEmpresa, { empresa_id: e.id });
     } catch (err) {
       // la confirmación sigue abierta: se puede reintentar o cancelar
-      this.errorAccion.set(`No pude quitar ${e.nombre}: ${mensajeError(err)}`);
+      this.errorAccion.set($localize`No pude quitar ${e.nombre}:nombre:: ${mensajeError(err)}:error:`);
       return;
     }
     this.borrar.set(null);
-    this.aviso.set(`${e.nombre} ya no se vigila. Sus ofertas siguen en la lista.`);
+    this.aviso.set($localize`${e.nombre}:nombre: ya no se vigila. Sus ofertas siguen en la lista.`);
     await this.recargar();
   }
 }

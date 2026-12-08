@@ -12,12 +12,16 @@ import { TareasService, mensajeError } from '../nucleo/tareas.service';
   template: `
     <div class="flex flex-wrap items-center gap-2">
       <button type="button" class="boton-principal" (click)="buscar()" [disabled]="buscando()">
-        {{ buscando() ? 'Buscando…' : 'Buscar ofertas nuevas' }}
+        @if (buscando()) {
+          <ng-container i18n>Buscando…</ng-container>
+        } @else {
+          <ng-container i18n>Buscar ofertas nuevas</ng-container>
+        }
       </button>
       <ng-content />
     </div>
     @if (config.config() && !config.config()!.adzuna_configurada) {
-      <p class="rounded-md bg-ocre-claro px-3 py-2 text-xs text-tinta">
+      <p class="rounded-md bg-ocre-claro px-3 py-2 text-xs text-tinta" i18n>
         Falta tu clave de Adzuna: ponla en <a routerLink="/herramientas/ajustes" class="text-e3 underline">Ajustes</a>
         (gratis en developer.adzuna.com).
       </p>
@@ -51,11 +55,11 @@ export class BuscarNuevasComponent {
     this.buscando.set(true);
     this.aviso.set(null);
     try {
-      const t = await this.tareas.seguir('Buscando ofertas', this.api.invoke(ejecutarRadar));
+      const t = await this.tareas.seguir($localize`Buscando ofertas`, this.api.invoke(ejecutarRadar));
       const res = (t.resultado as { busqueda: string; nuevas?: number; error?: string }[]) ?? [];
       const nuevas = res.reduce((s, r) => s + (r.nuevas ?? 0), 0);
       const fallos = res.filter((r) => r.error).map((r) => `${r.busqueda}: ${r.error}`);
-      this.aviso.set([nuevas === 1 ? '1 oferta nueva.' : `${nuevas} ofertas nuevas.`, ...fallos].join(' '));
+      this.aviso.set([nuevas === 1 ? $localize`1 oferta nueva.` : $localize`${nuevas}:n: ofertas nuevas.`, ...fallos].join(' '));
       this.hecho.emit();
     } catch (e) {
       this.aviso.set(mensajeError(e));
