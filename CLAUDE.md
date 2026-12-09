@@ -6,7 +6,7 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 
 ## Comandos (Windows; usar `py`, `python` puede no estar en el PATH)
 - `py -m pip install -r requirements.txt`
-- `py jobbot.py scan [--todos]`, `preparar <id>… | --todas`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … [--fuentes adzuna jooble] | --empresa URL [--nombre N] | --ubicar]`, `web [--puerto]` (también `py -m jobbot ...`)
+- `py jobbot.py scan [--todos]`, `preparar <id>… | --todas [--forzar]`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … [--fuentes adzuna jooble] | --empresa URL [--nombre N] | --ubicar]`, `web [--puerto]` (también `py -m jobbot ...`)
 - Web: `py jobbot.py web` → http://127.0.0.1:8000 (interfaz) y `/docs` (API); solo en este equipo, sin login hasta W5.
 - Interfaz (Angular, `frontend/`): `npm install`, `npm run build` (compila en `jobbot/web/static/`, ignorado por git),
   `npm start` (desarrollo en :4200 con proxy de `/api` a :8000), `npm test` (vitest), `npm run api` (regenera
@@ -47,14 +47,14 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `filters.py` (`hard_reject`, `titulo_excluido`, `nivel_info`, `empresa_en_texto`), `encaje.py` (`encaje_rapido`: 0-100
   sin modelo, colorea el radar; `coincidencias`: competencias del CV en la oferta), `lugares.py` (`normalizar_ciudad`,
   `ciudad_de_areas`, `pais_de`, `modalidad`, `ubicar`: ciudad, país y presencial/híbrido/remoto; alias en `ALIAS`, D54),
-  `links.py` (`job_id`, `extract_job_links`,
+  `disponibilidad.py` (`veredicto`: abierta, cerrada o desconocido por el código HTTP y frases de "ya no disponible", D71), `links.py` (`job_id`, `extract_job_links`,
   `extract_job_cards`), `text.py` (`html_to_text`, `slug`, `huella`).
 - `llm/`: `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_CV` y `SYSTEM_CARTA`, D68), `client.py`
   (`claude_json()` sobre `_llm_text()`, que elige Anthropic u Ollama) y `cola.py` (`turno()`: una llamada a Ollama a la
   vez, también entre la web y la CLI, con cerrojo en `data/ollama.lock`; quien espera lo dice por `cola.aviso`, que
   `services.tareas.lanzar` apunta al `informar` de la tarea, y puede cancelarse; D66).
 - `infra/`: `gmail.py` (`scan_gmail(procesar, todos, informar)` recibe el callback y devuelve un resumen; `probar`;
-  `send_mail`; los fallos son `GmailError`, un `ValueError`: 400 en la API, mensaje y salida en la CLI), `web.py` (`fetch_page`),
+  `send_mail`; los fallos son `GmailError`, un `ValueError`: 400 en la API, mensaje y salida en la CLI), `web.py` (`fetch_page`), `disponibilidad.py` (`comprobar(url)`: una petición a la página de la oferta, D71),
   `db.py` (conexión SQLite, esquema, `transaccion()` con `BEGIN IMMEDIATE`; copia a `data/copias/` antes de cambiar el
   esquema), `migracion.py` (`migrar`, `falta_migrar`), `cvs.py` (tabla `cvs`; `sincronizar_maestro`, `maestro_id`),
   `ajustes.py` (tabla `ajustes`: `validar`, `guardar`, `listar`; nunca devuelve un secreto), `cifrado.py` (Fernet con
@@ -102,14 +102,19 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   mensaje (`_mensaje`: CV y luego oferta, para la caché de Ollama); `generar()` hace las dos seguidas (la CLI). En la web,
   `preparar_en_segundo_plano` deja el CV en la oferta (un `pendiente` vuelve a `apta`; borra el `carta.txt` viejo) y lanza la tarea `carta`
   (`preparar_carta`, que la deja `pendiente`); su resultado trae `tarea_carta`. Igual `rapido.adaptar` (`carta_rapida`).
-  Ollama: `keep_alive` = `OLLAMA_KEEP_ALIVE` (30m) en cada llamada.
+  Ollama: `keep_alive` = `OLLAMA_KEEP_ALIVE` (30m) en cada llamada. Antes de preparar (`preparar` y
+  `preparar_en_segundo_plano`) se mira si la oferta sigue publicada (`_comprobar_abierta`, D71): cerrada →
+  `OfertaCerrada` en la CLI y `cerrada` en el resultado de la web, sin llamar al modelo (salvo `forzar`); si no se
+  puede saber, se prepara con un aviso. `add`, `completar` en la CLI y la adaptación rápida no comprueban.
 - **Modelos**: `SCORE_MODEL` (Haiku por defecto) puntúa y adapta el CV; `MODEL`/`CLAUDE_MODEL` (Sonnet) escribe la carta (D68). Con
   `LLM_PROVIDER=ollama` son modelos de Ollama. `claude_json()` extrae el JSON con una regex y falla si se corta por tokens.
 - **Pipeline**: `process_text(texto, fuente, tarjetas)`. Con tarjetas (alerta de LinkedIn): por tarjeta, dedup por
   número de oferta y prefiltro por título (`titulo_excluido`) **antes** de llamar al modelo → puntúa solo esa tarjeta → enlace = el de la tarjeta → aviso si la empresa
   no está en la tarjeta. Sin tarjetas (`add`, otros portales): puntúa el texto entero → dedup por número y por huella. Luego
-  `procesar_oferta()`: `hard_reject()` → umbral `MIN_SCORE` → descripción (web, o el texto si era una sola oferta) →
-  `nivel_info()`: si es `baja`, estado `falta descripción` y **sin llamar al modelo de redacción** → si es `alta`: con
+  `procesar_oferta()`: `hard_reject()` → descripción (web, o el texto si era una sola oferta) → `nivel_info()` →
+  umbral `MIN_SCORE` **solo si el modelo puntuó la oferta completa** (con solo el título la nota no descarta; si la web
+  trae la oferta entera, se repuntúa con ella, D70) → si es `baja`, estado
+  `falta descripción` (detalle con la nota si era baja) y **sin llamar al modelo de redacción** → si es `alta`: con
   `preparar=False` (`scan`) queda `apta`; con `preparar=True` (`add`, `completar`, comando `preparar`) `_adaptar()` genera
   PDF/carta → oferta `pendiente` (con carta, huecos y adaptación del CV). El modelo de redacción ve la descripción
   recortada a `MAX_DESC_CARTA` y el CV sin datos de contacto (`cv_for_tailor`). Cada oferta se guarda al
@@ -118,8 +123,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   filtro duro y el umbral no la descartan: queda `apta` con el aviso y sin preparar (D69). En la web,
   `completar_en_segundo_plano` prepara como Preparar si no hay aviso. `preparar` conserva la puntuación que hubiera
   (una del radar sin analizar sigue sin ella: un 0 la escondería tras el filtro de encaje).
-- **Filtro duro**: `hard_reject()` usa `seniority` y `anios_requeridos` que devuelve el modelo, y una regex sobre el
-  título. `MAX_YEARS = 2`. No hay regex de respaldo para años (daba falsos positivos, p. ej. "50+ años" de la empresa).
+- **Filtro duro**: `hard_reject()` usa una regex sobre el título (senior, lead, principal, staff…) y
+  `anios_requeridos` del modelo; la `seniority` del modelo no descarta (D70). `MAX_YEARS = 2`. No hay regex de respaldo para años (daba falsos positivos, p. ej. "50+ años" de la empresa).
 - **Tarjetas y enlaces**: `extract_job_cards()` corta el HTML del correo desde el primer enlace de cada oferta hasta el de la
   siguiente (fallo nº 1: el modelo mezclaba empresas al ver todas juntas). No fiarse del enlace que devuelve el modelo.
 - **Esquema**: `db.MIGRACIONES` es una lista de pasos; `user_version` dice cuántos se aplicaron. Para cambiar el esquema
@@ -174,7 +179,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   defecto; cada test pone los suyos con `monkeypatch.setenv` o `ajustes.guardar`). Tampoco usan red (`conftest.py` deja
   el geocodificador sin red): Adzuna, Jooble, Nominatim y el modelo se simulan (`tests/test_fuentes.py`,
   `test_jooble.py`, `test_radar.py`, `test_api.py`). `TestClient` llama con Host `testserver`, que `conftest.py` añade a
-  `HOSTS_LOCALES` solo en los tests. También `cola.COLA_FILE` va a la carpeta temporal.
+  `HOSTS_LOCALES` solo en los tests. También `cola.COLA_FILE` va a la carpeta temporal. `disponibilidad.comprobar`
+  dice "abierta" sin red (`_ofertas_abiertas_sin_red`); un test que quiera otra cosa la simula.
 - `domain` no lee ajustes: `hard_reject`, `titulo_excluido` y `encaje_rapido` reciben las exclusiones como parámetro
   (`services` les pasa `config.excluir_titulos()`; por defecto, la lista de fábrica).
 - El CV solo puede variar por oferta en el orden de competencias y en `perfil_cierre` (última frase del perfil, validada por

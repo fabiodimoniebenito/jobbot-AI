@@ -24,10 +24,12 @@ def titulo_excluido(titulo: str | None, patrones: list[str] = EXCLUIR_TITULOS_DE
 
 
 def hard_reject(o: dict, excluir: list[str] = EXCLUIR_TITULOS_DEFECTO) -> str | None:
-    """Exclusiones obvias, independientes del LLM. Devuelve el motivo o None."""
+    """Exclusiones obvias. Devuelve el motivo o None. Senior por el título, no por la `seniority` que diga el modelo:
+    se equivocaba ("Mid Level" -> senior) y con solo el título adivina (D70). Los años sí son del modelo: salen de
+    la descripción."""
     if motivo := titulo_excluido(o.get("puesto"), excluir):
         return motivo
-    if str(o.get("seniority", "")).lower() in {"senior", "lead"} or _SENIOR_RE.search(o.get("puesto") or ""):
+    if _SENIOR_RE.search(o.get("puesto") or ""):
         return "senior/lead"
     years = o.get("anios_requeridos")
     try:

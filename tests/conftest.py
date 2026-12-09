@@ -42,6 +42,14 @@ def _geocodificador_sin_red(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _ofertas_abiertas_sin_red(monkeypatch):
+    """Antes de preparar se mira si la oferta sigue publicada (D71): sin red, todas abiertas salvo que el test diga."""
+    from jobbot.infra import disponibilidad
+
+    monkeypatch.setattr(disponibilidad, "comprobar", lambda url: ("abierta", "simulada en los tests"))
+
+
+@pytest.fixture(autouse=True)
 def _jooble_url_por_defecto(monkeypatch):
     """Ni la JOOBLE_URL del .env de quien ejecuta los tests (las claves ya las quita `_aislado`)."""
     from jobbot.infra.fuentes import jooble

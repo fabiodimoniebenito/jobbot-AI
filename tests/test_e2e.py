@@ -220,3 +220,32 @@ def test_una_oferta_preparada_o_completada_no_se_pierde(servidor, pagina, monkey
     expect(lista.get_by_text("Backend Junior")).to_have_count(0)  # sin CV preparado
     lista.get_by_role("button", name=re.compile("Java Trainee")).click()
     expect(pagina.locator("#ficha-titulo")).to_have_text("Java Trainee")
+
+
+def test_preparar_una_oferta_que_ya_no_esta_disponible(servidor, pagina, monkeypatch, tmp_path):
+    """D71: antes de gastar el modelo se mira si la oferta sigue publicada; si no, la ficha lo dice y deja elegir."""
+    from jobbot.infra import disponibilidad
+    from jobbot.services import pipeline
+
+    expect = sync_api.expect
+    monkeypatch.setattr(disponibilidad, "comprobar",
+                        lambda url: ("cerrada", "www.adzuna.es dice: «este empleo ya no está disponible»."))
+    llamadas = []
+    monkeypatch.setattr(pipeline, "claude_json", lambda system, user, **kw: llamadas.append(system) or (
+        {"carta": "Carta.", "idioma": "es"} if system is pipeline.SYSTEM_CARTA else {"perfil_cierre": "Cierre."}))
+    monkeypatch.setattr(pipeline, "render_cv", lambda pdf, *a, **k: pdf.write_bytes(b"%PDF"))
+    monkeypatch.setattr(pipeline, "OUT_DIR", tmp_path / "salidas")
+    storage.record_offer("apta", {"empresa": "Acme", "puesto": "Backend Junior", "url": "https://x.test/acme",
+                                  "info": "alta", "puntuacion": 80, "descripcion": "Buscamos backend junior. " * 20})
+    [o] = [x for x in storage.ofertas() if x["empresa"] == "Acme"]
+
+    pagina.goto(f"{servidor}/ofertas?oferta={o['huella'][:8]}")
+    pagina.get_by_role("button", name="Preparar CV y carta").click()
+    aviso = pagina.get_by_role("alert").filter(has_text="parece que la oferta ya no está disponible")
+    expect(aviso).to_be_visible()
+    expect(aviso.get_by_text("este empleo ya no está disponible", exact=False)).to_be_visible()
+    assert llamadas == []
+
+    aviso.get_by_role("button", name="Preparar igualmente").click()
+    expect(pagina.locator("#carta")).to_have_value("Carta.")
+    expect(aviso).to_have_count(0)

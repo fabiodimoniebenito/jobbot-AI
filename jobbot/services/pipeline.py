@@ -10,7 +10,8 @@ from jobbot.domain.cv import compose_perfil, cv_for_tailor, valid_adjacent, vali
 from jobbot.domain.filters import empresa_en_texto, hard_reject, nivel_info, titulo_excluido
 from jobbot.domain.links import job_id
 from jobbot.domain.text import huella, slug
-from jobbot.infra import cvs
+from jobbot.domain.disponibilidad import CERRADA, DESCONOCIDO
+from jobbot.infra import cvs, disponibilidad
 from jobbot.infra.pdf import render_cv
 from jobbot.infra.storage import buscar, log, ya_vista
 from jobbot.infra.web import fetch_page
@@ -84,7 +85,7 @@ def completar_en_segundo_plano(prefijo: str, texto: str, informar=None) -> dict:
     """La web: completa y, si queda apta sin avisos del filtro, prepara como "Preparar" (CV y luego la carta, D68)."""
     o = completar(prefijo, texto, preparar=False)
     if o["estado"] != APTA or o["aviso"]:
-        return {"tarea_carta": None, "aviso": o["aviso"]}
+        return {"tarea_carta": None, "aviso": o["aviso"], "cerrada": None}
     return preparar_en_segundo_plano(o["huella"], informar=informar)
 
 
@@ -98,17 +99,37 @@ def _preparable(prefijo: str) -> dict:
     return o
 
 
-def preparar(prefijo: str, cv_id: int | None = None):
+class OfertaCerrada(ValueError):
+    """La página de la oferta dice que ya no está disponible: no se gasta el modelo en ella (D71)."""
+
+
+def _comprobar_abierta(o: dict, informar=None) -> list[str]:
+    """Antes de preparar, mira si la oferta sigue publicada (D71). Cerrada: `OfertaCerrada`. Si no se puede saber
+    (Jooble bloquea, LinkedIn a ratos, sin enlace), se prepara igual y devuelve el aviso para la oferta."""
+    if informar:
+        informar("Comprobando que la oferta sigue abierta…")
+    estado, motivo = disponibilidad.comprobar(o.get("url"))
+    if estado == CERRADA:
+        raise OfertaCerrada(f"Parece que la oferta ya no está disponible: {motivo}")
+    if estado == DESCONOCIDO:
+        return [f"No se pudo comprobar si la oferta sigue abierta ({motivo}): míralo antes de enviar."]
+    return []
+
+
+def preparar(prefijo: str, cv_id: int | None = None, forzar: bool = False):
     """CV y carta de una oferta apta (o ya preparada, para rehacerla) con la descripción guardada, uno tras otro.
-    `cv_id`: el CV con el que preparar (solo confirmados, D29); sin él, el predeterminado."""
+    `cv_id`: el CV con el que preparar (solo confirmados, D29); sin él, el predeterminado. Antes comprueba que la
+    oferta siga abierta, salvo con `forzar` (D71)."""
     cv_usado = cvs.para_preparar(cv_id)  # falla antes de gastar el modelo si el CV no existe o no está confirmado
     o = _preparable(prefijo)
+    avisos = [] if forzar else _comprobar_abierta(o)
+    o = {**o, "avisos": list(dict.fromkeys((o.get("avisos") or []) + avisos))}
     _adaptar(o, o["descripcion"], o.get("puntuacion"), cv_usado)  # sin puntuación (radar sin analizar), sigue sin ella
 
 
-def preparar_cv(prefijo: str, cv_id: int | None = None, informar=None) -> dict:
+def preparar_cv(prefijo: str, cv_id: int | None = None, informar=None, avisos: list[str] | None = None) -> dict:
     """Solo el CV (D68): lo deja listo en su carpeta (un borrador `pendiente` vuelve a `apta`); la carta la añade
-    `preparar_carta`."""
+    `preparar_carta`. `avisos`: los que añadir a la oferta (p. ej. que no se pudo comprobar si sigue abierta)."""
     cv_usado = cvs.para_preparar(cv_id)
     o = _preparable(prefijo)
     if informar:
@@ -117,7 +138,8 @@ def preparar_cv(prefijo: str, cv_id: int | None = None, informar=None) -> dict:
                    _carpeta(o))
     # un borrador que se rehace deja de ser enviable hasta tener la carta nueva (`preparar_carta` lo devuelve a pendiente)
     estado = APTA if o["estado"] == "pendiente" else o["estado"]
-    log(estado, {**o, **r, "avisos": list(dict.fromkeys(o.get("avisos", []) + r["avisos"])), "cv_id": cv_usado["id"]})
+    todos = list(dict.fromkeys((o.get("avisos") or []) + (avisos or []) + r["avisos"]))
+    log(estado, {**o, **r, "avisos": todos, "cv_id": cv_usado["id"]})
     return buscar(o["huella"])
 
 
@@ -152,9 +174,10 @@ def _reservar(huella_oferta: str):
         _preparando.add(huella_oferta)
 
 
-def preparar_en_segundo_plano(prefijo: str, cv_id: int | None = None, informar=None) -> dict:
+def preparar_en_segundo_plano(prefijo: str, cv_id: int | None = None, informar=None, forzar: bool = False) -> dict:
     """La web (D68): el CV en esta tarea, en cuanto está se puede ver; la carta en otra que sigue sola. Devuelve el
-    id de esa segunda tarea. La oferta queda reservada hasta que acaba la carta (o falla algo antes)."""
+    id de esa segunda tarea. La oferta queda reservada hasta que acaba la carta (o falla algo antes). Si la oferta ya
+    no está publicada no prepara nada y devuelve `cerrada` con el motivo, salvo con `forzar` (D71)."""
     from jobbot.services import tareas  # aquí: tareas no es parte del pipeline de la CLI
 
     h = buscar(prefijo)["huella"]
@@ -167,8 +190,13 @@ def preparar_en_segundo_plano(prefijo: str, cv_id: int | None = None, informar=N
             _preparando.discard(huella_oferta)
 
     try:
-        preparar_cv(h, cv_id, informar)
-        return {"tarea_carta": tareas.lanzar("carta", carta, h), "aviso": None}
+        try:
+            avisos = [] if forzar else _comprobar_abierta(buscar(h), informar)
+        except OfertaCerrada as ex:
+            _preparando.discard(h)
+            return {"tarea_carta": None, "aviso": None, "cerrada": str(ex)}
+        preparar_cv(h, cv_id, informar, avisos)
+        return {"tarea_carta": tareas.lanzar("carta", carta, h), "aviso": None, "cerrada": None}
     except BaseException:
         _preparando.discard(h)
         raise
@@ -199,19 +227,17 @@ def analizar(prefijo: str) -> dict:
 def procesar_oferta(o: dict, origen: str, descripcion: str | None = None, buscar_web: bool = True,
                     preparar: bool = True, elegida: bool = False) -> str | None:
     """Una oferta ya extraída: se guarda siempre (también si se descarta) y queda como vista. `elegida`: la eligió el
-    usuario (completar); el filtro duro y el umbral no la descartan, solo avisan (D69). Devuelve ese aviso o None."""
+    usuario (completar); el filtro duro y el umbral no la descartan, solo avisan (D69). La puntuación solo descarta
+    si el modelo leyó la oferta entera: con solo el título (alertas truncadas) es una suposición (D70). `descripcion`
+    es el texto que puntuó el modelo, si era solo esta oferta. Devuelve el aviso de `elegida` o None."""
     score = int(o.get("puntuacion") or 0)
     minimo = config.min_score()
-    motivo = hard_reject(o, config.excluir_titulos()) or (f"puntuación < {minimo}" if score < minimo else None)
-    aviso = None
-    if motivo and not elegida:
-        print(f"  - {o.get('puesto')} @ {o.get('empresa')}: {score}, descartada ({motivo})")
-        log("descartada", o, motivo)
+    leida = nivel_info(descripcion) == "alta"  # la nota viene de la oferta completa, no del título
+    rechazo = hard_reject(o, config.excluir_titulos())
+    if rechazo and not elegida:
+        print(f"  - {o.get('puesto')} @ {o.get('empresa')}: {score}, descartada ({rechazo})")
+        log("descartada", o, rechazo)
         return None
-    if motivo:
-        aviso = f"El filtro la habría descartado ({motivo}). Revísala antes de preparar el CV."
-        o["avisos"] = list(dict.fromkeys(o.get("avisos", []) + [aviso]))
-        preparar = False
 
     # el email de contacto solo vale si aparece literalmente en el texto de origen
     if o.get("email_contacto") and o["email_contacto"] not in origen:
@@ -219,9 +245,41 @@ def procesar_oferta(o: dict, origen: str, descripcion: str | None = None, buscar
 
     desc = (fetch_page(o["url"]) if buscar_web and o.get("url") else "") or descripcion or ""
     o["info"], o["descripcion"] = nivel_info(desc), desc[:12000] or None
+    bajo = score < minimo
+    if bajo and o["info"] == "alta" and not leida and not elegida:
+        # la nota salió del título y la web trae la oferta entera: se vuelve a puntuar con ella antes de decidir
+        nuevas = _puntuar(desc[:12000], max_tokens=1500)
+        # solo vale si trae una nota: si no, la del título sigue sin poder descartar
+        if nuevas and isinstance(nuevas[0].get("puntuacion"), (int, float)):
+            o.update({k: nuevas[0][k] for k in ("puntuacion", "motivo", "seniority", "anios_requeridos")
+                      if k in nuevas[0]})
+            score, leida = int(o["puntuacion"]), True
+            bajo = score < minimo
+            if rechazo := hard_reject(o, config.excluir_titulos()):
+                print(f"  - {o.get('puesto')} @ {o.get('empresa')}: {score}, descartada ({rechazo})")
+                log("descartada", o, rechazo)
+                return None
+    if bajo and leida and not elegida:
+        print(f"  - {o.get('puesto')} @ {o.get('empresa')}: {score}, descartada (puntuación < {minimo})")
+        log("descartada", o, f"puntuación < {minimo}")
+        return None
+
+    motivo = rechazo or (f"puntuación < {minimo}" if bajo else None)
+    aviso = None
+    if motivo and elegida:
+        aviso = f"El filtro la habría descartado ({motivo}). Revísala antes de preparar el CV."
+        o["avisos"] = list(dict.fromkeys(o.get("avisos", []) + [aviso]))
+        preparar = False
+
     sin_empresa = not (o.get("empresa") or "").strip()
     if o["info"] == "baja" or sin_empresa:  # carta genérica o sin destinatario: no se gasta el modelo bueno
-        log(SIN_DESCRIPCION, o, "falta la empresa" if sin_empresa else "pega la descripción con completar")
+        if sin_empresa:
+            detalle = "falta la empresa"
+        elif bajo:  # nota sacada casi solo del título: orientativa, no descarta
+            detalle = f"puntuación {score} solo con el título: pega la descripción con completar"
+        else:
+            detalle = "pega la descripción con completar"
+        log(SIN_DESCRIPCION, o, detalle)
         print(f"  ? {o.get('puesto')} @ {o.get('empresa')}: {score}, sin descripción -> "
               f"py jobbot.py completar {(o.get('huella') or huella(o))[:8]} <descripción>")
         return aviso

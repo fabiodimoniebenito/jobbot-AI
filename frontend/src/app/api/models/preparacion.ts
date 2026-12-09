@@ -3,4 +3,5 @@
 
 export interface Preparacion {
   cv_id?: (number | null);
+  forzar?: boolean;
 }

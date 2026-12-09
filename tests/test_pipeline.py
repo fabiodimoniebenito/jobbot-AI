@@ -57,10 +57,12 @@ def test_texto_con_varias_ofertas_sin_descripcion_no_genera_carta(modelo):
         {"empresa": "Gamma", "puesto": "Dev", "url": LI.format(3), "puntuacion": 20},
     ]
     pipeline.process_text("correo", "test")
-    assert _estados() == {"Acme": "falta descripción", "Beta": "descartada", "Gamma": "descartada"}
+    # D70: sin descripción, la nota (sacada del título) no descarta; el filtro duro (senior) sí
+    assert _estados() == {"Acme": "falta descripción", "Beta": "descartada", "Gamma": "falta descripción"}
     assert modelo.cartas == 0 and storage.pendientes() == []
-    [x] = storage.por_estado(pipeline.SIN_DESCRIPCION)
-    assert x["info"] == "baja"
+    x, g = sorted(storage.por_estado(pipeline.SIN_DESCRIPCION), key=lambda o: o["empresa"])
+    assert x["info"] == g["info"] == "baja"
+    assert g["detalle"] == "puntuación 20 solo con el título: pega la descripción con completar"
 
     pipeline.process_text("correo", "test")  # mismo correo otra vez: nada nuevo
     assert len(storage.ofertas()) == 3
@@ -275,3 +277,75 @@ def test_recuperar_una_descartada(modelo):
     assert estados == {"Acme": "apta", "Beta": "nueva", "Gamma": pipeline.SIN_DESCRIPCION}
     with pytest.raises(ValueError):  # ya no está descartada
         acciones.recuperar(storage.ofertas()[0]["huella"][:8])
+
+
+def test_con_la_descripcion_entera_la_nota_baja_si_descarta(modelo):
+    """D70: el umbral solo descarta cuando el modelo leyó la oferta completa."""
+    modelo.ofertas = [{"empresa": "Acme", "puesto": "Backend Junior", "url": "", "puntuacion": 20}]
+    pipeline.process_text(DESCRIPCION, "add", preparar=True)
+    [x] = storage.ofertas()
+    assert x["estado"] == "descartada" and x["detalle"] == "puntuación < 50" and modelo.cvs == 0
+
+
+def test_nota_del_titulo_y_web_con_la_oferta_entera_se_repuntua(modelo, monkeypatch):
+    """D70: una tarjeta puntuada solo por el título cuya web sí trae la descripción se vuelve a puntuar con ella; la
+    nota del título no decide."""
+    monkeypatch.setattr(pipeline, "fetch_page", lambda url: DESCRIPCION)
+    tarjetas = [{"url": LI.format(1), "id": "1", "titulo": "Backend Junior", "texto": "Backend Junior · Acme · Madrid"},
+                {"url": LI.format(2), "id": "2", "titulo": "Java Junior", "texto": "Java Junior · Beta · Madrid"}]
+    notas = iter([20, 80, 20, 10])  # tarjeta 1: 20 por el título, 80 con la web; tarjeta 2: 20 y luego 10
+
+    llamadas = []
+
+    def puntuar(system, user, **kw):
+        llamadas.append(user)
+        empresa = "Acme" if len(llamadas) <= 2 else "Beta"
+        return {"ofertas": [{"empresa": empresa, "puesto": "Backend Junior", "url": "", "puntuacion": next(notas)}]}
+
+    monkeypatch.setattr(pipeline, "claude_json", puntuar)
+    pipeline.process_text("correo", "test", tarjetas=tarjetas)
+    assert len(llamadas) == 4 and "Buscamos" in llamadas[1] and "Buscamos" in llamadas[3]
+    assert _estados() == {"Acme": pipeline.APTA, "Beta": "descartada"}
+    assert {o["empresa"]: o["puntuacion"] for o in storage.ofertas()} == {"Acme": 80, "Beta": 10}
+
+
+def _oferta_apta(url="https://www.adzuna.es/details/1"):
+    storage.record_offer(pipeline.APTA, {"empresa": "Acme", "puesto": "Backend Junior", "url": url, "info": "alta",
+                                         "descripcion": DESCRIPCION, "puntuacion": 80})
+    [x] = storage.por_estado(pipeline.APTA)
+    return x
+
+
+def test_preparar_una_oferta_cerrada_no_gasta_el_modelo(modelo, monkeypatch):
+    """D71: si la página dice que ya no está disponible, no se prepara (salvo forzando)."""
+    from jobbot.infra import disponibilidad
+
+    monkeypatch.setattr(disponibilidad, "comprobar", lambda url: ("cerrada", "www.adzuna.es dice: «ya no está disponible»."))
+    x = _oferta_apta()
+    with pytest.raises(pipeline.OfertaCerrada, match="ya no está disponible"):
+        pipeline.preparar(x["huella"][:8])
+    assert modelo.cvs == modelo.cartas == 0 and storage.pendientes() == []
+
+    pipeline.preparar(x["huella"][:8], forzar=True)
+    assert modelo.cvs == modelo.cartas == 1 and len(storage.pendientes()) == 1
+
+
+def test_si_no_se_puede_comprobar_prepara_con_aviso(modelo, monkeypatch):
+    from jobbot.infra import disponibilidad
+
+    monkeypatch.setattr(disponibilidad, "comprobar", lambda url: ("desconocido", "ch.jooble.org no deja comprobarlo ahora (código 403)."))
+    x = _oferta_apta("https://ch.jooble.org/jdp/1")
+    pipeline.preparar(x["huella"][:8])
+    [p] = storage.pendientes()
+    assert any("No se pudo comprobar si la oferta sigue abierta" in a for a in p["avisos"])
+
+
+def test_repuntuar_sin_nota_no_descarta_con_la_del_titulo(modelo, monkeypatch):
+    """Si al volver a puntuar con la web el modelo no da nota, la del título sigue sin poder descartar (D70)."""
+    monkeypatch.setattr(pipeline, "fetch_page", lambda url: DESCRIPCION)
+    respuestas = iter([{"ofertas": [{"empresa": "Acme", "puesto": "Backend Junior", "url": "", "puntuacion": 20}]},
+                       {"ofertas": [{"empresa": "Acme", "puesto": "Backend Junior", "url": ""}]}])  # sin nota
+    monkeypatch.setattr(pipeline, "claude_json", lambda system, user, **kw: next(respuestas))
+    pipeline.process_text("correo", "test", tarjetas=[{"url": LI.format(1), "id": "1", "titulo": "Backend Junior",
+                                                       "texto": "Backend Junior · Acme · Madrid"}])
+    assert _estados() == {"Acme": pipeline.APTA}

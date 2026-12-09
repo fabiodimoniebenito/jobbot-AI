@@ -716,3 +716,39 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   el modelo de redacción sin avisar); quitar el filtro de encaje por defecto de Ofertas (lo pidió el rediseño, D54).
 - **Cuesta:** una sección más en la cabecera; las ofertas completadas que no encajan quedan en `apta` hasta que el
   usuario las prepara o las descarta; el aviso del filtro sigue en la oferta aunque luego se prepare.
+
+### D70. La nota del modelo solo descarta si leyó la oferta entera; senior, por el título (dic-2026)
+- **Decisión:** en `procesar_oferta`, el umbral `MIN_SCORE` solo descarta si la oferta tiene descripción suficiente
+  (`info = 'alta'`). Si el modelo solo vio el título, la empresa y la ciudad (las alertas de LinkedIn llegan
+  truncadas), la oferta queda en `falta descripción` con su nota en el detalle, como orientación. `hard_reject` ya no
+  descarta por la `seniority` que devuelve el modelo: solo por el título (senior, lead, principal, staff…) y por los
+  años pedidos. Las ofertas que ya se habían descartado así (nota baja y sin descripción) se devolvieron a `falta
+  descripción` con `acciones.recuperar`, tras copiar la base.
+- **Por qué:** de 162 descartadas, 59 lo fueron por nota baja sin descripción, casi todas de Java junior o backend,
+  justo el perfil. El modelo local (7B) daba 45 a un "Junior Java Developer" y 0 a otro igual, y razones como "senior
+  role" en puestos junior. Con el título solo, la nota es una suposición. La `seniority` del modelo descartó un "Software
+  Engineer III – Java – Mid Level"; el filtro del título acertaba en todos los casos revisados.
+- **Descartado:** bajar `MIN_SCORE` (deja pasar ruido y no arregla los ceros); sumar el encaje rápido de Python como
+  segunda opinión (otra regla más, que se puede añadir si hiciera falta).
+- **Cuesta:** más ofertas en `falta descripción` para revisar a mano; para decidir si descartar por la nota se lee
+  antes la web de la oferta (una petición más por oferta con nota baja) y, si la web trae la oferta entera, se vuelve a
+  puntuar con ella (una llamada más al modelo: la nota del título no decide); una oferta senior cuyo título no lo dice
+  solo se descarta si la descripción pide 3+ años.
+
+### D71. Antes de preparar, comprobar que la oferta sigue publicada (dic-2026)
+- **Decisión:** Preparar (web y CLI) abre primero la página de la oferta (`infra/disponibilidad.comprobar`, una
+  petición sin reintentos) y decide con `domain/disponibilidad.veredicto`: 404/410 o una frase de "ya no disponible"
+  (Adzuna: "este empleo ya no está disponible"; LinkedIn: "No longer accepting applications"; también en, de, fr,
+  it, pt) → cerrada; 200 sin esas frases → abierta; 403, 429, 5xx o sin red → no se sabe. Cerrada: no se llama al
+  modelo; la web lo dice en la ficha con «Descartarla» y «Preparar igualmente» (`forzar`), y la CLI la salta
+  (`preparar --forzar`). No se sabe: se prepara con un aviso en la oferta ("míralo antes de enviar"). No cambia el
+  estado de la oferta: decide el usuario.
+- **Por qué:** muchas ofertas ya no estaban disponibles al ir a prepararlas, y cada una cuesta minutos de modelo local
+  (o dinero con Anthropic). Comprobado a mano: Adzuna responde 410 con la frase; LinkedIn da 200 en las abiertas y a
+  veces 429; Jooble bloquea siempre (403).
+- **Descartado:** descartar sola la oferta cerrada (una frase mal leída la haría desaparecer, D69); comprobar todas en
+  cada `scan` (miles de peticiones y bloqueos); la API pública de empleos de LinkedIn (no oficial).
+- **Cuesta:** unos segundos más al preparar; con Jooble y a ratos LinkedIn no hay respuesta (se prepara con aviso); la
+  frase de LinkedIn no se ha podido confirmar con una oferta cerrada real; las frases pueden cambiar si un portal
+  cambia su página (los tests de `veredicto` fijan las conocidas). `add`, `completar` en la CLI y la adaptación
+  rápida no comprueban: el texto lo acaba de pegar el usuario.

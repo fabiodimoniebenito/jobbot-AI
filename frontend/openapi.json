@@ -4150,6 +4150,11 @@
               }
             ],
             "title": "Cv Id"
+          },
+          "forzar": {
+            "type": "boolean",
+            "title": "Forzar",
+            "default": false
           }
         },
         "type": "object",
@@ -4618,7 +4623,7 @@
         "type": "object"
       },
       "ResultadoPreparar": {
-        "description": "Preparar (y completar) en la web (D68): el CV ya está en la oferta; la carta se escribe en la tarea\n`tarea_carta`. Al completar, sin `tarea_carta` y con `aviso` si el filtro la habría descartado (D69).",
+        "description": "Preparar (y completar) en la web (D68): el CV ya está en la oferta; la carta se escribe en la tarea\n`tarea_carta`. Al completar, sin `tarea_carta` y con `aviso` si el filtro la habría descartado (D69). Con\n`cerrada` (el motivo), la oferta ya no está publicada y no se ha preparado nada (D71).",
         "properties": {
           "tarea_carta": {
             "anyOf": [
@@ -4643,6 +4648,18 @@
             ],
             "default": null,
             "title": "Aviso"
+          },
+          "cerrada": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cerrada"
           }
         },
         "title": "ResultadoPreparar",

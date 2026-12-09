@@ -94,7 +94,7 @@ tecnologías que no tienes), se usa la del maestro.
 | `py jobbot.py radar --nueva "Java Madrid" --palabras "java junior" --lugar Madrid --radio 30` | Crea una búsqueda del radar. Necesita tu clave gratuita de Adzuna en `.env` (`ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, de developer.adzuna.com) o, con `--fuentes jooble`, la de Jooble de ese país (`JOOBLE_CLAVES=es:clave`, de es.jooble.org/api/about; 100 búsquedas al día). | Una vez por cada búsqueda que quieras vigilar. |
 | `py jobbot.py radar --empresa https://jobs.lever.co/empresa` | Vigila la página de empleo de una empresa (Greenhouse, Lever, Ashby o Personio; sin clave). De lo que publica, solo entran las ofertas que cumplen alguna búsqueda activa. También en Herramientas › Empresas. | Una vez por empresa. |
 | `py jobbot.py radar` | Trae ofertas nuevas de tus búsquedas y les da una puntuación rápida, sin gastar modelo. Quedan como **nuevas**. | Cuando quieras ver ofertas frescas. |
-| `py jobbot.py preparar <id>` | Genera el CV (PDF) y la carta de una oferta apta. Puedes poner varios ids, o `--todas`. | Cuando decides a qué ofertas aplicar. |
+| `py jobbot.py preparar <id>` | Genera el CV (PDF) y la carta de una oferta apta. Puedes poner varios ids, o `--todas`. Antes abre la página de la oferta: si dice que ya no está disponible (o ya no existe), la salta sin gastar el modelo; `--forzar` la prepara igual. En la web, la ficha lo avisa con «Descartarla» o «Preparar igualmente». Jooble no deja comprobarlo y LinkedIn a veces tampoco: entonces se prepara con un aviso. | Cuando decides a qué ofertas aplicar. |
 | `py jobbot.py scan --todos` | Igual, pero incluye correos ya leídos. Las ofertas ya vistas se saltan. | Primera vez, o si quieres reprocesar. |
 | Web: Herramientas > Gmail | Lo mismo que `scan` (con la casilla de los ya leídos), con progreso por correo y el resumen de ofertas nuevas y aptas. "Probar conexión" comprueba la cuenta y la etiqueta sin leer ni marcar nada. | Para no usar la consola. |
 | `py jobbot.py add "<url>"` | Procesa una oferta desde una web. LinkedIn suele bloquear la lectura. | Ofertas de webs que sí se dejan leer. |
@@ -139,8 +139,9 @@ Todo lo generado está en `data/` (ignorado por git):
 
 ## 8. Cómo decide jobbot
 1. El modelo extrae cada oferta y le da una puntuación 0-100 (nivel 45 %, stack 25 %, ubicación 15 %, idioma 15 %).
-2. Un filtro en Python descarta las senior/lead y las que piden 3 o más años de experiencia.
-3. Si la puntuación es menor que `MIN_SCORE`, se descarta (queda registrada con su motivo).
+2. Un filtro en Python descarta las que dicen senior/lead en el título y las que piden 3 o más años de experiencia.
+3. Si la puntuación es menor que `MIN_SCORE` y el modelo leyó la oferta completa, se descarta (queda registrada con su
+   motivo). Si solo vio el título, no se descarta: la nota es una suposición y queda en "falta descripción" (D70).
 3a. Los puestos que no son de lo tuyo (camarero, dependiente, cajero…) se descartan por el título sin gastar modelo.
 3b. Si la oferta no trae descripción (solo título, empresa y ubicación, lo normal en LinkedIn), queda en **"falta
    descripción"** y no se escribe carta: sería genérica y costaría dinero. Copia la descripción en un `.txt` y usa

@@ -4,9 +4,11 @@
 
 /**
  * Preparar (y completar) en la web (D68): el CV ya está en la oferta; la carta se escribe en la tarea
- * `tarea_carta`. Al completar, sin `tarea_carta` y con `aviso` si el filtro la habría descartado (D69).
+ * `tarea_carta`. Al completar, sin `tarea_carta` y con `aviso` si el filtro la habría descartado (D69). Con
+ * `cerrada` (el motivo), la oferta ya no está publicada y no se ha preparado nada (D71).
  */
 export interface ResultadoPreparar {
   aviso?: (string | null);
+  cerrada?: (string | null);
   tarea_carta?: (number | null);
 }
