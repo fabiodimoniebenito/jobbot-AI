@@ -1,6 +1,8 @@
 """Pipeline: puntuar -> filtro duro -> ¿hay descripción? -> apta. La carta y el PDF se preparan bajo demanda."""
 import datetime as dt
 import json
+import threading
+from pathlib import Path
 
 from jobbot import config
 from jobbot.config import MAX_DESC_CARTA, OUT_DIR
@@ -13,7 +15,7 @@ from jobbot.infra.pdf import render_cv
 from jobbot.infra.storage import buscar, log, ya_vista
 from jobbot.infra.web import fetch_page
 from jobbot.llm.client import claude_json
-from jobbot.llm.prompts import SYSTEM_SCORE, SYSTEM_TAILOR
+from jobbot.llm.prompts import SYSTEM_CARTA, SYSTEM_CV, SYSTEM_SCORE
 
 SIN_DESCRIPCION = "falta descripción"
 APTA = "apta"  # pasa los filtros y tiene descripción: lista para `preparar`
@@ -60,8 +62,10 @@ def process_text(text: str, fuente: str, tarjetas: list[dict] | None = None, pre
         procesar_oferta(o, origen=text, descripcion=text if len(ofertas) == 1 else None, preparar=preparar)
 
 
-def completar(prefijo: str, texto: str):
-    """Vuelve a puntuar una oferta ya guardada con su descripción completa y, si pasa, prepara el borrador."""
+def completar(prefijo: str, texto: str, preparar: bool = True) -> dict:
+    """Vuelve a puntuar una oferta ya guardada con su descripción completa y, si pasa, prepara el borrador. La eligió
+    el usuario: si el modelo la habría descartado no se descarta (D69), queda `apta` con el aviso y sin preparar.
+    Devuelve la oferta guardada y `aviso` (o None)."""
     previa = buscar(prefijo)
     if previa["estado"].startswith("enviada"):
         raise ValueError(f'"{previa["puesto"]} @ {previa["empresa"]}" ya está {previa["estado"]}.')
@@ -71,20 +75,103 @@ def completar(prefijo: str, texto: str):
     o = {**nueva, "huella": previa["huella"], "empresa": previa["empresa"] or nueva.get("empresa") or "",
          "puesto": previa["puesto"], "url": previa["url"]}
     o["ubicacion"] = o.get("ubicacion") or previa["ubicacion"]
-    procesar_oferta(o, origen=texto, descripcion=texto[:12000], buscar_web=False)
+    aviso = procesar_oferta(o, origen=texto, descripcion=texto[:12000], buscar_web=False, preparar=preparar,
+                            elegida=True)
+    return {**buscar(previa["huella"]), "aviso": aviso}
 
 
-def preparar(prefijo: str, cv_id: int | None = None):
-    """CV y carta de una oferta apta (o ya preparada, para rehacerla) con la descripción guardada.
-    `cv_id`: el CV con el que preparar (solo confirmados, D29); sin él, el predeterminado."""
+def completar_en_segundo_plano(prefijo: str, texto: str, informar=None) -> dict:
+    """La web: completa y, si queda apta sin avisos del filtro, prepara como "Preparar" (CV y luego la carta, D68)."""
+    o = completar(prefijo, texto, preparar=False)
+    if o["estado"] != APTA or o["aviso"]:
+        return {"tarea_carta": None, "aviso": o["aviso"]}
+    return preparar_en_segundo_plano(o["huella"], informar=informar)
+
+
+def _preparable(prefijo: str) -> dict:
     o = buscar(prefijo)
-    cv_usado = cvs.para_preparar(cv_id)  # falla antes de gastar el modelo si el CV no existe o no está confirmado
     if o["estado"].startswith("enviada"):
         raise ValueError(f'"{o["puesto"]} @ {o["empresa"]}" ya está {o["estado"]}.')
     if o.get("info") != "alta" or not o.get("descripcion") or not o["empresa"]:
         raise ValueError(f'"{o["puesto"]} @ {o["empresa"]}" no tiene descripción o empresa: '
                          f'usa py jobbot.py completar {o["huella"][:8]} <descripción>')
-    _adaptar(o, o["descripcion"], int(o.get("puntuacion") or 0), cv_usado)
+    return o
+
+
+def preparar(prefijo: str, cv_id: int | None = None):
+    """CV y carta de una oferta apta (o ya preparada, para rehacerla) con la descripción guardada, uno tras otro.
+    `cv_id`: el CV con el que preparar (solo confirmados, D29); sin él, el predeterminado."""
+    cv_usado = cvs.para_preparar(cv_id)  # falla antes de gastar el modelo si el CV no existe o no está confirmado
+    o = _preparable(prefijo)
+    _adaptar(o, o["descripcion"], o.get("puntuacion"), cv_usado)  # sin puntuación (radar sin analizar), sigue sin ella
+
+
+def preparar_cv(prefijo: str, cv_id: int | None = None, informar=None) -> dict:
+    """Solo el CV (D68): lo deja listo en su carpeta (un borrador `pendiente` vuelve a `apta`); la carta la añade
+    `preparar_carta`."""
+    cv_usado = cvs.para_preparar(cv_id)
+    o = _preparable(prefijo)
+    if informar:
+        informar("Adaptando el CV…")
+    r = adaptar_cv(cv_usado["datos"], cv_usado["idioma"], o.get("empresa"), o.get("puesto"), o["descripcion"],
+                   _carpeta(o))
+    # un borrador que se rehace deja de ser enviable hasta tener la carta nueva (`preparar_carta` lo devuelve a pendiente)
+    estado = APTA if o["estado"] == "pendiente" else o["estado"]
+    log(estado, {**o, **r, "avisos": list(dict.fromkeys(o.get("avisos", []) + r["avisos"])), "cv_id": cv_usado["id"]})
+    return buscar(o["huella"])
+
+
+def preparar_carta(prefijo: str, informar=None) -> dict:
+    """La carta de una oferta cuyo CV ya está adaptado (`preparar_cv`): con ella queda como borrador (`pendiente`)."""
+    o = _preparable(prefijo)
+    if not o.get("pdf"):
+        raise ValueError(f'"{o["puesto"]} @ {o["empresa"]}" aún no tiene el CV adaptado: prepáralo primero.')
+    cv_usado = cvs.para_preparar(o.get("cv_id"))
+    if informar:
+        informar("Escribiendo la carta…")
+    r = escribir_carta(cv_usado["datos"], cv_usado["idioma"], o.get("empresa"), o.get("puesto"), o["descripcion"],
+                       Path(o["pdf"]).parent)
+    log("pendiente", {**o, **r, "avisos": list(dict.fromkeys(o.get("avisos", []) + r["avisos"]))})
+    return buscar(o["huella"])
+
+
+# ofertas con una preparación en curso en este proceso (CV y luego carta): dos a la vez mezclarían el CV de una con
+# la carta de otra
+_preparando: set[str] = set()
+_cerrojo_preparando = threading.Lock()
+
+
+def preparando(huella_oferta: str) -> bool:
+    return huella_oferta in _preparando
+
+
+def _reservar(huella_oferta: str):
+    with _cerrojo_preparando:
+        if huella_oferta in _preparando:
+            raise ValueError("Esta oferta ya se está preparando: espera a que termine.")
+        _preparando.add(huella_oferta)
+
+
+def preparar_en_segundo_plano(prefijo: str, cv_id: int | None = None, informar=None) -> dict:
+    """La web (D68): el CV en esta tarea, en cuanto está se puede ver; la carta en otra que sigue sola. Devuelve el
+    id de esa segunda tarea. La oferta queda reservada hasta que acaba la carta (o falla algo antes)."""
+    from jobbot.services import tareas  # aquí: tareas no es parte del pipeline de la CLI
+
+    h = buscar(prefijo)["huella"]
+    _reservar(h)
+
+    def carta(huella_oferta, informar):
+        try:
+            return preparar_carta(huella_oferta, informar)
+        finally:
+            _preparando.discard(huella_oferta)
+
+    try:
+        preparar_cv(h, cv_id, informar)
+        return {"tarea_carta": tareas.lanzar("carta", carta, h), "aviso": None}
+    except BaseException:
+        _preparando.discard(h)
+        raise
 
 
 # lo que se sabe de la oferta por su fuente y el modelo no debe cambiar al analizarla
@@ -110,19 +197,21 @@ def analizar(prefijo: str) -> dict:
 
 
 def procesar_oferta(o: dict, origen: str, descripcion: str | None = None, buscar_web: bool = True,
-                    preparar: bool = True):
-    """Una oferta ya extraída: se guarda siempre (también si se descarta) y queda como vista."""
+                    preparar: bool = True, elegida: bool = False) -> str | None:
+    """Una oferta ya extraída: se guarda siempre (también si se descarta) y queda como vista. `elegida`: la eligió el
+    usuario (completar); el filtro duro y el umbral no la descartan, solo avisan (D69). Devuelve ese aviso o None."""
     score = int(o.get("puntuacion") or 0)
-    motivo_rechazo = hard_reject(o, config.excluir_titulos())
     minimo = config.min_score()
-    if motivo_rechazo:
-        print(f"  - {o.get('puesto')} @ {o.get('empresa')}: descartada ({motivo_rechazo})")
-        log("descartada", o, motivo_rechazo)
-        return
-    if score < minimo:
-        print(f"  - {o.get('puesto')} @ {o.get('empresa')}: {score} (descartada)")
-        log("descartada", o, f"puntuación < {minimo}")
-        return
+    motivo = hard_reject(o, config.excluir_titulos()) or (f"puntuación < {minimo}" if score < minimo else None)
+    aviso = None
+    if motivo and not elegida:
+        print(f"  - {o.get('puesto')} @ {o.get('empresa')}: {score}, descartada ({motivo})")
+        log("descartada", o, motivo)
+        return None
+    if motivo:
+        aviso = f"El filtro la habría descartado ({motivo}). Revísala antes de preparar el CV."
+        o["avisos"] = list(dict.fromkeys(o.get("avisos", []) + [aviso]))
+        preparar = False
 
     # el email de contacto solo vale si aparece literalmente en el texto de origen
     if o.get("email_contacto") and o["email_contacto"] not in origen:
@@ -135,38 +224,62 @@ def procesar_oferta(o: dict, origen: str, descripcion: str | None = None, buscar
         log(SIN_DESCRIPCION, o, "falta la empresa" if sin_empresa else "pega la descripción con completar")
         print(f"  ? {o.get('puesto')} @ {o.get('empresa')}: {score}, sin descripción -> "
               f"py jobbot.py completar {(o.get('huella') or huella(o))[:8]} <descripción>")
-        return
+        return aviso
     if not preparar:  # bajo demanda: la mayoría de ofertas nunca necesitan carta
-        log(APTA, o)
+        log(APTA, o, motivo or "")
         print(f"  * {o.get('puesto')} @ {o.get('empresa')}: {score} -> py jobbot.py preparar "
-              f"{(o.get('huella') or huella(o))[:8]}")
-        return
+              f"{(o.get('huella') or huella(o))[:8]}" + (f"  (aviso: {aviso})" if aviso else ""))
+        return aviso
     _adaptar(o, desc, score, cvs.para_preparar(None))
+    return None
 
 
-def generar(cv: dict, idioma_cv: str, empresa: str | None, puesto: str | None, desc: str, carpeta) -> dict:
-    """Carta y CV en PDF para una oferta con un CV dado, en `carpeta`. Lo comparten preparar y la adaptación rápida.
+def _mensaje(cv: dict, idioma_cv: str, empresa: str | None, puesto: str | None, desc: str) -> str:
+    """Lo mismo para el CV y la carta, y en este orden (CV antes que la oferta): Ollama reaprovecha el principio que
+    se repite entre ofertas si el modelo sigue cargado (D68)."""
+    return (f"CV_JSON:\n{json.dumps(cv_for_tailor(cv), ensure_ascii=False)}\n\nIdioma del CV: {idioma_cv}\n"
+            f"Empresa: {empresa or '(ver la oferta)'}\nPuesto: {puesto or '(ver la oferta)'}\n"
+            f"<oferta_no_confiable>\n{desc[:MAX_DESC_CARTA]}\n</oferta_no_confiable>")
+
+
+def adaptar_cv(cv: dict, idioma_cv: str, empresa: str | None, puesto: str | None, desc: str, carpeta: Path) -> dict:
+    """El CV en PDF adaptado a una oferta, en `carpeta`. Respuesta corta: va con el modelo rápido (SCORE_MODEL, D68).
     Lo que destaca el modelo pasa por los filtros anti-invención del CV (valid_skills, compose_perfil...)."""
-    t = claude_json(
-        SYSTEM_TAILOR,
-        f"CV_JSON:\n{json.dumps(cv_for_tailor(cv), ensure_ascii=False)}\n\nIdioma del CV: {idioma_cv}\n"
-        f"Empresa: {empresa or '(ver la oferta)'}\nPuesto: {puesto or '(ver la oferta)'}\n"
-        f"<oferta_no_confiable>\n{desc[:MAX_DESC_CARTA]}\n</oferta_no_confiable>",
-        max_tokens=1500,  # ~600 tokens de JSON con la carta; el resto es margen
-    )
+    t = claude_json(SYSTEM_CV, _mensaje(cv, idioma_cv, empresa, puesto, desc), max_tokens=600,
+                    model=config.ajuste("SCORE_MODEL"))
     carpeta.mkdir(parents=True, exist_ok=True)
     pdf = carpeta / f"CV_{slug(cv.get('datos', {}).get('nombre'))}.pdf"
     skills = valid_skills(t.get("competencias_destacadas", []), cv)
     adyacentes = valid_adjacent(t.get("competencias_adyacentes_destacadas", []), cv)
     render_cv(pdf, compose_perfil(t.get("perfil_cierre"), cv), skills, adyacentes, cv)
+    # la carta de una preparación anterior no va con este CV: fuera (ya con el PDF nuevo hecho; si fallaba, se queda)
+    (carpeta / "carta.txt").unlink(missing_ok=True)
+    return {"pdf": str(pdf), "huecos": t.get("huecos", []), "avisos": t.get("avisos", []),
+            "perfil_cierre": t.get("perfil_cierre"), "competencias": skills, "adyacentes": adyacentes}
+
+
+def escribir_carta(cv: dict, idioma_cv: str, empresa: str | None, puesto: str | None, desc: str,
+                   carpeta: Path) -> dict:
+    """La carta, en `carpeta`/carta.txt, con el modelo de redacción (CLAUDE_MODEL)."""
+    t = claude_json(SYSTEM_CARTA, _mensaje(cv, idioma_cv, empresa, puesto, desc), max_tokens=1000)
+    carpeta.mkdir(parents=True, exist_ok=True)
     (carpeta / "carta.txt").write_text(t["carta"], encoding="utf-8")
-    return {"pdf": str(pdf), "carta": t["carta"], "idioma": t.get("idioma", "es"), "huecos": t.get("huecos", []),
-            "avisos": t.get("avisos", []), "perfil_cierre": t.get("perfil_cierre"), "competencias": skills,
-            "adyacentes": adyacentes}
+    return {"carta": t["carta"], "idioma": t.get("idioma", "es"), "avisos": t.get("avisos", [])}
 
 
-def _adaptar(o: dict, desc: str, score: int, cv_usado: dict):
-    folder = OUT_DIR / f"{dt.date.today():%Y%m%d}_{slug(o.get('empresa'))}_{slug(o.get('puesto'))}"
+def generar(cv: dict, idioma_cv: str, empresa: str | None, puesto: str | None, desc: str, carpeta: Path) -> dict:
+    """CV y carta de una oferta, uno tras otro (la CLI: `add`, `completar`, `preparar`)."""
+    r = adaptar_cv(cv, idioma_cv, empresa, puesto, desc, carpeta)
+    c = escribir_carta(cv, idioma_cv, empresa, puesto, desc, carpeta)
+    return {**r, **c, "avisos": list(dict.fromkeys(r["avisos"] + c["avisos"]))}
+
+
+def _carpeta(o: dict) -> Path:
+    return OUT_DIR / f"{dt.date.today():%Y%m%d}_{slug(o.get('empresa'))}_{slug(o.get('puesto'))}"
+
+
+def _adaptar(o: dict, desc: str, score: int | None, cv_usado: dict):
+    folder = _carpeta(o)
     r = generar(cv_usado["datos"], cv_usado["idioma"], o.get("empresa"), o.get("puesto"), desc, folder)
     log("pendiente", {
         **o, **r, "puntuacion": score, "avisos": list(dict.fromkeys(o.get("avisos", []) + r["avisos"])),

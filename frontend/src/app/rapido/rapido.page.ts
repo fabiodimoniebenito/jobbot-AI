@@ -3,10 +3,10 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api/api';
 import { adaptarRapido, cancelarTarea, listarCvs } from '../api/functions';
-import { AdaptacionRapida, CvResumen, ResultadoRapido } from '../api/models';
+import { AdaptacionRapida, CvResumen, ResultadoCarta, ResultadoRapido } from '../api/models';
 import { TareaCancelada, TareasService, mensajeError } from '../nucleo/tareas.service';
 
-/** Adaptación rápida (D51): un CV y una oferta -> carta, CV en PDF y huecos, sin guardar nada en el radar. */
+/** Adaptación rápida (D51): un CV y una oferta -> CV en PDF y huecos y, después, la carta (D68), sin guardar nada en el radar. */
 @Component({
   selector: 'app-rapido',
   imports: [FormsModule, RouterLink],
@@ -32,13 +32,17 @@ export class RapidoPage implements OnInit {
   protected copiada = signal(false);
   protected aviso = signal<string | null>(null);
   protected cancelando = signal(false);
+  /** El CV ya está y la carta se está escribiendo en su propia tarea (D68). */
+  protected escribiendo = signal(false);
 
-  private enCurso = computed(() => this.tareas.activas().find((x) => x.tarea?.tipo === 'adaptar_rapido'));
+  /** La tarea de esta adaptación (la del CV y luego la de la carta): no la de otra que siga de una visita anterior. */
+  private tareaId = signal<number | null>(null);
+  private enCurso = computed(() => this.tareas.activas().find((x) => x.id === this.tareaId()));
   protected fase = computed(() => {
     const t = this.enCurso()?.tarea;
     return t ? `${t.mensajes.at(-1) ?? $localize`Empezando…`} (${t.progreso} %)` : null;
   });
-  /** Se puede cancelar en cuanto se conoce el id de la tarea (tras el primer sondeo). */
+  /** Se puede cancelar en cuanto el sondeo ve la tarea. */
   protected puedeCancelar = computed(() => this.ocupado() && !!this.enCurso() && !this.cancelando());
   protected listo = computed(
     () =>
@@ -72,13 +76,26 @@ export class RapidoPage implements OnInit {
     this.copiada.set(false);
     this.aviso.set(null);
     try {
-      const t = await this.tareas.seguir($localize`Adaptación rápida`, this.api.invoke(adaptarRapido, { body }), 1200);
-      this.resultado.set(t.resultado as unknown as ResultadoRapido);
+      const lanzada = await this.api.invoke(adaptarRapido, { body });
+      this.tareaId.set(lanzada.tarea_id);
+      const t = await this.tareas.seguir($localize`Adaptación rápida`, Promise.resolve(lanzada), 1200);
+      const r = t.resultado as unknown as ResultadoRapido;
+      this.resultado.set(r);
+      if (r.tarea_carta != null) {
+        this.escribiendo.set(true);
+        this.tareaId.set(r.tarea_carta);
+        const c = await this.tareas.seguir($localize`Escribir la carta`, Promise.resolve({ tarea_id: r.tarea_carta }), 1200);
+        const carta = c.resultado as unknown as ResultadoCarta;
+        this.resultado.set({ ...r, carta: carta.carta, avisos: [...new Set([...r.avisos, ...carta.avisos])] });
+      }
     } catch (e) {
+      // si falla o se cancela la carta, el CV ya hecho sigue a la vista
       if (e instanceof TareaCancelada) this.aviso.set($localize`Adaptación cancelada.`);
       else this.error.set(mensajeError(e));
     } finally {
       this.ocupado.set(false);
+      this.tareaId.set(null);
+      this.escribiendo.set(false);
       this.cancelando.set(false);
     }
   }

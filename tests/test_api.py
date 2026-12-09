@@ -1,4 +1,5 @@
 """API con TestClient: base temporal, modelo y Adzuna simulados."""
+import threading
 import time
 
 import pytest
@@ -82,11 +83,16 @@ def test_anadir_preparar_editar_y_enviar(cliente, monkeypatch):
     enviados = []
     monkeypatch.setattr(acciones, "send_mail", lambda o: enviados.append(o))
 
+    carta_puede = threading.Event()  # la carta espera a que el test vea el CV solo
+
     def modelo(system, user, **kw):
         if system is pipeline.SYSTEM_SCORE:
             return {"ofertas": [{"empresa": "Acme", "puesto": "Backend Junior", "url": "", "puntuacion": 80,
                                  "email_contacto": "rrhh@acme.test"}]}
-        return {"carta": "Carta del modelo", "perfil_cierre": "Cierre.", "competencias_destacadas": [], "huecos": []}
+        if system is pipeline.SYSTEM_CARTA:
+            carta_puede.wait(5)
+            return {"carta": "Carta del modelo", "idioma": "es"}
+        return {"perfil_cierre": "Cierre.", "competencias_destacadas": [], "huecos": []}
     monkeypatch.setattr(pipeline, "claude_json", modelo)
 
     assert cliente.post("/api/ofertas", json={}).status_code == 422
@@ -95,7 +101,14 @@ def test_anadir_preparar_editar_y_enviar(cliente, monkeypatch):
     [o] = cliente.get("/api/ofertas", params={"estado": "apta"}).json()["elementos"]
     assert o["fuente"] == "manual"
 
-    assert _esperar(cliente, cliente.post(f"/api/ofertas/{o['id']}/preparar").json()["tarea_id"])["estado"] == "hecha"
+    # D68: la tarea de Preparar deja el CV listo (aún sin carta) y lanza la de la carta, que deja el borrador
+    t = _esperar(cliente, cliente.post(f"/api/ofertas/{o['id']}/preparar").json()["tarea_id"])
+    assert t["estado"] == "hecha", t
+    d = cliente.get(f"/api/ofertas/{o['id']}").json()
+    assert d["estado"] == "apta" and d["tiene_borrador"]
+    assert cliente.get(f"/api/ofertas/{o['id']}/cv.pdf").status_code == 200  # el CV ya se puede ver
+    carta_puede.set()
+    assert _esperar(cliente, t["resultado"]["tarea_carta"])["estado"] == "hecha"
     d = cliente.get(f"/api/ofertas/{o['id']}").json()
     assert d["estado"] == "pendiente" and d["tiene_borrador"] and d["carta"] == "Carta del modelo"
     pdf = cliente.get(f"/api/ofertas/{o['id']}/cv.pdf")
@@ -169,3 +182,54 @@ def test_vista_activas_y_operation_ids(cliente):
     assert cliente.get("/api/ofertas", params={"activas": True}).json()["total"] == 1
     ids = {op["operationId"] for ruta in cliente.get("/openapi.json").json()["paths"].values() for op in ruta.values()}
     assert {"listar_ofertas", "ver_oferta", "enviar"} <= ids
+
+
+def test_para_enviar_y_completar_con_aviso(cliente, monkeypatch):
+    """D69: `borrador=true` da las ofertas con CV preparado sin enviar ni descartar, sean del encaje que sean; completar
+    una oferta que el modelo puntúa bajo deja el aviso en el resultado y no la descarta."""
+    storage.record_offer("pendiente", {"empresa": "A", "puesto": "Lista", "url": "https://x.test/a",
+                                       "pdf": "x.pdf", "puntuacion": 10})
+    storage.record_offer("apta", {"empresa": "B", "puesto": "Sin carta aún", "url": "https://x.test/b", "pdf": "y.pdf"})
+    storage.record_offer("enviada", {"empresa": "C", "puesto": "Enviada", "url": "https://x.test/c", "pdf": "z.pdf"})
+    storage.record_offer("apta", {"empresa": "D", "puesto": "Sin CV", "url": "https://x.test/d"})
+    storage.record_offer("falta descripción", {"empresa": "E", "puesto": "Backend", "url": "https://x.test/e"})
+    r = cliente.get("/api/ofertas", params={"borrador": True}).json()
+    assert sorted(o["puesto"] for o in r["elementos"]) == ["Lista", "Sin carta aún"]
+
+    monkeypatch.setattr(pipeline, "claude_json", lambda system, user, **kw: {"ofertas": [
+        {"empresa": "E", "puesto": "Backend", "url": "", "puntuacion": 25}]})
+    [e] = [o for o in cliente.get("/api/ofertas").json()["elementos"] if o["empresa"] == "E"]
+    t = _esperar(cliente, cliente.post(f"/api/ofertas/{e['id']}/descripcion", json={"texto": DESC}).json()["tarea_id"])
+    assert t["estado"] == "hecha" and t["resultado"]["tarea_carta"] is None and "habría descartado" in t["resultado"]["aviso"]
+    d = cliente.get(f"/api/ofertas/{e['id']}").json()
+    assert d["estado"] == "apta"
+
+    assert cliente.post(f"/api/ofertas/{e['id']}/estado", json={"accion": "descartar"}).json()["estado"] == "descartada por mí"
+    assert cliente.post(f"/api/ofertas/{e['id']}/estado", json={"accion": "recuperar"}).json()["estado"] == "apta"
+
+
+def test_no_se_prepara_dos_veces_a_la_vez(cliente, monkeypatch):
+    """Dos preparaciones de la misma oferta a la vez mezclarían el CV de una con la carta de la otra: la segunda, 400
+    hasta que acaba la carta de la primera."""
+    seguir = threading.Event()
+
+    def modelo(system, user, **kw):
+        seguir.wait(5)
+        return {"carta": "Carta", "idioma": "es"} if system is pipeline.SYSTEM_CARTA else {"perfil_cierre": "Cierre."}
+
+    monkeypatch.setattr(pipeline, "claude_json", modelo)
+    monkeypatch.setattr(pipeline, "render_cv", lambda pdf, *a, **k: pdf.write_bytes(b"%PDF"))
+    storage.record_offer("apta", {"empresa": "Acme", "puesto": "Backend", "url": "https://x.test/a", "info": "alta",
+                                  "descripcion": DESC})
+    [o] = cliente.get("/api/ofertas").json()["elementos"]
+    t1 = cliente.post(f"/api/ofertas/{o['id']}/preparar").json()["tarea_id"]
+    for _ in range(100):  # hasta que la primera ha reservado la oferta
+        if pipeline.preparando(o["huella"]):
+            break
+        time.sleep(0.01)
+    assert cliente.post(f"/api/ofertas/{o['id']}/preparar").status_code == 400
+    seguir.set()
+    t = _esperar(cliente, t1)
+    assert _esperar(cliente, t["resultado"]["tarea_carta"])["estado"] == "hecha"
+    assert not pipeline.preparando(o["huella"])
+    assert cliente.post(f"/api/ofertas/{o['id']}/preparar").status_code == 202

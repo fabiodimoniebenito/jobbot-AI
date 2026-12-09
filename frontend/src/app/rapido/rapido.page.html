@@ -83,7 +83,7 @@
           <a class="boton-principal" [href]="'/api/adaptar-rapido/' + r.id + '/cv.pdf'" target="_blank" rel="noopener" i18n>
             Descargar el CV en PDF
           </a>
-          <button type="button" class="boton" (click)="copiar(r.carta)">
+          <button type="button" class="boton" (click)="copiar(r.carta ?? '')" [disabled]="!r.carta">
             @if (copiada()) {
               <ng-container i18n>Carta copiada</ng-container>
             } @else {
@@ -125,7 +125,13 @@
 
         <section>
           <h3 class="mb-1 font-medium" i18n>Carta</h3>
-          <p class="whitespace-pre-line leading-relaxed">{{ r.carta }}</p>
+          @if (r.carta) {
+            <p class="whitespace-pre-line leading-relaxed">{{ r.carta }}</p>
+          } @else if (escribiendo()) {
+            <p class="text-grafito" role="status" i18n>Escribiendo la carta… el CV ya se puede descargar.</p>
+          } @else {
+            <p class="text-grafito" i18n>Sin carta: no se pudo escribir.</p>
+          }
         </section>
       </div>
     } @else {

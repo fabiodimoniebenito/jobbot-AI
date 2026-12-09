@@ -12,6 +12,11 @@ import { Ubicaciones } from '../../models/ubicaciones';
 export interface ContarUbicaciones$Params {
   estado?: (string | null);
   activas?: boolean;
+
+/**
+ * solo las que tienen CV preparado y siguen abiertas
+ */
+  borrador?: boolean;
   q?: (string | null);
 
 /**
@@ -38,6 +43,7 @@ export function contarUbicaciones(http: HttpClient, rootUrl: string, params?: Co
   if (params) {
     rb.query('estado', params.estado, {});
     rb.query('activas', params.activas, {});
+    rb.query('borrador', params.borrador, {});
     rb.query('q', params.q, {});
     rb.query('encaje', params.encaje, {});
     rb.query('min_encaje', params.min_encaje, {});

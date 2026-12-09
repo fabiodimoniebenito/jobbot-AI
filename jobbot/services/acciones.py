@@ -10,9 +10,12 @@ def ruta_carta(o: dict) -> Path | None:
 
 
 def carta_actual(o: dict) -> str:
-    """carta.txt manda: si el usuario la retocó a mano, esa es la que se envía."""
+    """carta.txt manda: si el usuario la retocó a mano, esa es la que se envía. Con PDF, solo vale la de su carpeta:
+    al rehacer el CV se borra la anterior y hasta que se escribe la nueva no hay carta (D68)."""
     f = ruta_carta(o)
-    return f.read_text(encoding="utf-8").strip() if f and f.exists() else (o.get("carta") or "")
+    if f:
+        return f.read_text(encoding="utf-8").strip() if f.exists() else ""
+    return o.get("carta") or ""
 
 
 def _abierta(prefijo: str) -> dict:
@@ -40,6 +43,22 @@ def descartar(prefijo: str) -> dict:
     return o
 
 
+def recuperar(prefijo: str) -> dict:
+    """Devuelve una oferta descartada a la lista (D69): `apta` si ya tiene descripción, `nueva` si es del radar y no
+    se ha analizado, y si no `falta descripción`. No llama al modelo."""
+    o = buscar(prefijo)
+    if not o["estado"].startswith("descartada"):
+        raise ValueError(f'"{o["puesto"]} @ {o["empresa"]}" no está descartada.')
+    if o.get("info") == "alta" and o.get("descripcion") and o.get("empresa"):
+        estado = "apta"
+    elif o.get("fuente") not in (None, "gmail", "manual") and not o.get("analizada"):
+        estado = "nueva"
+    else:
+        estado = "falta descripción"
+    log(estado, o, "recuperada")
+    return {**o, "estado": estado}
+
+
 def enviada_a_mano(prefijo: str) -> dict:
     o = _abierta(prefijo)
     log("enviada a mano", o)
@@ -56,6 +75,8 @@ def enviar(prefijo: str, confirmar: bool = False) -> dict:
     if confirmar is not True:
         raise ValueError(f'Falta la confirmación explícita para enviar a {o["email_contacto"]}.')
     o["carta"] = carta_actual(o)
+    if not o["carta"]:
+        raise ValueError("Este borrador aún no tiene carta: espera a que se escriba o vuelve a prepararlo.")
     send_mail(o)
     log("enviada", o)
     return o

@@ -120,7 +120,9 @@ def test_preparar_con_cv_elegido(cliente, modelo, tmp_path):
 
     cliente.post(f"/api/cvs/{cv_id}/confirmar")
     r = cliente.post(f"/api/ofertas/{ident}/preparar", json={"cv_id": cv_id})
-    assert _esperar(cliente, r.json()["tarea_id"])["estado"] == "hecha"
+    t = _esperar(cliente, r.json()["tarea_id"])
+    assert t["estado"] == "hecha"
+    assert _esperar(cliente, t["resultado"]["tarea_carta"])["estado"] == "hecha"  # la carta va en otra tarea (D68)
     assert "Ana Pérez" in modelo[0] and "Java" not in json.dumps(cvs.obtener(cv_id)["datos"])
     o = cliente.get(f"/api/ofertas/{ident}").json()
     assert o["estado"] == "pendiente" and o["cv_id"] == cv_id
@@ -131,7 +133,9 @@ def test_preparar_con_cv_elegido(cliente, modelo, tmp_path):
 def test_preparar_sin_cv_usa_el_predeterminado(cliente, modelo):
     ident = _oferta_apta()
     r = cliente.post(f"/api/ofertas/{ident}/preparar")  # sin cuerpo
-    assert _esperar(cliente, r.json()["tarea_id"])["estado"] == "hecha"
+    t = _esperar(cliente, r.json()["tarea_id"])
+    assert t["estado"] == "hecha"
+    assert _esperar(cliente, t["resultado"]["tarea_carta"])["estado"] == "hecha"
     assert cliente.get(f"/api/ofertas/{ident}").json()["cv_id"] == cvs.maestro_id()
 
 

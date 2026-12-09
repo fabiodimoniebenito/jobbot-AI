@@ -22,7 +22,7 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 - **Nunca enviar correos ni ejecutar `review`/`send_mail` por iniciativa propia.** `review` es interactivo y envía en
   su opción `[s]`. Ejecutar `scan` y `add` sí es seguro, pero llama a la API (cuesta dinero) y `scan` marca correos
   como leídos tras procesarlos.
-- **El CV no puede mentir.** Todo hecho del CV sale de `cv_base.json`. `SYSTEM_TAILOR` obliga a usar solo esos hechos,
+- **El CV no puede mentir.** Todo hecho del CV sale de `cv_base.json`. `SYSTEM_CV` y `SYSTEM_CARTA` obligan a usar solo esos hechos,
   `valid_skills()`/`valid_adjacent()` filtran lo que el modelo destaca, y las entradas con `VERIFICAR`/`COMPLETAR` se
   ignoran. No añadir tecnologías al CV que el usuario no haya confirmado en `competencias_adyacentes`.
 - **No tocar `.env`** ni imprimir su contenido (clave de Anthropic y contraseña de aplicación de Gmail). `.env.example`
@@ -49,7 +49,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `ciudad_de_areas`, `pais_de`, `modalidad`, `ubicar`: ciudad, país y presencial/híbrido/remoto; alias en `ALIAS`, D54),
   `links.py` (`job_id`, `extract_job_links`,
   `extract_job_cards`), `text.py` (`html_to_text`, `slug`, `huella`).
-- `llm/`: `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_TAILOR`), `client.py`
+- `llm/`: `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_CV` y `SYSTEM_CARTA`, D68), `client.py`
   (`claude_json()` sobre `_llm_text()`, que elige Anthropic u Ollama) y `cola.py` (`turno()`: una llamada a Ollama a la
   vez, también entre la web y la CLI, con cerrojo en `data/ollama.lock`; quien espera lo dice por `cola.aviso`, que
   `services.tareas.lanzar` apunta al `informar` de la tarea, y puede cancelarse; D66).
@@ -70,7 +70,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - `services/`: `pipeline.py` (`process_text`, `procesar_oferta`, `preparar`, `completar`), `cvs.py`
   (`importar`, `importar_archivo`, `convertir`: el modelo convierte, el usuario confirma), `rapido.py` (`adaptar`: CV + oferta
   sin guardar nada, D51), `acciones.py`
-  (`guardar_carta`, `descartar`, `enviada_a_mano`, `enviar(confirmar=True)`: las usan `review` y la web), `review.py`
+  (`guardar_carta`, `descartar`, `recuperar` (D69), `enviada_a_mano`, `enviar(confirmar=True)`: las usan `review` y la web), `review.py`
   (consola), `tareas.py` (`lanzar`: función larga en un hilo con progreso en la base) y `radar.py`
   (`ejecutar_busqueda`, `ejecutar_activas`, `ubicar`). `pipeline.analizar()` puntúa con el modelo una oferta guardada.
   `ajustes.py` (`listar`, `cambiar`, `probar`: modelo, Adzuna, Jooble; el del modelo no gasta, `llm.client.probar`) y
@@ -86,7 +86,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   o inglés, guardado en el navegador; cambiarlo recarga), `ofertas/` (Ofertas en `/ofertas`, la vista principal: lista
   de 50 en 50 con "Cargar más"; `/` redirige ahí; `filtros.ts` pasa los filtros de la URL a la API y vuelta y
   `filtros.service.ts` es lo único que escribe la URL; la lista y el mapa los comparten, D53, D54), `radar/` (`mapa.page` en `/mapa`, que pide
-  `/api/ofertas/puntos`; `mapa.component`, lo único que carga Leaflet y su `leaflet.css`, D57; un grupo en un solo punto abre una lista, D67; `ficha.component`), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
+  `/api/ofertas/puntos`; `mapa.component`, lo único que carga Leaflet y su `leaflet.css`, D57; un grupo en un solo punto abre una lista, D67; `ficha.component`), `enviar/` (Para enviar en `/enviar`: `GET /api/ofertas?borrador=true`, con CV preparado y sin enviar ni descartar, sin los filtros de la lista, D69), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
   `busquedas/` (`/herramientas/busquedas`), `empresas/` (`/herramientas/empresas`, D61), `rapido/` (`/herramientas/rapido`, adaptación rápida) y `ajustes/`
   (`/herramientas/ajustes`, D62; tras guardar, `ConfigService.recargar()`) `gmail/` (`/herramientas/gmail`: probar y
   leer alertas) y `primeros-pasos/` (`/primeros-pasos` y el aviso de Ofertas mientras falte el modelo o el CV; los
@@ -96,9 +96,14 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
 - `cli.py`: argparse. `jobbot.py` en la raíz es solo un wrapper.
-- **Prompts**: `SYSTEM_SCORE` puntúa; `SYSTEM_TAILOR` devuelve perfil, competencias y carta (vale para cualquier CV:
-  nombre e idioma salen del CV); `SYSTEM_IMPORT` pasa un CV subido a JSON. `pipeline.generar()` hace carta + PDF.
-- **Modelos**: `SCORE_MODEL` (Haiku por defecto) puntúa; `MODEL`/`CLAUDE_MODEL` (Sonnet) hace carta y CV. Con
+- **Prompts**: `SYSTEM_SCORE` puntúa; `SYSTEM_CV` devuelve perfil, competencias y huecos, y `SYSTEM_CARTA` la carta
+  (valen para cualquier CV: nombre e idioma salen del CV); `SYSTEM_IMPORT` pasa un CV subido a JSON. Dos llamadas (D68):
+  `pipeline.adaptar_cv()` (PDF, con `SCORE_MODEL`) y `escribir_carta()` (`carta.txt`, con `CLAUDE_MODEL`), con el mismo
+  mensaje (`_mensaje`: CV y luego oferta, para la caché de Ollama); `generar()` hace las dos seguidas (la CLI). En la web,
+  `preparar_en_segundo_plano` deja el CV en la oferta (un `pendiente` vuelve a `apta`; borra el `carta.txt` viejo) y lanza la tarea `carta`
+  (`preparar_carta`, que la deja `pendiente`); su resultado trae `tarea_carta`. Igual `rapido.adaptar` (`carta_rapida`).
+  Ollama: `keep_alive` = `OLLAMA_KEEP_ALIVE` (30m) en cada llamada.
+- **Modelos**: `SCORE_MODEL` (Haiku por defecto) puntúa y adapta el CV; `MODEL`/`CLAUDE_MODEL` (Sonnet) escribe la carta (D68). Con
   `LLM_PROVIDER=ollama` son modelos de Ollama. `claude_json()` extrae el JSON con una regex y falla si se corta por tokens.
 - **Pipeline**: `process_text(texto, fuente, tarjetas)`. Con tarjetas (alerta de LinkedIn): por tarjeta, dedup por
   número de oferta y prefiltro por título (`titulo_excluido`) **antes** de llamar al modelo → puntúa solo esa tarjeta → enlace = el de la tarjeta → aviso si la empresa
@@ -109,7 +114,10 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   PDF/carta → oferta `pendiente` (con carta, huecos y adaptación del CV). El modelo de redacción ve la descripción
   recortada a `MAX_DESC_CARTA` y el CV sin datos de contacto (`cv_for_tailor`). Cada oferta se guarda al
   terminarla; si falla a medias, se reintenta. `completar()` repuntúa una oferta guardada con la descripción pegada,
-  conservando su huella, empresa, puesto y enlace.
+  conservando su huella, empresa, puesto y enlace; como la eligió el usuario (`procesar_oferta(elegida=True)`), el
+  filtro duro y el umbral no la descartan: queda `apta` con el aviso y sin preparar (D69). En la web,
+  `completar_en_segundo_plano` prepara como Preparar si no hay aviso. `preparar` conserva la puntuación que hubiera
+  (una del radar sin analizar sigue sin ella: un 0 la escondería tras el filtro de encaje).
 - **Filtro duro**: `hard_reject()` usa `seniority` y `anios_requeridos` que devuelve el modelo, y una regex sobre el
   título. `MAX_YEARS = 2`. No hay regex de respaldo para años (daba falsos positivos, p. ej. "50+ años" de la empresa).
 - **Tarjetas y enlaces**: `extract_job_cards()` corta el HTML del correo desde el primer enlace de cada oferta hasta el de la

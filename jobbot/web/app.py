@@ -136,7 +136,9 @@ def salud():
 
 # --- ofertas ------------------------------------------------------------------------------------------------------
 
-def _filtros(estado: str | None = None, activas: bool = False, q: str | None = Query(None, max_length=200),
+def _filtros(estado: str | None = None, activas: bool = False,
+             borrador: bool = Query(False, description="solo las que tienen CV preparado y siguen abiertas"),
+             q: str | None = Query(None, max_length=200),
              encaje: list[Literal["alto", "medio", "bajo"]] = Query([], description="alto ≥ 70, medio 40-69, bajo < 40"),
              min_encaje: int | None = Query(None, ge=0, le=100), fuente: str | None = None,
              busqueda_id: int | None = None, ciudad: list[str] = Query([]),
@@ -144,7 +146,7 @@ def _filtros(estado: str | None = None, activas: bool = False, q: str | None = Q
              remoto: bool | None = Query(None, description="true: suma las remotas a las ciudades; false: las quita"),
              hibrido: bool = False, en_mapa: bool | None = None) -> storage.Filtros:
     """Los filtros de la lista, comunes a las rutas de ofertas (D54)."""
-    return storage.Filtros(estado=estado, activas=activas, q=q, encaje=tuple(encaje), min_encaje=min_encaje,
+    return storage.Filtros(estado=estado, activas=activas, borrador=borrador, q=q, encaje=tuple(encaje), min_encaje=min_encaje,
                            fuente=fuente, busqueda_id=busqueda_id, ciudades=tuple(ciudad), paises=tuple(pais),
                            sin_ubicacion=sin_ubicacion, remoto=remoto, hibrido=hibrido, en_mapa=en_mapa)
 
@@ -223,17 +225,20 @@ def completar_oferta(ident: str, datos: e.OfertaNueva):
         texto = fetch_page(datos.url) or ""
         if not texto:
             raise ValueError("No pude leer esa web: pega el texto de la oferta.")
-    return {"tarea_id": lanzar("completar", _y_ubicar(lambda h, t, informar: pipeline.completar(h, t)), o["huella"],
-                               texto)}
+    # como Preparar: termina con `ResultadoPreparar` (la carta en otra tarea, o el aviso si el filtro la descartaría)
+    return {"tarea_id": lanzar("completar", _y_ubicar(pipeline.completar_en_segundo_plano), o["huella"], texto)}
 
 
 @api.post("/ofertas/{ident}/preparar", response_model=e.TareaLanzada, status_code=202)
 def preparar_oferta(ident: str, datos: e.Preparacion | None = None):
-    """Carta y CV con el CV elegido (`cv_id`, confirmado) o el predeterminado."""
+    """CV y carta con el CV elegido (`cv_id`, confirmado) o el predeterminado. La tarea adapta el CV y termina con
+    `ResultadoPreparar`: la carta sigue en otra tarea (D68)."""
     o = storage.buscar(ident)
     cv_id = datos.cv_id if datos else None
     cvs.para_preparar(cv_id)  # 404/400 antes de lanzar la tarea
-    return _tarea("preparar", pipeline.preparar, o["huella"], cv_id)
+    if pipeline.preparando(o["huella"]):
+        raise ValueError("Esta oferta ya se está preparando: espera a que termine.")
+    return {"tarea_id": lanzar("preparar", pipeline.preparar_en_segundo_plano, o["huella"], cv_id)}
 
 
 @api.put("/ofertas/{ident}/carta", response_model=e.OfertaDetalle)
@@ -243,7 +248,9 @@ def guardar_carta(ident: str, datos: e.Carta):
 
 @api.post("/ofertas/{ident}/estado", response_model=e.OfertaDetalle)
 def cambiar_estado(ident: str, datos: e.CambioEstado):
-    o = acciones.descartar(ident) if datos.accion == "descartar" else acciones.enviada_a_mano(ident)
+    accion = {"descartar": acciones.descartar, "recuperar": acciones.recuperar,
+              "enviada_a_mano": acciones.enviada_a_mano}[datos.accion]
+    o = accion(ident)
     return _detalle(storage.buscar(o["huella"]))
 
 
@@ -460,8 +467,9 @@ def probar_ajuste(servicio: Literal["modelo", "adzuna", "jooble"]):
 
 @api.post("/adaptar-rapido", response_model=e.TareaLanzada, status_code=202)
 def adaptar_rapido(datos: e.AdaptacionRapida):
-    """CV + oferta -> carta, CV en PDF y huecos, sin guardar la oferta ni el CV. El resultado de la tarea tiene la forma
-    de `ResultadoRapido`; el PDF se descarga en /api/adaptar-rapido/{id}/cv.pdf."""
+    """CV + oferta -> CV en PDF y huecos, y luego la carta, sin guardar la oferta ni el CV. El resultado de la tarea tiene
+    la forma de `ResultadoRapido`, con la carta en otra tarea (`tarea_carta`); el PDF se descarga en
+    /api/adaptar-rapido/{id}/cv.pdf."""
     if datos.cv_id is not None:
         cvs.para_preparar(datos.cv_id)  # 404/400 antes de lanzar la tarea
     return {"tarea_id": lanzar("adaptar_rapido", rapido.adaptar, **datos.model_dump())}

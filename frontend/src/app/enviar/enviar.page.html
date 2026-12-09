@@ -1,0 +1,57 @@
+<div class="relative flex h-full flex-col overflow-y-auto md:flex-row md:overflow-hidden">
+  <section class="min-w-0 flex-1 md:overflow-y-auto" aria-labelledby="enviar-titulo" [attr.aria-busy]="cargando()">
+    <header class="space-y-1 px-4 pb-2 pt-4">
+      <h1 id="enviar-titulo" class="text-lg font-semibold" i18n>Para enviar</h1>
+      <p class="text-sm text-grafito" i18n>
+        Las ofertas con el CV preparado que aún no has enviado ni descartado. Revisa el CV y la carta y envíalas desde su ficha.
+      </p>
+    </header>
+    @if (total() > ofertas().length) {
+      <p class="mx-4 rounded-md bg-ocre-claro px-3 py-2 text-sm text-ocre" role="status" i18n>
+        Hay {{ total() }} preparadas: aquí salen las {{ ofertas().length }} más recientes. Envía o descarta las que ya no quieras.
+      </p>
+    }
+    @if (error()) {
+      <p class="mx-4 rounded-md border border-peligro/30 px-3 py-2 text-sm text-peligro" role="alert">{{ error() }}</p>
+    }
+    <ul>
+      @for (o of ofertas(); track o.huella) {
+        <li class="border-b border-linea/60" [class.bg-papel]="abierta() === o.id">
+          <button type="button" (click)="abierta.set(o.id)"
+                  class="grid w-full grid-cols-[2.5rem_1fr] gap-3 px-4 py-3 text-left hover:bg-papel"
+                  [attr.aria-current]="abierta() === o.id ? 'true' : null">
+            <span class="text-lg font-semibold leading-6" [style.color]="color(nota(o))">{{ nota(o) ?? '–' }}</span>
+            <span class="min-w-0">
+              <span class="flex items-baseline gap-2">
+                <span class="truncate text-sm font-medium">{{ o.puesto }}</span>
+                @if (fecha(o.publicada || o.fecha); as f) {
+                  <span class="ml-auto shrink-0 text-xs text-grafito">{{ f }}</span>
+                }
+              </span>
+              <span class="block truncate text-xs text-grafito">{{ o.empresa || sinEmpresa }} · {{ lugar(o) }}</span>
+              @if (o.estado === 'pendiente') {
+                <span class="mt-1 block text-xs text-e2" i18n>CV y carta listos: revisar y enviar</span>
+              } @else {
+                <span class="mt-1 block text-xs text-ocre" i18n>CV listo, falta la carta</span>
+              }
+            </span>
+          </button>
+        </li>
+      } @empty {
+        <li class="px-4 py-8 text-sm text-grafito">
+          @if (cargando()) {
+            <ng-container i18n>Cargando…</ng-container>
+          } @else {
+            <ng-container i18n>No tienes ninguna oferta preparada. Abre una en <a routerLink="/ofertas" class="text-e3 underline">Ofertas</a>
+            y pulsa «Preparar CV y carta».</ng-container>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+
+  @if (abierta()) {
+    <app-ficha class="fixed inset-0 z-[600] md:absolute md:inset-y-0 md:left-auto md:right-0 md:w-[30rem] xl:static xl:z-auto xl:shrink-0"
+               [id]="abierta()!" (cerrar)="abierta.set(null)" (cambio)="cargar()" />
+  }
+</div>
