@@ -94,8 +94,25 @@
         @if (avisoTarea(); as aviso) {
           <p class="text-xs text-grafito" role="status">{{ aviso }}</p>
         }
-      } @else if (o.url) {
-        <a class="boton" [href]="o.url" target="_blank" rel="noopener" i18n>Abrir la oferta</a>
+      } @else {
+        <div class="flex flex-wrap gap-2">
+          @if (o.estado.startsWith('descartada')) {
+            <!-- D69: lo descartado no se pierde; vuelve a la lista sin llamar al modelo -->
+            <button type="button" class="boton-principal" (click)="recuperar()" [disabled]="!!ocupado()" i18n>
+              Recuperar la oferta
+            </button>
+          }
+          @if (o.url) {
+            <a class="boton" [href]="o.url" target="_blank" rel="noopener" i18n>Abrir la oferta</a>
+          }
+        </div>
+      }
+      <!-- el aviso en sí sale en «Revisa antes de enviar»; aquí, qué ha pasado y qué hacer -->
+      @if (avisoFiltro() && o.estado === 'apta') {
+        <p class="rounded-md bg-ocre-claro px-3 py-2 text-ocre" role="status" i18n>
+          El filtro la habría descartado: se ha guardado con su descripción y no se ha preparado. Si te interesa, pulsa
+          «Preparar CV y carta».
+        </p>
       }
 
       @if (confirmarEnvio()) {
@@ -178,9 +195,21 @@
               Ver el CV en PDF
             </a>
           </div>
+          @if (!cerrada()) {
+            <p class="text-xs text-grafito" i18n>
+              La tienes en <a routerLink="/enviar" class="text-e3 underline">Para enviar</a>, con todas las que tienen el CV preparado.
+            </p>
+          }
+          @if (escribiendo()) {
+            <p class="rounded-md bg-papel px-3 py-2 text-sm" role="status" i18n>
+              Escribiendo la carta… el CV ya se puede ver.
+            </p>
+          } @else if (!o.carta && o.estado !== 'pendiente') {
+            <p class="text-sm text-grafito" i18n>Falta la carta: vuelve a pulsar «Preparar CV y carta».</p>
+          }
           <label class="sr-only" for="carta" i18n>Carta de presentación</label>
           <textarea id="carta" class="campo h-64 leading-relaxed" [ngModel]="carta()" (ngModelChange)="carta.set($event)"
-                    [readonly]="cerrada()"></textarea>
+                    [readonly]="cerrada() || escribiendo()"></textarea>
           @if (cartaCambiada()) {
             <div class="flex gap-2">
               <button type="button" class="boton-principal" (click)="guardar()" [disabled]="!!ocupado()" i18n>Guardar carta</button>

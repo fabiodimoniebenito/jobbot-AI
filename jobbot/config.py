@@ -17,6 +17,9 @@ MASTER_CV = Path(os.getenv("MASTER_CV", BASE / "CV_Fabio_Dimonie_Junior_Backend.
 TESSERACT_CMD = os.getenv("TESSERACT_CMD", "")
 OCR_IDIOMAS = os.getenv("OCR_IDIOMAS", "spa+eng")
 OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "6144"))  # cabe la carta con la descripción recortada; menos = más rápido
+# cuánto sigue Ollama con el modelo en memoria tras usarlo (D68): evita recargarlo y reaprovecha la parte fija del
+# prompt (instrucciones + CV) entre una oferta y otra. Ocupa la RAM del modelo mientras tanto.
+OLLAMA_KEEP_ALIVE = os.getenv("OLLAMA_KEEP_ALIVE", "30m")
 MAX_DESC_CARTA = int(os.getenv("MAX_DESC_CARTA", "3500"))  # caracteres de la oferta que ve el modelo de redacción
 # Puestos que se descartan por el título sin llamar al modelo (raíces; coma para separar). Ver DECISIONES.md
 _EXCLUIR = ("camarer, cociner, ayudante de cocina, dependient, cajer, reponedor, mozo, limpieza, repartidor, conductor, "

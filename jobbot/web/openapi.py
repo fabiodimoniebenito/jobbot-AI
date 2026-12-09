@@ -10,7 +10,7 @@ from jobbot.web import esquemas as e
 from jobbot.web.app import app
 
 # Resultados de tareas: ninguna ruta los devuelve directamente (van en Tarea.resultado), pero la interfaz necesita su tipo
-RESULTADOS_DE_TAREAS = [e.ResultadoRapido, e.ResultadoGmail]
+RESULTADOS_DE_TAREAS = [e.ResultadoRapido, e.ResultadoCarta, e.ResultadoPreparar, e.ResultadoGmail]
 
 
 def esquema() -> dict:

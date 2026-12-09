@@ -119,3 +119,104 @@ def test_interfaz_en_ingles_y_vuelta(servidor, pagina):
     expect(pagina).to_have_title("Ofertas · jobbot")
     expect(pagina.get_by_role("button", name=re.compile(r"^Suiza"))).to_be_visible()
     assert pagina.evaluate("localStorage.getItem('jobbot.idioma')") == "es"
+
+
+def test_ofertas_en_un_mismo_punto_salen_en_lista(servidor, pagina):
+    """D67: las ofertas se sitúan por ciudad y muchas comparten punto. El grupo abre una lista (no la espiral de
+    Leaflet), ordenada por encaje, que sigue abierta al elegir una y al recargar el mapa con la ficha abierta."""
+    expect = sync_api.expect
+    storage.guardar_lote([("nueva", {"empresa": f"Valencia {i}", "puesto": puesto, "url": f"https://x.test/v{i}",
+                                     "ubicacion": "Valencia", "encaje_rapido": encaje, "lat": 39.47, "lon": -0.376,
+                                     "fuente": "adzuna", "id_externo": f"v{i}"}, "")
+                          for i, (puesto, encaje) in enumerate([("Tester QA", 45), ("Backend Go", 91),
+                                                                ("Data Junior", 52)])])
+    pagina.goto(f"{servidor}/mapa?ciudad=Valencia")
+    grupo = pagina.locator(".grupo", has_text="3")
+    expect(grupo).to_be_visible()
+    grupo.click()
+
+    lista = pagina.get_by_role("region", name="Ofertas en este punto")
+    expect(lista.get_by_text("3 ofertas en este punto")).to_be_visible()
+    filas = lista.get_by_role("button", name=re.compile("Backend Go|Data Junior|Tester QA"))
+    expect(filas).to_have_text([re.compile("Backend Go"), re.compile("Data Junior"), re.compile("Tester QA")])
+    expect(pagina.locator(".punto:not(.mini)")).to_have_count(0)  # sin espiral
+
+    filas.nth(1).click()
+    expect(pagina.locator("#ficha-titulo")).to_have_text("Data Junior")
+    expect(filas.nth(1)).to_have_attribute("aria-current", "true")
+    filas.nth(0).click()  # la lista sigue ahí: se recorre sin volver a abrir el grupo
+    expect(pagina.locator("#ficha-titulo")).to_have_text("Backend Go")
+
+    lista.get_by_role("button", name="Cerrar la lista").click()
+    expect(lista).to_have_count(0)
+
+    # también con el teclado: Enter sobre el grupo abre la lista
+    pagina.locator(".leaflet-marker-icon", has=pagina.locator(".grupo")).focus()
+    pagina.keyboard.press("Enter")
+    expect(lista.get_by_text("3 ofertas en este punto")).to_be_visible()
+
+
+def test_preparar_ensena_el_cv_y_luego_la_carta(servidor, pagina, monkeypatch, tmp_path):
+    """D68: Preparar deja ver el CV en cuanto está; la carta llega después, en su propia tarea."""
+    from jobbot.services import pipeline
+
+    expect = sync_api.expect
+    carta_puede = threading.Event()
+
+    def modelo(system, user, **kw):
+        if system is pipeline.SYSTEM_CARTA:
+            carta_puede.wait(10)
+            return {"carta": "Carta escrita por el modelo.", "idioma": "es"}
+        return {"perfil_cierre": "Cierre.", "competencias_destacadas": [], "huecos": []}
+
+    monkeypatch.setattr(pipeline, "claude_json", modelo)
+    monkeypatch.setattr(pipeline, "render_cv", lambda pdf, *a, **k: pdf.write_bytes(b"%PDF"))
+    monkeypatch.setattr(pipeline, "OUT_DIR", tmp_path / "salidas")
+    storage.record_offer("apta", {"empresa": "Acme", "puesto": "Backend Junior", "url": "https://x.test/acme",
+                                  "info": "alta", "puntuacion": 80, "descripcion": "Buscamos backend junior. " * 20})
+    [o] = [x for x in storage.ofertas() if x["empresa"] == "Acme"]
+    pagina.goto(f"{servidor}/ofertas?oferta={o['huella'][:8]}")
+    expect(pagina.locator("#ficha-titulo")).to_have_text("Backend Junior")
+    pagina.get_by_role("button", name="Preparar CV y carta").click()
+
+    expect(pagina.get_by_text("Escribiendo la carta… el CV ya se puede ver.")).to_be_visible()
+    expect(pagina.get_by_role("link", name="Ver el CV en PDF")).to_be_visible()
+    carta_puede.set()
+    expect(pagina.locator("#carta")).to_have_value("Carta escrita por el modelo.")
+    expect(pagina.get_by_text("Escribiendo la carta… el CV ya se puede ver.")).to_have_count(0)
+
+
+def test_una_oferta_preparada_o_completada_no_se_pierde(servidor, pagina, monkeypatch, tmp_path):
+    """D69: pegar la descripción de una oferta que el modelo puntúa bajo ya no la descarta (antes desaparecía de la
+    lista y del mapa); una descartada se recupera; y lo preparado sale en «Para enviar», sea cual sea su encaje."""
+    from jobbot.services import pipeline
+
+    expect = sync_api.expect
+    monkeypatch.setattr(pipeline, "claude_json", lambda system, user, **kw: {"ofertas": [
+        {"empresa": "Acme", "puesto": "Backend Junior", "url": "", "puntuacion": 25}]})
+    storage.record_offer("falta descripción", {"empresa": "Acme", "puesto": "Backend Junior",
+                                               "url": "https://x.test/acme", "puntuacion": 70})
+    storage.record_offer("pendiente", {"empresa": "Lenta", "puesto": "Java Trainee", "url": "https://x.test/lenta",
+                                       "pdf": str(tmp_path / "cv.pdf"), "puntuacion": 20})
+    [o] = [x for x in storage.ofertas() if x["empresa"] == "Acme"]
+
+    pagina.goto(f"{servidor}/ofertas?oferta={o['huella'][:8]}")
+    pagina.get_by_label("Descripción de la oferta").fill(
+        "Buscamos backend junior con Java y Spring Boot. " + "Requisito de la oferta. " * 60)
+    pagina.get_by_role("button", name="Guardar y preparar").click()
+    expect(pagina.get_by_role("status").filter(has_text="El filtro la habría descartado")).to_be_visible()
+    expect(pagina.get_by_role("listitem").filter(has_text="puntuación <")).to_be_visible()  # el motivo, en los avisos
+    expect(pagina.get_by_role("button", name="Preparar CV y carta")).to_be_visible()  # sigue abierta, a elegir
+
+    pagina.get_by_role("button", name="Descartar").click()
+    pagina.get_by_role("button", name="Recuperar la oferta").click()
+    expect(pagina.get_by_role("button", name="Preparar CV y carta")).to_be_visible()
+
+    # Para enviar: la preparada con encaje bajo (que el filtro por defecto de Ofertas esconde) está ahí
+    pagina.get_by_role("link", name="Para enviar", exact=True).first.click()
+    expect(pagina).to_have_url(re.compile(r"/enviar$"))
+    lista = pagina.get_by_role("region", name="Para enviar")
+    expect(lista.get_by_text("Java Trainee")).to_be_visible()
+    expect(lista.get_by_text("Backend Junior")).to_have_count(0)  # sin CV preparado
+    lista.get_by_role("button", name=re.compile("Java Trainee")).click()
+    expect(pagina.locator("#ficha-titulo")).to_have_text("Java Trainee")

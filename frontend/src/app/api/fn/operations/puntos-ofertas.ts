@@ -17,6 +17,11 @@ export interface PuntosOfertas$Params {
   bbox?: (string | null);
   estado?: (string | null);
   activas?: boolean;
+
+/**
+ * solo las que tienen CV preparado y siguen abiertas
+ */
+  borrador?: boolean;
   q?: (string | null);
 
 /**
@@ -44,6 +49,7 @@ export function puntosOfertas(http: HttpClient, rootUrl: string, params?: Puntos
     rb.query('bbox', params.bbox, {});
     rb.query('estado', params.estado, {});
     rb.query('activas', params.activas, {});
+    rb.query('borrador', params.borrador, {});
     rb.query('q', params.q, {});
     rb.query('encaje', params.encaje, {});
     rb.query('min_encaje', params.min_encaje, {});

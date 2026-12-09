@@ -1,5 +1,6 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Api } from '../api/api';
 import {
   analizarOferta,
@@ -11,12 +12,12 @@ import {
   prepararOferta,
   verOferta,
 } from '../api/functions';
-import { CvResumen, OfertaDetalle, TareaLanzada } from '../api/models';
+import { CvResumen, OfertaDetalle, ResultadoPreparar, TareaLanzada } from '../api/models';
 import { colorEncaje, fechaLarga, lugarOferta, nombreEstado, nota, salario } from '../nucleo/encaje';
 import { TareasService, mensajeError } from '../nucleo/tareas.service';
 
 /** Ficha de una oferta: por qué encaja, qué falta y qué se puede hacer con ella. */
-type Accion = 'analizar' | 'preparar' | 'completar' | 'guardar' | 'descartar' | 'a_mano' | 'enviar';
+type Accion = 'analizar' | 'preparar' | 'completar' | 'guardar' | 'descartar' | 'recuperar' | 'a_mano' | 'enviar';
 
 /** Nombre de cada acción en la cabecera mientras dura (`TareasService`). */
 const TITULOS: Record<Accion, string> = {
@@ -25,13 +26,14 @@ const TITULOS: Record<Accion, string> = {
   completar: $localize`Preparando con la descripción`,
   guardar: $localize`Guardando carta`,
   descartar: $localize`Descartando`,
+  recuperar: $localize`Recuperando`,
   a_mano: $localize`Marcando como enviada`,
   enviar: $localize`Enviando`,
 };
 
 @Component({
   selector: 'app-ficha',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './ficha.component.html',
   host: { class: 'block' },
 })
@@ -54,6 +56,10 @@ export class FichaComponent {
     return id === null ? null : (this.tareas.activas().find((t) => t.id === id)?.tarea?.mensajes.at(-1) ?? null);
   });
   protected carta = signal('');
+  /** El CV ya está adaptado y la carta se escribe en su propia tarea (D68). */
+  protected escribiendo = signal(false);
+  /** Al pegar la descripción: el filtro la habría descartado; no se prepara sola (D69). Viene del servidor. */
+  protected avisoFiltro = signal<string | null>(null);
   protected cartaCambiada = computed(() => !!this.o() && this.carta() !== (this.o()!.carta ?? ''));
   protected descripcion = signal('');
   protected confirmarEnvio = signal(false);
@@ -100,11 +106,23 @@ export class FichaComponent {
   private async hacer(cual: Accion, accion: () => Promise<unknown>) {
     this.ocupado.set(cual);
     this.error.set(null);
+    this.avisoFiltro.set(null);
     try {
       const r = await accion();
       if (r && typeof r === 'object' && 'tarea_id' in r) {
         this.tareaId.set((r as TareaLanzada).tarea_id);
-        await this.tareas.seguir(TITULOS[cual], Promise.resolve(r as TareaLanzada));
+        const t = await this.tareas.seguir(TITULOS[cual], Promise.resolve(r as TareaLanzada));
+        const res = t.resultado as unknown as ResultadoPreparar | null;
+        const carta = res?.tarea_carta;
+        if (res?.aviso) this.avisoFiltro.set(res.aviso);
+        if ((cual === 'preparar' || cual === 'completar') && carta != null) {
+          // D68: el CV ya está; se enseña mientras se escribe la carta
+          await this.cargar(this.id());
+          this.cambio.emit();
+          this.escribiendo.set(true);
+          this.tareaId.set(carta);
+          await this.tareas.seguir($localize`Escribiendo la carta`, Promise.resolve({ tarea_id: carta }));
+        }
       }
       await this.cargar(this.id());
       this.cambio.emit();
@@ -113,6 +131,7 @@ export class FichaComponent {
     } finally {
       this.ocupado.set(null);
       this.tareaId.set(null);
+      this.escribiendo.set(false);
     }
   }
 
@@ -141,6 +160,12 @@ export class FichaComponent {
   protected descartar() {
     this.hacer('descartar', () =>
       this.api.invoke(cambiarEstado, { ident: this.id(), body: { accion: 'descartar' } }),
+    );
+  }
+
+  protected recuperar() {
+    this.hacer('recuperar', () =>
+      this.api.invoke(cambiarEstado, { ident: this.id(), body: { accion: 'recuperar' } }),
     );
   }
 

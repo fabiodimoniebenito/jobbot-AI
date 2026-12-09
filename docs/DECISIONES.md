@@ -663,3 +663,56 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   (no evita que dos modelos compitan por la CPU); cerrojo solo en el proceso (no cubre `scan` en consola con la web).
 - **Cuesta:** quien llega segundo espera la llamada en curso (hasta unos minutos con un modelo de 14B en CPU); el
   archivo `data/ollama.lock` queda en `data/` (vacío, ignorado por git).
+
+### D67. Un grupo del mapa que el zoom no separa abre una lista, no la espiral (dic-2026)
+- **Decisión:** el mapa desactiva la espiral de markercluster (`spiderfyOnMaxZoom: false`, `zoomToBoundsOnClick:
+  false`). Al pulsar un grupo: si sus ofertas están en puntos distintos, acerca; si comparten punto (o ya no hay más
+  zoom), abre una lista sobre el mapa ("N ofertas en este punto"), ordenada por encaje, con la elegida marcada; sigue
+  abierta al elegir ofertas y se cierra al cambiar el zoom. Llegar desde la lista a una oferta de ese punto abre la
+  misma lista. Además, `pintar()` solo toca los marcadores que cambian y `marcar()` solo los dos afectados, y el mapa
+  va en su propia capa (`isolate`) para que los controles de Leaflet no tapen la ficha en el móvil.
+- **Por qué:** las ofertas se sitúan por ciudad (D56): todas las de Madrid caen en el mismo punto. La espiral con 60
+  ofertas salía ilegible y se cerraba al elegir una: abrir la ficha cambia el tamaño del mapa, se piden otra vez los
+  puntos y el repintado (`refreshClusters` de todos) deshacía el grupo abierto.
+- **Descartado:** dispersar los puntos alrededor de la ciudad (inventaría ubicaciones); quitar el mapa de la demo; un
+  popup de Leaflet con HTML a mano (sin traducción ni Angular).
+- **Cuesta:** `mostrar()` lee dos campos internos de markercluster (`__parent`, `_zoom`) para saber qué grupo de la
+  oferta es "un solo punto"; si una versión nueva los cambia, se nota en el e2e.
+
+### D68. Preparar en dos llamadas (CV con el modelo rápido, luego la carta) y Ollama con el modelo cargado (dic-2026)
+- **Decisión:** `SYSTEM_TAILOR` se parte en `SYSTEM_CV` (frase del perfil, competencias, huecos; respuesta corta, con
+  `SCORE_MODEL`) y `SYSTEM_CARTA` (la carta, con `CLAUDE_MODEL`). Las dos reciben el mismo mensaje (CV y luego la
+  oferta). En la web, la tarea de Preparar adapta el CV, lo deja en la oferta y lanza la tarea `carta`; la ficha enseña
+  el CV y luego "Escribiendo la carta…". Igual la Adaptación rápida (`carta_rapida`, cancelable). La CLI hace las dos
+  seguidas (`generar`). Al rehacer, se borra el `carta.txt` anterior y un `pendiente` vuelve a `apta` hasta tener carta
+  nueva; `enviar` rechaza un borrador sin carta. Además, cada llamada a Ollama pide `keep_alive` = `OLLAMA_KEEP_ALIVE`
+  (30 min por defecto, variable del equipo).
+- **Por qué:** en CPU (portátil sin GPU usable), Preparar con 14B tardaba ~5 min y el 57 % era leer el prompt; con
+  Ollama por defecto el modelo se descarga a los 5 min y se pierde la caché del prompt. Medido con D68 (7B para el CV,
+  14B para la carta): primera oferta, CV en 117 s y carta 251 s después; segunda oferta, CV en 69 s y carta 133 s
+  después (antes, ~300 s sin ver nada). El CV, que es lo que más se espera, sale en 1-2 min y en local.
+- **Descartado:** todo con 7B (carta más pobre); bajar `num_ctx` o recortar más la oferta (la carta pierde detalle);
+  pasar el CV a Anthropic (coste y datos fuera del equipo); una sola llamada con streaming (no deja ver el PDF antes).
+- **Cuesta:** dos llamadas en vez de una (con Anthropic, algo más de tokens: el CV y la oferta se mandan dos veces) y,
+  la primera vez, más tiempo total (cargar dos modelos). Con `keep_alive`, los modelos ocupan RAM (≈ 5 + 9 GB) hasta 30
+  min tras usarlos. El borrador queda un rato con CV y sin carta (`apta`), y la elección de competencias la hace el
+  modelo pequeño (los filtros anti-invención siguen igual).
+
+### D69. Lo que el usuario elige no se descarta solo, y «Para enviar» reúne lo preparado (dic-2026)
+- **Decisión:** `completar` (pegar la descripción de una oferta) ya no descarta por el filtro duro ni por `MIN_SCORE`:
+  la oferta queda `apta` con la descripción, la puntuación nueva y un aviso ("El filtro la habría descartado…"), sin
+  preparar; el usuario decide. Los descartes automáticos de `scan` y del radar siguen igual. Una oferta descartada se
+  puede recuperar desde su ficha (`acciones.recuperar`: `apta` si tiene descripción, `nueva` si es del radar sin
+  analizar, si no `falta descripción`). Nueva sección **Para enviar** (`/enviar`, filtro `borrador`): las ofertas con
+  CV preparado que no están enviadas ni descartadas, sin los filtros de encaje ni de ubicación. Además, `preparar` ya
+  no pone la puntuación a 0 cuando la oferta no tenía.
+- **Por qué:** se perdió una oferta elegida en el mapa: al pegar su descripción, el modelo local (7B) la puntuó 25 (y
+  devolvió el esquema literal en `seniority`), `procesar_oferta` la descartó, se guardó sin la descripción y
+  desapareció de la lista y del mapa (las descartadas no salen), sin forma de recuperarla en la web. El modelo pequeño
+  puntúa con poca fiabilidad, y la elección del usuario debe pesar más que su nota. Aparte, `preparar` con
+  `int(puntuacion or 0)` dejaba a 0 las ofertas del radar sin analizar, y el filtro de encaje por defecto (alto y
+  medio) las escondía justo después de prepararlas.
+- **Descartado:** bajar `MIN_SCORE` (dejaría pasar más ruido del scan); preparar siempre sin mirar la nota (gastaría
+  el modelo de redacción sin avisar); quitar el filtro de encaje por defecto de Ofertas (lo pidió el rediseño, D54).
+- **Cuesta:** una sección más en la cabecera; las ofertas completadas que no encajan quedan en `apta` hasta que el
+  usuario las prepara o las descarta; el aviso del filtro sigue en la oferta aunque luego se prepare.

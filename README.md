@@ -65,7 +65,7 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
 | `py jobbot.py radar --nueva "Java Madrid" --palabras "java junior" --lugar Madrid --radio 30` | Crea una búsqueda del radar (`--fuentes adzuna jooble`, `--pais es/ie/ch…`, `--remoto`). |
 | `py jobbot.py radar --empresa https://jobs.lever.co/empresa` | Vigila la página de empleo de una empresa (Greenhouse, Lever, Ashby o Personio); sus ofertas entran si cumplen alguna búsqueda activa. |
 | `py jobbot.py radar` | Ejecuta las búsquedas activas: trae ofertas con ubicación y las puntúa sin modelo (encaje rápido). `--lista` las enseña; `--ubicar` sitúa en el mapa las de otras fuentes. |
-| `py jobbot.py web` | Arranca la web en http://127.0.0.1:8000: lista y mapa de ofertas, ficha de cada una, Mis CVs y Herramientas (Primeros pasos, búsquedas, empresas, Gmail, Ajustes), en español o en inglés. La API está en `/api` y su documentación en `/docs`. |
+| `py jobbot.py web` | Arranca la web en http://127.0.0.1:8000: lista y mapa de ofertas, ficha de cada una, Para enviar (las que tienen el CV preparado), Mis CVs y Herramientas (Primeros pasos, búsquedas, empresas, Gmail, Ajustes), en español o en inglés. La API está en `/api` y su documentación en `/docs`. |
 | `py jobbot.py migrar [--forzar]` | Una sola vez: pasa los JSON antiguos a `data/jobbot.db` (ver abajo). |
 
 `scan` marca un correo como leído **solo si se procesó bien**; si falla, se reintenta en el siguiente `scan`.
@@ -92,11 +92,12 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
    descartan en Python (`titulo_excluido`, lista en `EXCLUIR_TITULOS`, sustituible desde Ajustes o `.env`).
 4d. **Bajo demanda**: `scan` deja las que pasan todo en estado **apta**; la carta se hace con `preparar`. Así el modelo
    caro solo trabaja en las ofertas que eliges (ver `DECISIONES.md`, D14 y D15).
-5. **Adaptación** (`CLAUDE_MODEL`, por defecto Sonnet con Anthropic; con `preparar`, `add` o `completar`). Recibe la
-   descripción recortada a `MAX_DESC_CARTA` (3.500) caracteres: propone la última frase del perfil (el resto
-   es fijo, del CV maestro), elige hasta 8 competencias del CV para ponerlas primero (y hasta 4 adyacentes) y redacta la
-   carta (130-170 palabras, trato neutro en español: "la empresa/el equipo", sin "ustedes/vosotros"). La frase del perfil
-   se valida en Python y, si no cumple, se usa la del maestro.
+5. **Adaptación** (con `preparar`, `add` o `completar`), en dos llamadas (D68). Las dos reciben la descripción recortada
+   a `MAX_DESC_CARTA` (3.500) caracteres. La del CV (`SCORE_MODEL`, rápida) propone la última frase del perfil (el resto
+   es fijo, del CV maestro) y elige hasta 8 competencias del CV para ponerlas primero (y hasta 4 adyacentes); la de la
+   carta (`CLAUDE_MODEL`, por defecto Sonnet con Anthropic) la redacta (130-170 palabras, trato neutro en español: "la
+   empresa/el equipo", sin "ustedes/vosotros"). La frase del perfil se valida en Python y, si no cumple, se usa la del
+   maestro.
 
 ### Sin mentir
 - El modelo solo puede usar hechos de `cv_base.json`. Lo que falta va a `huecos`, nunca a la carta.
@@ -164,5 +165,7 @@ Primera vez: `py -m pip install -r requirements.txt` y `py -m playwright install
 
 ## Ollama (modelo local)
 `ollama pull qwen2.5:14b` y `ollama pull qwen2.5:7b`; en `.env`: `LLM_PROVIDER=ollama` (y, si quieres otros modelos,
-`SCORE_MODEL`/`CLAUDE_MODEL` con su nombre en Ollama). `OLLAMA_URL` y `OLLAMA_NUM_CTX` son opcionales. Las llamadas a
-Ollama van de una en una, también entre la web y la CLI (D66).
+`SCORE_MODEL`/`CLAUDE_MODEL` con su nombre en Ollama). `OLLAMA_URL`, `OLLAMA_NUM_CTX` y `OLLAMA_KEEP_ALIVE` (cuánto
+sigue el modelo en memoria, 30 min por defecto) son opcionales. Las llamadas a Ollama van de una en una, también entre la
+web y la CLI (D66). Preparar adapta el CV con el modelo de puntuación y luego escribe la carta con el de redacción: en la
+web, el CV se ve en cuanto está (D68).

@@ -5,7 +5,7 @@ from jobbot.infra import db
 
 EN_CURSO, HECHA, ERROR, CANCELADA = "en_curso", "hecha", "error", "cancelada"
 # Solo las que no escriben datos a medias: cortar el radar o el scan de Gmail podría dejar un lote a medio guardar
-CANCELABLES = {"adaptar_rapido", "importar_cv"}
+CANCELABLES = {"adaptar_rapido", "carta_rapida", "importar_cv"}
 
 
 class Cancelada(Exception):

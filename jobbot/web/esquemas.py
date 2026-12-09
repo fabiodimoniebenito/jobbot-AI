@@ -112,7 +112,7 @@ class Carta(BaseModel):
 
 
 class CambioEstado(BaseModel):
-    accion: Literal["descartar", "enviada_a_mano"]
+    accion: Literal["descartar", "recuperar", "enviada_a_mano"]
 
 
 class Envio(BaseModel):
@@ -250,14 +250,29 @@ class AdaptacionRapida(BaseModel):
 
 
 class ResultadoRapido(BaseModel):
+    """El CV adaptado; la carta llega después en la tarea `tarea_carta` (D68), con la forma de `ResultadoCarta`."""
     id: str
-    carta: str
+    carta: str = ""
     idioma: str
     huecos: list[str]
     avisos: list[str]
     competencias: list[str]
     adyacentes: list[str]
     cv_revisado: bool
+    tarea_carta: int | None = None
+
+
+class ResultadoCarta(BaseModel):
+    carta: str
+    idioma: str
+    avisos: list[str]
+
+
+class ResultadoPreparar(BaseModel):
+    """Preparar (y completar) en la web (D68): el CV ya está en la oferta; la carta se escribe en la tarea
+    `tarea_carta`. Al completar, sin `tarea_carta` y con `aviso` si el filtro la habría descartado (D69)."""
+    tarea_carta: int | None = None
+    aviso: str | None = None
 
 
 class Preparacion(BaseModel):

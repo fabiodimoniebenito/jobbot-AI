@@ -15,6 +15,14 @@
 .punto.bajo {
   background: #fff;
 }
+/* el de la lista de un punto: el mismo anillo, más pequeño */
+.punto.mini {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+  box-shadow: none;
+}
 .punto.elegido {
   box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--color-tinta);
 }

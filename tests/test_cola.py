@@ -136,3 +136,12 @@ def test_un_fallo_del_cerrojo_que_no_es_ocupado_no_deja_el_turno_colgado(monkeyp
     monkeypatch.setattr(modulo, nombre, original)
     with cola.turno():  # el turno del proceso quedó libre
         pass
+
+
+def test_ollama_deja_el_modelo_cargado(monkeypatch):
+    """D68: cada llamada pide a Ollama que mantenga el modelo en memoria (sin recargarlo y con la caché del prompt)."""
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    enviados = []
+    monkeypatch.setattr(client.requests, "post", lambda *a, **k: enviados.append(k["json"]) or _Resp())
+    client.claude_json("s", "u")
+    assert enviados[0]["keep_alive"] == client.OLLAMA_KEEP_ALIVE

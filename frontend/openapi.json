@@ -146,6 +146,18 @@
             }
           },
           {
+            "name": "borrador",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo las que tienen CV preparado y siguen abiertas",
+              "default": false,
+              "title": "Borrador"
+            },
+            "description": "solo las que tienen CV preparado y siguen abiertas"
+          },
+          {
             "name": "q",
             "in": "query",
             "required": false,
@@ -425,6 +437,18 @@
             }
           },
           {
+            "name": "borrador",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo las que tienen CV preparado y siguen abiertas",
+              "default": false,
+              "title": "Borrador"
+            },
+            "description": "solo las que tienen CV preparado y siguen abiertas"
+          },
+          {
             "name": "q",
             "in": "query",
             "required": false,
@@ -647,6 +671,18 @@
               "default": false,
               "title": "Activas"
             }
+          },
+          {
+            "name": "borrador",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "solo las que tienen CV preparado y siguen abiertas",
+              "default": false,
+              "title": "Borrador"
+            },
+            "description": "solo las que tienen CV preparado y siguen abiertas"
           },
           {
             "name": "q",
@@ -993,7 +1029,7 @@
     "/api/ofertas/{ident}/preparar": {
       "post": {
         "summary": "Preparar Oferta",
-        "description": "Carta y CV con el CV elegido (`cv_id`, confirmado) o el predeterminado.",
+        "description": "CV y carta con el CV elegido (`cv_id`, confirmado) o el predeterminado. La tarea adapta el CV y termina con\n`ResultadoPreparar`: la carta sigue en otra tarea (D68).",
         "operationId": "preparar_oferta",
         "parameters": [
           {
@@ -2310,7 +2346,7 @@
     "/api/adaptar-rapido": {
       "post": {
         "summary": "Adaptar Rapido",
-        "description": "CV + oferta -> carta, CV en PDF y huecos, sin guardar la oferta ni el CV. El resultado de la tarea tiene la forma\nde `ResultadoRapido`; el PDF se descarga en /api/adaptar-rapido/{id}/cv.pdf.",
+        "description": "CV + oferta -> CV en PDF y huecos, y luego la carta, sin guardar la oferta ni el CV. El resultado de la tarea tiene\nla forma de `ResultadoRapido`, con la carta en otra tarea (`tarea_carta`); el PDF se descarga en\n/api/adaptar-rapido/{id}/cv.pdf.",
         "operationId": "adaptar_rapido",
         "requestBody": {
           "content": {
@@ -2928,6 +2964,7 @@
             "type": "string",
             "enum": [
               "descartar",
+              "recuperar",
               "enviada_a_mano"
             ],
             "title": "Accion"
@@ -4482,12 +4519,14 @@
         "title": "Zona"
       },
       "ResultadoRapido": {
+        "description": "El CV adaptado; la carta llega después en la tarea `tarea_carta` (D68), con la forma de `ResultadoCarta`.",
         "properties": {
           "id": {
             "title": "Id",
             "type": "string"
           },
           "carta": {
+            "default": "",
             "title": "Carta",
             "type": "string"
           },
@@ -4526,11 +4565,22 @@
           "cv_revisado": {
             "title": "Cv Revisado",
             "type": "boolean"
+          },
+          "tarea_carta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tarea Carta"
           }
         },
         "required": [
           "id",
-          "carta",
           "idioma",
           "huecos",
           "avisos",
@@ -4539,6 +4589,63 @@
           "cv_revisado"
         ],
         "title": "ResultadoRapido",
+        "type": "object"
+      },
+      "ResultadoCarta": {
+        "properties": {
+          "carta": {
+            "title": "Carta",
+            "type": "string"
+          },
+          "idioma": {
+            "title": "Idioma",
+            "type": "string"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Avisos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "carta",
+          "idioma",
+          "avisos"
+        ],
+        "title": "ResultadoCarta",
+        "type": "object"
+      },
+      "ResultadoPreparar": {
+        "description": "Preparar (y completar) en la web (D68): el CV ya está en la oferta; la carta se escribe en la tarea\n`tarea_carta`. Al completar, sin `tarea_carta` y con `aviso` si el filtro la habría descartado (D69).",
+        "properties": {
+          "tarea_carta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tarea Carta"
+          },
+          "aviso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Aviso"
+          }
+        },
+        "title": "ResultadoPreparar",
         "type": "object"
       },
       "ResultadoGmail": {

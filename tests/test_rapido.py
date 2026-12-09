@@ -27,7 +27,11 @@ def _resultado(cliente, cuerpo):
     assert r.status_code == 202, r.json()
     t = _esperar(cliente, r.json()["tarea_id"])
     assert t["estado"] == "hecha", t
-    return t["resultado"] if isinstance(t["resultado"], dict) else json.loads(t["resultado"])
+    r = t["resultado"] if isinstance(t["resultado"], dict) else json.loads(t["resultado"])
+    assert r["carta"] == ""  # D68: primero el CV; la carta, en su propia tarea
+    c = _esperar(cliente, r["tarea_carta"])
+    assert c["estado"] == "hecha", c
+    return {**r, "carta": c["resultado"]["carta"]}
 
 
 def test_con_cv_pegado_no_guarda_nada(cliente, modelo):

@@ -9,6 +9,11 @@ export const routes: Routes = [
     loadComponent: () => import('./primeros-pasos/primeros-pasos.page').then((m) => m.PrimerosPasosPage),
     title: $localize`Primeros pasos` + ' · jobbot',
   },
+  {
+    path: 'enviar',
+    loadComponent: () => import('./enviar/enviar.page').then((m) => m.EnviarPage),
+    title: $localize`Para enviar` + ' · jobbot',
+  },
   { path: 'mapa', loadComponent: () => import('./radar/mapa.page').then((m) => m.MapaPage), title: $localize`Mapa` + ' · jobbot' },
   {
     path: 'cvs',

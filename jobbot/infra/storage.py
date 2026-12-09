@@ -124,6 +124,7 @@ class Filtros:
     `hibrido` se queda solo con las híbridas de lo demás; `paises` acota todo. `remoto=False` quita las remotas."""
     estado: str | None = None
     activas: bool = False
+    borrador: bool = False  # con CV preparado y sin enviar ni descartar: «Para enviar» (D69)
     q: str | None = None
     encaje: tuple[str, ...] = ()
     min_encaje: int | None = None
@@ -149,8 +150,10 @@ def construir_filtro(f: Filtros, sin_lugar: bool = False) -> tuple[str, list]:
     if f.estado:
         where.append("estado = ?")
         params.append(f.estado)
-    if f.activas:
+    if f.activas or f.borrador:
         where.append("estado NOT LIKE 'descartada%' AND estado NOT LIKE 'enviada%'")
+    if f.borrador:
+        where.append("pdf IS NOT NULL")
     if f.q and f.q.strip():
         where.append("(puesto LIKE ? OR empresa LIKE ? OR ubicacion LIKE ? OR ciudad LIKE ? OR descripcion LIKE ?)")
         params += [f"%{f.q.strip()}%"] * 5
