@@ -663,3 +663,18 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   (no evita que dos modelos compitan por la CPU); cerrojo solo en el proceso (no cubre `scan` en consola con la web).
 - **Cuesta:** quien llega segundo espera la llamada en curso (hasta unos minutos con un modelo de 14B en CPU); el
   archivo `data/ollama.lock` queda en `data/` (vacío, ignorado por git).
+
+### D67. Un grupo del mapa que el zoom no separa abre una lista, no la espiral (dic-2026)
+- **Decisión:** el mapa desactiva la espiral de markercluster (`spiderfyOnMaxZoom: false`, `zoomToBoundsOnClick:
+  false`). Al pulsar un grupo: si sus ofertas están en puntos distintos, acerca; si comparten punto (o ya no hay más
+  zoom), abre una lista sobre el mapa ("N ofertas en este punto"), ordenada por encaje, con la elegida marcada; sigue
+  abierta al elegir ofertas y se cierra al cambiar el zoom. Llegar desde la lista a una oferta de ese punto abre la
+  misma lista. Además, `pintar()` solo toca los marcadores que cambian y `marcar()` solo los dos afectados, y el mapa
+  va en su propia capa (`isolate`) para que los controles de Leaflet no tapen la ficha en el móvil.
+- **Por qué:** las ofertas se sitúan por ciudad (D56): todas las de Madrid caen en el mismo punto. La espiral con 60
+  ofertas salía ilegible y se cerraba al elegir una: abrir la ficha cambia el tamaño del mapa, se piden otra vez los
+  puntos y el repintado (`refreshClusters` de todos) deshacía el grupo abierto.
+- **Descartado:** dispersar los puntos alrededor de la ciudad (inventaría ubicaciones); quitar el mapa de la demo; un
+  popup de Leaflet con HTML a mano (sin traducción ni Angular).
+- **Cuesta:** `mostrar()` lee dos campos internos de markercluster (`__parent`, `_zoom`) para saber qué grupo de la
+  oferta es "un solo punto"; si una versión nueva los cambia, se nota en el e2e.

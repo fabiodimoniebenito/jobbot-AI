@@ -86,7 +86,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   o inglés, guardado en el navegador; cambiarlo recarga), `ofertas/` (Ofertas en `/ofertas`, la vista principal: lista
   de 50 en 50 con "Cargar más"; `/` redirige ahí; `filtros.ts` pasa los filtros de la URL a la API y vuelta y
   `filtros.service.ts` es lo único que escribe la URL; la lista y el mapa los comparten, D53, D54), `radar/` (`mapa.page` en `/mapa`, que pide
-  `/api/ofertas/puntos`; `mapa.component`, lo único que carga Leaflet y su `leaflet.css`, D57; `ficha.component`), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
+  `/api/ofertas/puntos`; `mapa.component`, lo único que carga Leaflet y su `leaflet.css`, D57; un grupo en un solo punto abre una lista, D67; `ficha.component`), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
   `busquedas/` (`/herramientas/busquedas`), `empresas/` (`/herramientas/empresas`, D61), `rapido/` (`/herramientas/rapido`, adaptación rápida) y `ajustes/`
   (`/herramientas/ajustes`, D62; tras guardar, `ConfigService.recargar()`) `gmail/` (`/herramientas/gmail`: probar y
   leer alertas) y `primeros-pasos/` (`/primeros-pasos` y el aviso de Ofertas mientras falte el modelo o el CV; los

@@ -119,3 +119,38 @@ def test_interfaz_en_ingles_y_vuelta(servidor, pagina):
     expect(pagina).to_have_title("Ofertas · jobbot")
     expect(pagina.get_by_role("button", name=re.compile(r"^Suiza"))).to_be_visible()
     assert pagina.evaluate("localStorage.getItem('jobbot.idioma')") == "es"
+
+
+def test_ofertas_en_un_mismo_punto_salen_en_lista(servidor, pagina):
+    """D67: las ofertas se sitúan por ciudad y muchas comparten punto. El grupo abre una lista (no la espiral de
+    Leaflet), ordenada por encaje, que sigue abierta al elegir una y al recargar el mapa con la ficha abierta."""
+    expect = sync_api.expect
+    storage.guardar_lote([("nueva", {"empresa": f"Valencia {i}", "puesto": puesto, "url": f"https://x.test/v{i}",
+                                     "ubicacion": "Valencia", "encaje_rapido": encaje, "lat": 39.47, "lon": -0.376,
+                                     "fuente": "adzuna", "id_externo": f"v{i}"}, "")
+                          for i, (puesto, encaje) in enumerate([("Tester QA", 45), ("Backend Go", 91),
+                                                                ("Data Junior", 52)])])
+    pagina.goto(f"{servidor}/mapa?ciudad=Valencia")
+    grupo = pagina.locator(".grupo", has_text="3")
+    expect(grupo).to_be_visible()
+    grupo.click()
+
+    lista = pagina.get_by_role("region", name="Ofertas en este punto")
+    expect(lista.get_by_text("3 ofertas en este punto")).to_be_visible()
+    filas = lista.get_by_role("button", name=re.compile("Backend Go|Data Junior|Tester QA"))
+    expect(filas).to_have_text([re.compile("Backend Go"), re.compile("Data Junior"), re.compile("Tester QA")])
+    expect(pagina.locator(".punto:not(.mini)")).to_have_count(0)  # sin espiral
+
+    filas.nth(1).click()
+    expect(pagina.locator("#ficha-titulo")).to_have_text("Data Junior")
+    expect(filas.nth(1)).to_have_attribute("aria-current", "true")
+    filas.nth(0).click()  # la lista sigue ahí: se recorre sin volver a abrir el grupo
+    expect(pagina.locator("#ficha-titulo")).to_have_text("Backend Go")
+
+    lista.get_by_role("button", name="Cerrar la lista").click()
+    expect(lista).to_have_count(0)
+
+    # también con el teclado: Enter sobre el grupo abre la lista
+    pagina.locator(".leaflet-marker-icon", has=pagina.locator(".grupo")).focus()
+    pagina.keyboard.press("Enter")
+    expect(lista.get_by_text("3 ofertas en este punto")).to_be_visible()
