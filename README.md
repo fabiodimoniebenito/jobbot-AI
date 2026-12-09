@@ -56,7 +56,7 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
 | Comando | Qué hace |
 |---|---|
 | `py jobbot.py scan` | Procesa los correos **sin leer** de la etiqueta: puntúa y clasifica. Las que encajan quedan **aptas** (sin carta todavía). |
-| `py jobbot.py preparar <id> [<id>…]` / `--todas` | Genera CV (PDF) y carta de las ofertas aptas que elijas. |
+| `py jobbot.py preparar <id> [<id>…]` / `--todas` | Genera CV (PDF) y carta de las ofertas aptas que elijas. Antes mira si la oferta sigue publicada y salta las cerradas (`--forzar` para prepararlas igual). |
 | `py jobbot.py scan --todos` | Procesa también los ya leídos. Las ofertas ya vistas se saltan. |
 | `py jobbot.py add "<url \| .txt \| texto>"` | Procesa una oferta suelta y, si encaja, prepara CV y carta. Con el texto completo la carta sale mejor. |
 | `py jobbot.py completar <id> "<url \| .txt \| texto>"` | Para una oferta en "falta descripción": la vuelve a puntuar con la descripción completa y, si pasa, prepara CV y carta. `<id>`: los 8 caracteres que enseñan `list` y `ofertas.html`. |
@@ -79,12 +79,14 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
 1. **Extracción y puntuación** (`SCORE_MODEL`, por defecto Haiku, barato). Devuelve por oferta: empresa, puesto,
    ubicación, enlace, `seniority`, `anios_requeridos`, puntuación 0-100 y motivo. Pesos: nivel 45 %, stack 25 %,
    ubicación/remoto 15 %, idioma 15 %.
-2. **Filtro duro en Python** (`hard_reject` en `jobbot/domain/filters.py`): se descarta si `seniority` es senior/lead, si el
-   título contiene senior/lead/principal/staff, o si `anios_requeridos` > `MAX_YEARS` (2, es decir 3+ años).
-   1-2 años no descarta.
+2. **Filtro duro en Python** (`hard_reject` en `jobbot/domain/filters.py`): se descarta si el título contiene
+   senior/lead/principal/staff, o si `anios_requeridos` > `MAX_YEARS` (2, es decir 3+ años). 1-2 años no descarta. La
+   `seniority` que devuelve el modelo no descarta (se equivocaba; D70).
 3. **Stack flexible**: una tecnología distinta pero afín solo penaliza un poco. Solo un stack totalmente ajeno
    (SAP, iOS nativo…) puntúa bajo. Se aceptan ofertas de la UE y remotas.
-4. **Umbral**: puntuación < `MIN_SCORE` → descartada (pero queda registrada con su enlace y motivo).
+4. **Umbral**: puntuación < `MIN_SCORE` → descartada (pero queda registrada con su enlace y motivo), **solo si el
+   modelo leyó la oferta completa**. Si solo vio el título (alertas de LinkedIn truncadas), la nota es orientativa y la
+   oferta queda en "falta descripción" (D70).
 4b. **¿Hay descripción?** (`nivel_info`): si el texto disponible de la oferta (su web, o el texto pegado con `add`) tiene
    menos de `INFO_MIN_PALABRAS` (120) palabras, la información es **baja**: la oferta queda en "falta descripción" y
    **no se gasta el modelo de redacción** en una carta genérica. Pega la descripción con `completar`.

@@ -270,13 +270,16 @@ class ResultadoCarta(BaseModel):
 
 class ResultadoPreparar(BaseModel):
     """Preparar (y completar) en la web (D68): el CV ya está en la oferta; la carta se escribe en la tarea
-    `tarea_carta`. Al completar, sin `tarea_carta` y con `aviso` si el filtro la habría descartado (D69)."""
+    `tarea_carta`. Al completar, sin `tarea_carta` y con `aviso` si el filtro la habría descartado (D69). Con
+    `cerrada` (el motivo), la oferta ya no está publicada y no se ha preparado nada (D71)."""
     tarea_carta: int | None = None
     aviso: str | None = None
+    cerrada: str | None = None
 
 
 class Preparacion(BaseModel):
     cv_id: int | None = None  # sin él, el CV predeterminado
+    forzar: bool = False  # prepara aunque la oferta parezca cerrada (D71)
 
 
 class Zona(BaseModel):

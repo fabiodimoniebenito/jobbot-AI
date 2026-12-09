@@ -235,10 +235,11 @@ def preparar_oferta(ident: str, datos: e.Preparacion | None = None):
     `ResultadoPreparar`: la carta sigue en otra tarea (D68)."""
     o = storage.buscar(ident)
     cv_id = datos.cv_id if datos else None
+    forzar = datos.forzar if datos else False
     cvs.para_preparar(cv_id)  # 404/400 antes de lanzar la tarea
     if pipeline.preparando(o["huella"]):
         raise ValueError("Esta oferta ya se está preparando: espera a que termine.")
-    return {"tarea_id": lanzar("preparar", pipeline.preparar_en_segundo_plano, o["huella"], cv_id)}
+    return {"tarea_id": lanzar("preparar", pipeline.preparar_en_segundo_plano, o["huella"], cv_id, forzar=forzar)}
 
 
 @api.put("/ofertas/{ident}/carta", response_model=e.OfertaDetalle)

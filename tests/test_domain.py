@@ -4,8 +4,9 @@ from jobbot.domain.links import extract_job_cards, extract_job_links, job_id
 from jobbot.domain.text import html_to_text, slug
 
 
-def test_hard_reject_senior_por_nivel_y_por_titulo():
-    assert hard_reject({"seniority": "senior"}) == "senior/lead"
+def test_hard_reject_senior_solo_por_el_titulo():
+    assert hard_reject({"seniority": "senior", "puesto": "Software Engineer III - Java - Mid Level"}) is None  # D70
+    assert hard_reject({"seniority": "junior", "puesto": "Senior Backend Engineer"}) == "senior/lead"
     assert hard_reject({"seniority": "junior", "puesto": "Tech Lead Java"}) == "senior/lead"
 
 

@@ -95,6 +95,7 @@ def main():
     pr = sub.add_parser("preparar", help="CV y carta de ofertas aptas (ids de list) o de todas con --todas")
     pr.add_argument("ids", nargs="*", help="los 8 caracteres que enseñan list y ofertas.html")
     pr.add_argument("--todas", action="store_true", help="todas las aptas, de mayor a menor puntuación")
+    pr.add_argument("--forzar", action="store_true", help="prepara aunque la oferta parezca cerrada (D71)")
     co = sub.add_parser("completar", help="descripción completa para una oferta en 'falta descripción'")
     co.add_argument("id", help="los 8 caracteres que enseñan list y ofertas.html")
     co.add_argument("fuente", help="URL, ruta a un .txt, o el texto de la oferta entre comillas")
@@ -143,8 +144,8 @@ def main():
         for i, ident in enumerate(ids, 1):
             print(f"[{i}/{len(ids)}]")
             try:
-                preparar(ident)
-            except ValueError as ex:
+                preparar(ident, forzar=args.forzar)
+            except ValueError as ex:  # también OfertaCerrada: se salta sin gastar el modelo
                 print(f"  ! {ex}")
     elif args.cmd == "completar":
         try:

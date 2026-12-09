@@ -107,6 +107,16 @@
           }
         </div>
       }
+      @if (noDisponible(); as motivo) {
+        <section class="space-y-2 rounded-md border border-peligro/30 px-3 py-2" role="alert">
+          <p><strong class="text-peligro" i18n>No se ha preparado: parece que la oferta ya no está disponible.</strong></p>
+          <p class="text-grafito">{{ motivo }}</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="boton-peligro" (click)="descartar()" [disabled]="!!ocupado()" i18n>Descartarla</button>
+            <button type="button" class="boton" (click)="preparar(true)" [disabled]="!!ocupado()" i18n>Preparar igualmente</button>
+          </div>
+        </section>
+      }
       <!-- el aviso en sí sale en «Revisa antes de enviar»; aquí, qué ha pasado y qué hacer -->
       @if (avisoFiltro() && o.estado === 'apta') {
         <p class="rounded-md bg-ocre-claro px-3 py-2 text-ocre" role="status" i18n>

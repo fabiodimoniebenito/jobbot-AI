@@ -60,6 +60,8 @@ export class FichaComponent {
   protected escribiendo = signal(false);
   /** Al pegar la descripción: el filtro la habría descartado; no se prepara sola (D69). Viene del servidor. */
   protected avisoFiltro = signal<string | null>(null);
+  /** La oferta parece cerrada y no se ha preparado (D71): el motivo, del servidor. */
+  protected noDisponible = signal<string | null>(null);
   protected cartaCambiada = computed(() => !!this.o() && this.carta() !== (this.o()!.carta ?? ''));
   protected descripcion = signal('');
   protected confirmarEnvio = signal(false);
@@ -87,7 +89,15 @@ export class FichaComponent {
     );
   }
 
+  /** La oferta que enseña la ficha: los avisos de una acción son de su oferta y se borran al cambiar de oferta. */
+  private cargada: string | null = null;
+
   private async cargar(id: string) {
+    if (id !== this.cargada) {
+      this.cargada = id;
+      this.avisoFiltro.set(null);
+      this.noDisponible.set(null);
+    }
     this.error.set(null);
     this.confirmarEnvio.set(false);
     try {
@@ -104,9 +114,11 @@ export class FichaComponent {
 
   /** Ejecuta una acción; si devuelve una tarea, la sigue hasta el final. Luego recarga la ficha y el radar. */
   private async hacer(cual: Accion, accion: () => Promise<unknown>) {
+    const id = this.id();
     this.ocupado.set(cual);
     this.error.set(null);
     this.avisoFiltro.set(null);
+    this.noDisponible.set(null);
     try {
       const r = await accion();
       if (r && typeof r === 'object' && 'tarea_id' in r) {
@@ -114,7 +126,9 @@ export class FichaComponent {
         const t = await this.tareas.seguir(TITULOS[cual], Promise.resolve(r as TareaLanzada));
         const res = t.resultado as unknown as ResultadoPreparar | null;
         const carta = res?.tarea_carta;
-        if (res?.aviso) this.avisoFiltro.set(res.aviso);
+        // si mientras tanto se abrió otra oferta, el aviso no es suyo
+        if (res?.aviso && this.id() === id) this.avisoFiltro.set(res.aviso);
+        if (res?.cerrada && this.id() === id) this.noDisponible.set(res.cerrada);
         if ((cual === 'preparar' || cual === 'completar') && carta != null) {
           // D68: el CV ya está; se enseña mientras se escribe la carta
           await this.cargar(this.id());
@@ -139,8 +153,10 @@ export class FichaComponent {
     this.hacer('analizar', () => this.api.invoke(analizarOferta, { ident: this.id() }));
   }
 
-  protected preparar() {
-    this.hacer('preparar', () => this.api.invoke(prepararOferta, { ident: this.id(), body: { cv_id: this.cvElegido() } }),
+  /** `forzar`: aunque la oferta parezca cerrada (D71). */
+  protected preparar(forzar = false) {
+    this.hacer('preparar', () =>
+      this.api.invoke(prepararOferta, { ident: this.id(), body: { cv_id: this.cvElegido(), forzar } }),
     );
   }
 
