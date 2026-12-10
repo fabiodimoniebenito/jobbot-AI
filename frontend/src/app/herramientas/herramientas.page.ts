@@ -25,6 +25,11 @@ import { RouterLink } from '@angular/router';
 export class HerramientasPage {
   protected readonly herramientas = [
     {
+      ruta: '/guia',
+      nombre: $localize`Cómo se usa`,
+      texto: $localize`El recorrido de una oferta: la lista y su encaje, analizar, preparar el CV y la carta, y enviar.`,
+    },
+    {
       ruta: '/primeros-pasos',
       nombre: $localize`Primeros pasos`,
       texto: $localize`Qué falta para empezar (modelo, CV, fuentes, búsquedas) y dónde se arregla cada cosa.`,

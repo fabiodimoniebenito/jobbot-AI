@@ -98,7 +98,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `busquedas/` (`/herramientas/busquedas`), `empresas/` (`/herramientas/empresas`, D61), `rapido/` (`/herramientas/rapido`, adaptación rápida) y `ajustes/`
   (`/herramientas/ajustes`, D62; tras guardar, `ConfigService.recargar()`) `gmail/` (`/herramientas/gmail`: probar y
   leer alertas) y `primeros-pasos/` (`/primeros-pasos` y el aviso de Ofertas mientras falte el modelo o el CV; los
-  textos de cada paso, en `textos.ts` según su `variante`, D65).
+  textos de cada paso, en `textos.ts` según su `variante`, D65) y `guia/` (`/guia`, «Cómo se usa»: el recorrido de
+  una oferta, con un apartado de lo que se puede probar en la demo; enlazada desde la cabecera, el aviso de la demo y
+  Herramientas, D80; si cambia un botón o un paso, actualizarla).
   `src/app/api/` es generado: no editarlo a mano. Traducción en `src/locale/` (`messages.json` generado por
   `npm run i18n`, `messages.en.json` a mano; un test comprueba que no falte ni sobre ninguno). Colores (por uso, con modo oscuro bajo `[data-tema="oscuro"]`) y fuente en `src/styles.css` (`@theme`, D74).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en

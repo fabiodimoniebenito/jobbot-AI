@@ -12,7 +12,7 @@ La demo usa **ofertas y un CV inventados** y no necesita cuenta ni clave. Puedes
 el mapa, **analizar** una oferta y **preparar** su CV en PDF y su carta, o descartarla. Las respuestas salen de reglas
 fijas en lugar de un modelo de IA (no cuesta nada a nadie), no se envía nada y los cambios se borran al cabo de un
 rato. Si nadie la ha abierto en un tiempo, la primera carga tarda unos segundos: el servidor se enciende al recibir la
-visita.
+visita. La página **Cómo se usa** (el icono **?** de la cabecera) explica el recorrido de una oferta paso a paso.
 
 Cómo está hecha: FastAPI y Angular en un contenedor Docker, desplegado en Google Cloud Run; los tests se pasan en
 GitHub Actions en cada cambio.
