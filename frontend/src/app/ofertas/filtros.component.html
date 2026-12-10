@@ -1,33 +1,59 @@
-<!-- El buscador se ve siempre; en pantallas estrechas el resto se pliega para que la lista quede a la vista -->
-<div class="flex gap-2">
-  <label class="sr-only" for="texto" i18n>Buscar en puesto, empresa, lugar o descripción</label>
-  <input #texto id="texto" class="campo" type="search" placeholder="Buscar: java, Acme, Madrid…" i18n-placeholder autocomplete="off"
-         [value]="filtros().q" (input)="teclear($any($event.target).value)" />
-  <button type="button" class="boton shrink-0 md:hidden" [attr.aria-expanded]="abierto()" aria-controls="mas-filtros"
-          (click)="abierto.set(!abierto())">
-    <ng-container i18n>Filtros</ng-container>@if (activos()) { <span class="rounded-full bg-tinta px-1.5 text-xs text-white">{{ activos() }}</span> }
-    <svg viewBox="0 0 12 12" class="size-3 transition-transform" [class.rotate-180]="abierto()" aria-hidden="true">
-      <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
-    </svg>
-  </button>
+@let horizontal = disposicion() === 'horizontal';
+<!-- El buscador se ve siempre; en pantallas estrechas el resto se pliega para que la lista quede a la vista.
+     En horizontal (lista, D74) el buscador y las búsquedas guardadas comparten fila. -->
+<div [class]="horizontal ? 'grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''">
+  <div>
+    @if (horizontal) {
+      <label class="etiqueta" for="texto" i18n>Buscar</label>
+    } @else {
+      <label class="sr-only" for="texto" i18n>Buscar en puesto, empresa, lugar o descripción</label>
+    }
+    <div class="flex gap-2">
+      <input #texto id="texto" class="campo" type="search" placeholder="Buscar: java, Acme, Madrid…" i18n-placeholder autocomplete="off"
+             [value]="filtros().q" (input)="teclear($any($event.target).value)" />
+      <button type="button" class="boton shrink-0 md:hidden" [attr.aria-expanded]="abierto()" aria-controls="mas-filtros"
+              (click)="abierto.set(!abierto())">
+        <ng-container i18n>Filtros</ng-container>@if (activos()) { <span class="rounded-full bg-tinta px-1.5 text-xs text-superficie">{{ activos() }}</span> }
+        <svg viewBox="0 0 12 12" class="size-3 transition-transform" [class.rotate-180]="abierto()" aria-hidden="true">
+          <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  @if (horizontal && busquedas().length) {
+    <fieldset class="md:block" [class.hidden]="!abierto()">
+      <legend class="etiqueta" i18n>Búsqueda guardada</legend>
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" class="chip-cuadrado" [attr.aria-pressed]="!filtros().busqueda"
+                (click)="cambio.emit({ busqueda: null })" i18n>Todas</button>
+        @for (b of busquedas(); track b.id) {
+          <button type="button" class="chip-cuadrado" [attr.aria-pressed]="filtros().busqueda === b.id"
+                  (click)="cambio.emit({ busqueda: b.id })">{{ b.nombre }}</button>
+        }
+      </div>
+    </fieldset>
+  }
 </div>
 
-<div id="mas-filtros" class="space-y-4 md:block" [class.hidden]="!abierto()">
-<div>
-  <label class="sr-only" for="busqueda" i18n>Búsqueda</label>
-  <select id="busqueda" class="campo" [ngModel]="filtros().busqueda" (ngModelChange)="cambio.emit({ busqueda: $event })">
-    <option [ngValue]="null" i18n>Todas las búsquedas</option>
-    @for (b of busquedas(); track b.id) {
-      <option [ngValue]="b.id">{{ b.nombre }}</option>
-    }
-  </select>
-</div>
+<div id="mas-filtros" class="mt-4 space-y-4 md:block" [class.hidden]="!abierto()">
+@if (!horizontal) {
+  <div>
+    <label class="sr-only" for="busqueda" i18n>Búsqueda</label>
+    <select id="busqueda" class="campo" [ngModel]="filtros().busqueda" (ngModelChange)="cambio.emit({ busqueda: $event })">
+      <option [ngValue]="null" i18n>Todas las búsquedas</option>
+      @for (b of busquedas(); track b.id) {
+        <option [ngValue]="b.id">{{ b.nombre }}</option>
+      }
+    </select>
+  </div>
+}
 
 <!-- Ubicación: las ciudades, Remoto y Sin ubicación se suman; Híbrido se queda con las híbridas (D54) -->
 <fieldset>
   <legend class="etiqueta" i18n>Ubicación</legend>
   @if (paises().length) {
-    <div class="mb-2 flex flex-wrap gap-1" aria-label="Países" i18n-aria-label>
+    <div class="mb-2 flex flex-wrap gap-1.5" aria-label="Países" i18n-aria-label>
       @for (p of paises(); track p.pais) {
         <button type="button" class="chip" [attr.aria-pressed]="filtros().paises.includes(p.pais)"
                 (click)="alternarPais(p.pais)">
@@ -36,7 +62,7 @@
       }
     </div>
   }
-  <div class="flex flex-wrap gap-1">
+  <div class="flex flex-wrap gap-1.5">
     @for (c of visibles(); track c.ciudad) {
       <button type="button" class="chip" [attr.aria-pressed]="filtros().ciudades.includes(c.ciudad)"
               (click)="alternarCiudad(c.ciudad)">
@@ -63,8 +89,8 @@
   </div>
   @if (cuantasMas()) {
     <details class="mt-2 text-sm" (toggle)="buscarCiudad.set('')">
-      <summary class="cursor-pointer text-xs text-e3 hover:underline" i18n>Más ciudades ({{ cuantasMas() }})</summary>
-      <div class="mt-2 rounded-md border border-linea p-2">
+      <summary class="cursor-pointer text-xs font-medium text-e3 hover:underline" i18n>Más ciudades ({{ cuantasMas() }})</summary>
+      <div class="mt-2 rounded-[10px] border border-linea p-2">
         <label class="sr-only" for="buscar-ciudad" i18n>Buscar ciudad</label>
         <input id="buscar-ciudad" class="campo mb-2" type="search" placeholder="Buscar ciudad" i18n-placeholder autocomplete="off"
                [value]="buscarCiudad()" (input)="buscarCiudad.set($any($event.target).value)" />
@@ -74,7 +100,7 @@
               <p class="text-xs font-medium text-grafito">{{ nombrePais(g.pais) }}</p>
               @for (c of g.ciudades; track c.ciudad) {
                 <label class="flex items-center gap-2 py-0.5 text-sm">
-                  <input type="checkbox" class="accent-e3" [checked]="filtros().ciudades.includes(c.ciudad)"
+                  <input type="checkbox" class="accent-acento" [checked]="filtros().ciudades.includes(c.ciudad)"
                          (change)="alternarCiudad(c.ciudad)" />
                   {{ c.ciudad }} <span class="text-xs text-grafito">{{ c.n }}</span>
                 </label>
@@ -89,40 +115,61 @@
   }
 </fieldset>
 
-<fieldset>
-  <legend class="etiqueta" i18n>Encaje</legend>
-  <div class="flex flex-wrap gap-1">
-    @for (n of niveles; track n) {
-      <button type="button" class="chip" [attr.aria-pressed]="filtros().encaje.includes(n)" (click)="alternarNivel(n)"
-              i18n-title title="Encaje {{ rangoNivel[n] }}">
-        {{ nombreNivel[n] }} <span class="opacity-70">{{ rangoNivel[n] }}</span>
-      </button>
+<div [class]="horizontal ? 'flex flex-wrap items-start gap-x-8 gap-y-4' : 'space-y-4'">
+  <fieldset [class]="horizontal ? 'flex flex-wrap items-center gap-2' : ''">
+    <legend class="etiqueta" [class]="horizontal ? 'md:float-left md:mb-0 md:mr-1' : ''" i18n>Encaje</legend>
+    <div class="flex flex-wrap gap-1.5">
+      @if (horizontal) {
+        <button type="button" class="chip-cuadrado" [attr.aria-pressed]="todosNiveles()" (click)="verTodosNiveles()"
+                i18n>Todos</button>
+      }
+      @for (n of niveles; track n) {
+        <button type="button" [class]="horizontal ? 'chip-cuadrado' : 'chip'"
+                [attr.aria-pressed]="filtros().encaje.includes(n) && !(horizontal && todosNiveles())"
+                (click)="pulsarNivel(n)" i18n-title title="Encaje {{ rangoNivel[n] }}">
+          {{ nombreNivel[n] }}
+          @if (!horizontal) { <span class="opacity-70">{{ rangoNivel[n] }}</span> }
+        </button>
+      }
+    </div>
+  </fieldset>
+
+  @if (conOrden()) {
+    @if (horizontal) {
+      <fieldset class="flex flex-wrap items-center gap-2">
+        <legend class="etiqueta md:float-left md:mb-0 md:mr-1" i18n>Ordenar</legend>
+        <div class="flex gap-1.5">
+          <button type="button" class="chip-cuadrado" [attr.aria-pressed]="filtros().orden === 'encaje'"
+                  (click)="ordenar('encaje')" i18n>Mejor encaje</button>
+          <button type="button" class="chip-cuadrado" [attr.aria-pressed]="filtros().orden === 'fecha'"
+                  (click)="ordenar('fecha')" i18n>Más recientes</button>
+        </div>
+      </fieldset>
+    } @else {
+      <div>
+        <label class="etiqueta" for="orden" i18n>Ordenar por</label>
+        <select id="orden" class="campo" [ngModel]="filtros().orden" (ngModelChange)="ordenar($event)">
+          <option value="encaje" i18n>Mejor encaje</option>
+          <option value="fecha" i18n>Más recientes</option>
+        </select>
+      </div>
     }
-  </div>
-</fieldset>
+  }
+</div>
 
-@if (conOrden()) {
-  <div>
-    <label class="etiqueta" for="orden" i18n>Ordenar por</label>
-    <select id="orden" class="campo" [ngModel]="filtros().orden" (ngModelChange)="ordenar($event)">
-      <option value="encaje" i18n>Mejor encaje</option>
-      <option value="fecha" i18n>Más recientes</option>
-    </select>
-  </div>
-}
-
-<div class="-mx-1 flex flex-wrap gap-1" role="group" aria-label="Estado de las ofertas" i18n-aria-label>
+<div class="flex flex-wrap items-center gap-1" [class.border-t]="horizontal" [class.border-linea]="horizontal"
+     [class.pt-3]="horizontal" role="group" aria-label="Estado de las ofertas" i18n-aria-label>
   @for (p of pestanas(); track p.valor) {
     <button type="button" [attr.aria-pressed]="filtros().estado === p.valor"
-            class="rounded-full px-2.5 py-1 text-xs"
-            [class]="filtros().estado === p.valor ? 'bg-tinta text-white' : 'text-grafito hover:bg-papel'"
+            class="rounded-full px-2.5 py-1 text-xs font-medium"
+            [class]="filtros().estado === p.valor ? 'bg-tinta text-superficie' : 'text-grafito hover:bg-papel'"
             (click)="cambio.emit({ estado: p.valor })">
       {{ p.nombre }} <span class="opacity-70">{{ p.n }}</span>
     </button>
   }
+  @if (hayFiltros()) {
+    <button type="button" class="ml-auto text-xs font-medium text-e3 underline hover:text-tinta" (click)="limpiarTodo(texto)"
+            i18n>Limpiar filtros</button>
+  }
 </div>
-
-@if (hayFiltros()) {
-  <button type="button" class="text-xs text-e3 underline hover:text-tinta" (click)="limpiarTodo(texto)" i18n>Limpiar filtros</button>
-}
 </div>

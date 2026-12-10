@@ -12,7 +12,7 @@
       <p class="rounded-md border border-peligro/30 px-3 py-2 text-sm text-peligro" role="alert">{{ error() }}</p>
     }
 
-    <fieldset class="space-y-2 rounded-lg border border-linea bg-white p-4">
+    <fieldset class="space-y-2 rounded-lg border border-linea bg-superficie p-4">
       <legend class="px-1 font-medium" i18n>Tu CV</legend>
       <label class="etiqueta" for="origen-cv" i18n>CV</label>
       <select id="origen-cv" name="origen-cv" class="campo" [ngModel]="origenCv()" (ngModelChange)="origenCv.set($event)">
@@ -29,7 +29,7 @@
       }
     </fieldset>
 
-    <fieldset class="space-y-2 rounded-lg border border-linea bg-white p-4">
+    <fieldset class="space-y-2 rounded-lg border border-linea bg-superficie p-4">
       <legend class="px-1 font-medium" i18n>La oferta</legend>
       <label class="etiqueta" for="oferta" i18n>Texto de la oferta</label>
       <textarea id="oferta" name="oferta" class="campo h-48" [ngModel]="oferta()" (ngModelChange)="oferta.set($event)"
@@ -77,7 +77,7 @@
 
   <section aria-live="polite">
     @if (resultado(); as r) {
-      <div class="space-y-5 rounded-lg border border-linea bg-white p-5 text-sm">
+      <div class="space-y-5 rounded-lg border border-linea bg-superficie p-5 text-sm">
         <header class="flex flex-wrap items-center gap-3">
           <h2 class="text-lg font-semibold" i18n>Resultado</h2>
           <a class="boton-principal" [href]="'/api/adaptar-rapido/' + r.id + '/cv.pdf'" target="_blank" rel="noopener" i18n>

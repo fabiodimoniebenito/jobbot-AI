@@ -42,7 +42,7 @@ export type Posicion = { id: string; lat?: number | null; lon?: number | null };
   template: `
     <div #lienzo class="size-full" role="application" aria-label="Mapa de ofertas" i18n-aria-label></div>
     @if (filasGrupo().length) {
-      <section class="absolute left-3 top-8 z-[1000] flex max-h-[calc(100%-9rem)] w-72 max-w-[calc(100%-1.5rem)] flex-col rounded-lg border border-linea bg-white shadow-sm"
+      <section class="absolute left-3 top-8 z-[1000] flex max-h-[calc(100%-9rem)] w-72 max-w-[calc(100%-1.5rem)] flex-col rounded-lg border border-linea bg-superficie shadow-sm"
                aria-label="Ofertas en este punto" i18n-aria-label (keydown.escape)="cerrarGrupo()">
         <header class="flex items-center justify-between gap-2 border-b border-linea px-3 py-2">
           <p class="text-sm font-medium" i18n>{filasGrupo().length, plural, =1 {1 oferta en este punto} other {{{ filasGrupo().length }} ofertas en este punto}}</p>

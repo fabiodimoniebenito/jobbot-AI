@@ -16,7 +16,7 @@
     <ul class="divide-y divide-linea border-y border-linea">
       @for (c of lista(); track c.id) {
         <li>
-          <button type="button" class="flex w-full items-center gap-2 py-2.5 text-left hover:bg-white"
+          <button type="button" class="flex w-full items-center gap-2 py-2.5 text-left hover:bg-superficie"
                   [class.font-semibold]="abierto()?.id === c.id" (click)="abrir(c.id)">
             <span class="min-w-0 flex-1 truncate">{{ c.nombre }}</span>
             @if (c.por_defecto) { <span class="rounded-full bg-papel px-2 py-0.5 text-xs text-e3" i18n>predeterminado</span> }
@@ -28,7 +28,7 @@
       }
     </ul>
 
-    <div class="space-y-3 rounded-lg border border-linea bg-white p-4">
+    <div class="space-y-3 rounded-lg border border-linea bg-superficie p-4">
       <h2 class="font-semibold" i18n>Subir un CV</h2>
       <label class="boton-principal inline-block cursor-pointer" [class.opacity-50]="ocupado()">
         <ng-container i18n>Elegir archivo (PDF, DOCX, imagen, TXT)</ng-container>
@@ -63,7 +63,7 @@
 
   <section>
     @if (abierto(); as cv) {
-      <form class="space-y-5 rounded-lg border border-linea bg-white p-5" (ngSubmit)="guardar()">
+      <form class="space-y-5 rounded-lg border border-linea bg-superficie p-5" (ngSubmit)="guardar()">
         <header class="flex flex-wrap items-center gap-3">
           <h2 class="text-lg font-semibold" i18n>Revisar CV</h2>
           <span class="rounded-full px-2 py-0.5 text-xs" [class]="cv.confirmado ? 'bg-papel text-e3' : 'bg-ocre-claro text-ocre'">

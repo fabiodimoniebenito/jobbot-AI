@@ -82,7 +82,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   devuelve `index.html` en cualquier ruta que no sea `/api` (rutas de Angular). Middleware D63: 403 si el `Host` no es
   `127.0.0.1`/`localhost` o si una petición que cambia algo trae un `Origin` de otra web (`HOSTS_LOCALES`).
 - `frontend/` (Angular 22, standalone, signals, Tailwind v4, Leaflet + markercluster 1.5): `main.ts` carga el idioma
-  antes de arrancar (D64), `nucleo/` (encaje y colores, tareas con sondeo de `/api/tareas`, config, `idioma.ts`: español
+  antes de arrancar (D64), `nucleo/` (encaje y colores, tareas con sondeo de `/api/tareas`, config, `tema.ts`: claro u oscuro, guardado en el navegador, D74; `idioma.ts`: español
   o inglés, guardado en el navegador; cambiarlo recarga), `ofertas/` (Ofertas en `/ofertas`, la vista principal: lista
   de 50 en 50 con "Cargar más"; `/` redirige ahí; `filtros.ts` pasa los filtros de la URL a la API y vuelta y
   `filtros.service.ts` es lo único que escribe la URL; la lista y el mapa los comparten, D53, D54), `radar/` (`mapa.page` en `/mapa`, que pide
@@ -92,7 +92,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   leer alertas) y `primeros-pasos/` (`/primeros-pasos` y el aviso de Ofertas mientras falte el modelo o el CV; los
   textos de cada paso, en `textos.ts` según su `variante`, D65).
   `src/app/api/` es generado: no editarlo a mano. Traducción en `src/locale/` (`messages.json` generado por
-  `npm run i18n`, `messages.en.json` a mano; un test comprueba que no falte ni sobre ninguno). Colores y fuente en `src/styles.css` (`@theme`, D41).
+  `npm run i18n`, `messages.en.json` a mano; un test comprueba que no falte ni sobre ninguno). Colores (por uso, con modo oscuro bajo `[data-tema="oscuro"]`) y fuente en `src/styles.css` (`@theme`, D74).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
 - `cli.py`: argparse. `jobbot.py` en la raíz es solo un wrapper.

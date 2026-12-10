@@ -1,10 +1,10 @@
-<article class="flex h-full flex-col border-l border-linea bg-white shadow-xl" aria-labelledby="ficha-titulo">
+<article class="flex h-full flex-col border-l border-linea bg-superficie shadow-xl" aria-labelledby="ficha-titulo">
   <div class="flex items-start gap-3 border-b border-linea p-4">
     @if (o(); as o) {
       <!-- Anillo de radar: la nota y si viene del modelo o del encaje rápido -->
       <div class="relative size-16 shrink-0" [title]="o.analizada ? tituloModelo : tituloRapido">
         <svg viewBox="0 0 36 36" class="size-16 -rotate-90" aria-hidden="true">
-          <circle cx="18" cy="18" r="15.5" fill="none" stroke="#e3e9e6" stroke-width="3.5" />
+          <circle cx="18" cy="18" r="15.5" fill="none" class="stroke-papel-2" stroke-width="3.5" />
           <circle cx="18" cy="18" r="15.5" fill="none" [attr.stroke]="color()" stroke-width="3.5"
                   stroke-linecap="round" [attr.stroke-dasharray]="(nota() ?? 0) * 0.974 + ' 97.4'" />
         </svg>

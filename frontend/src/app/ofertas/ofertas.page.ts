@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../api/api';
 import { contarEstados, contarUbicaciones, listarBusquedas, listarOfertas } from '../api/functions';
 import { Busqueda, OfertaResumen, Ubicaciones } from '../api/models';
-import { colorEncaje, fechaCorta, lugarOferta, nombreEstado, nota, salario } from '../nucleo/encaje';
+import { fechaCorta, lugarOferta, nivel, nombreEstado, nota, salario } from '../nucleo/encaje';
 import { mensajeError } from '../nucleo/tareas.service';
 import { FichaComponent } from '../radar/ficha.component';
 import { AvisoPrimerosPasosComponent } from '../primeros-pasos/aviso-primeros-pasos.component';
@@ -14,6 +14,12 @@ import { FiltrosService } from './filtros.service';
 
 /** Ofertas por página ("Cargar más" pide las siguientes). */
 export const POR_PAGINA = 50;
+
+const NOMBRE_NIVEL = {
+  alto: $localize`Encaje alto`,
+  medio: $localize`Encaje medio`,
+  bajo: $localize`Encaje bajo`,
+};
 
 /** Ofertas (vista principal, D53): todas las que cumplen los filtros, con o sin posición en el mapa. */
 @Component({
@@ -47,7 +53,6 @@ export class OfertasPage {
   private peticion = 0;
 
   protected readonly nota = nota;
-  protected readonly color = colorEncaje;
   protected readonly nombreEstado = nombreEstado;
   protected readonly salario = salario;
   protected readonly fecha = fechaCorta;
@@ -55,6 +60,19 @@ export class OfertasPage {
   protected readonly tituloModelo = $localize`Puntuación del modelo`;
   protected readonly tituloRapido = $localize`Encaje rápido (sin modelo)`;
   protected readonly sinEmpresa = $localize`Empresa sin indicar`;
+
+  /** Nivel de encaje en la lista (D74): verde, ámbar o gris. El mapa conserva su escala azul (`colorEncaje`). */
+  protected nombreNivel(n: number): string {
+    return NOMBRE_NIVEL[nivel(n)];
+  }
+
+  protected textoNivel(n: number): string {
+    return { alto: 'text-verde', medio: 'text-ocre', bajo: 'text-grafito' }[nivel(n)];
+  }
+
+  protected puntoNivel(n: number): string {
+    return { alto: 'bg-verde', medio: 'bg-ocre', bajo: 'border-[1.5px] border-grafito' }[nivel(n)];
+  }
 
   constructor() {
     // el buscador ya espera a que se deje de teclear; aquí cada cambio de filtro recarga desde la primera página

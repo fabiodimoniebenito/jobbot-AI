@@ -1,7 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { cambiarIdioma, idiomaActual } from './nucleo/idioma';
 import { TareasService } from './nucleo/tareas.service';
+import { cambiarTema, tema } from './nucleo/tema';
 
 @Component({
   selector: 'app-root',
@@ -17,7 +18,16 @@ export class App {
       ? $localize`:Va en inglés en los dos idiomas:Switch to English`
       : $localize`:Va en español en los dos idiomas:Cambiar a español`;
 
+  protected readonly oscuro = computed(() => tema() === 'oscuro');
+  protected readonly rotuloTema = computed(() =>
+    this.oscuro() ? $localize`Cambiar a modo claro` : $localize`Cambiar a modo oscuro`,
+  );
+
   protected cambiar() {
     cambiarIdioma(this.otro);
+  }
+
+  protected alternarTema() {
+    cambiarTema(this.oscuro() ? 'claro' : 'oscuro');
   }
 }

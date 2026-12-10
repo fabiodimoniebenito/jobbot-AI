@@ -5,8 +5,18 @@
   <title>jobbot</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#18324a">
+  <meta name="theme-color" content="#f3f4f1">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <!-- El tema antes de pintar nada, para que el modo oscuro no parpadee en claro (D74; lo mismo que nucleo/tema.ts) -->
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('jobbot.tema'); } catch (e) {}
+      if (t !== 'claro' && t !== 'oscuro') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+      document.documentElement.dataset.tema = t;
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'oscuro' ? '#0f1114' : '#f3f4f1');
+    })();
+  </script>
 </head>
 <body>
   <app-root></app-root>

@@ -11,7 +11,7 @@
 
   <form class="mt-6 space-y-8" (ngSubmit)="guardar()">
     @for (g of grupos; track g.id) {
-      <fieldset class="rounded-lg border border-linea bg-white p-4">
+      <fieldset class="rounded-lg border border-linea bg-superficie p-4">
         <legend class="px-1 font-semibold">{{ g.nombre }}</legend>
         <p class="-mt-1 mb-4 text-sm text-grafito">{{ g.texto }}</p>
 

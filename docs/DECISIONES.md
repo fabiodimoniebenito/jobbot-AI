@@ -760,7 +760,8 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   Windows 11) sobre el mismo FastAPI y la misma interfaz, empaquetada con PyInstaller o Nuitka; datos del usuario en
   `%LOCALAPPDATA%\jobbot` en vez de junto al código (`config.BASE`); PDF con el Edge del sistema
   (`chromium.launch(channel="msedge")`) en vez del Chromium de Playwright; Ollama y Tesseract, instalaciones aparte y
-  opcionales; una sola instancia abierta.
+  opcionales; una sola instancia abierta. El `.exe` se publica como descarga en GitHub Releases, no en el propio
+  repositorio (no pesa en el historial y cada versión etiquetada lleva el suyo).
 - **Por qué:** jobbot ya es una app local (SQLite, Ollama, clave de cifrado en el equipo, middleware D63 que solo
   acepta `127.0.0.1`): el escritorio es una ventana encima, sin reescribir nada. Una instancia alojada obliga a login,
   HTTPS, límite de intentos y copias, y deja en un servidor la clave del modelo y la contraseña de Gmail junto a un
@@ -782,8 +783,8 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   las ofertas sale dentro de `<oferta_no_confiable>`; no hay herramienta para cambiar los hechos del CV ni las
   `competencias_adyacentes`; Ajustes solo para leer y sin secretos; anotaciones `readOnlyHint`/`destructiveHint`.
   Opción a estudiar: que el propio agente escriba la adaptación y una herramienta `guardar_adaptacion` la valide en
-  `domain` (`valid_skills`, `valid_adjacent`, `compose_perfil`) antes de generar el PDF. Va después de la demo (W5) y
-  antes o junto al escritorio (W6), con el que comparte las rutas de usuario y el arranque sin `.env`. Distribución
+  `domain` (`valid_skills`, `valid_adjacent`, `compose_perfil`) antes de generar el PDF. Va el último, después de la demo
+  (W5) y del escritorio (W6), y aprovecha de W6 las rutas de usuario y el arranque sin `.env`. Distribución
   posible como extensión de Claude Desktop (`.mcpb`).
 - **Por qué:** `services/` ya está separada de la interfaz y varios procesos sobre la misma base ya funcionan
   (`transaccion()` con `BEGIN IMMEDIATE`, cerrojo de Ollama), así que es una tercera entrada barata. El agente junta
@@ -797,3 +798,22 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
 - **Cuesta:** analizar y preparar tardan minutos con Ollama y el agente tiene que consultar la tarea; marcar el texto
   como no confiable reduce la inyección pero no la elimina; una herramienta más que mantener cuando cambian los
   servicios.
+
+### D74. Rediseño de Ofertas en tarjetas y modo oscuro (dic-2026)
+- **Decisión:** la lista de Ofertas sigue la maqueta de `preview/`: título con el total y «Buscar ofertas nuevas»
+  arriba, los filtros en una tarjeta encima de la lista (`app-filtros disposicion="horizontal"`: búsquedas guardadas,
+  encaje y orden como botones; el mapa conserva la columna con desplegables) y cada oferta en una tarjeta con la nota,
+  un punto y el rótulo de su nivel (verde, ámbar o gris), el lugar y las competencias que tienes y las que faltan como
+  etiquetas. Paleta neutra con un acento azul y letra Inter (sustituye a D41). Los colores se nombran por uso
+  (`papel`, `superficie`, `tinta`, `linea`, `acento`…) y el modo oscuro solo cambia sus valores bajo
+  `[data-tema="oscuro"]`; `nucleo/tema.ts` lo guarda en el navegador (por defecto, el del sistema) y `index.html` lo
+  pone antes de cargar la app para que no parpadee. Botón de sol/luna en la cabecera.
+- **Por qué:** la lista con filtros en una columna lateral era densa y poco amigable; la tarjeta deja leer cada oferta
+  de un vistazo. Con los colores por uso, el modo oscuro no obliga a tocar cada plantilla (`bg-white` pasó a
+  `bg-superficie`).
+- **Descartado:** variantes `dark:` en cada plantilla (cientos de clases que mantener); seguir solo
+  `prefers-color-scheme` (el usuario no podría elegir); oscurecer las teselas del mapa con un filtro CSS (se pidió dejar
+  el mapa como está).
+- **Cuesta:** dos colores para el encaje: verde/ámbar/gris en la lista y la escala azul de siempre en el mapa y en el
+  anillo de la ficha (`colorEncaje`); las teselas del mapa siguen claras en modo oscuro; una dependencia de letra nueva
+  (`@fontsource-variable/inter`) en lugar de Geologica.

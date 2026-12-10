@@ -11,7 +11,7 @@ import { TareasService, mensajeError } from '../nucleo/tareas.service';
   imports: [RouterLink],
   template: `
     <div class="flex flex-wrap items-center gap-2">
-      <button type="button" class="boton-principal" (click)="buscar()" [disabled]="buscando()">
+      <button type="button" class="boton-fuerte" (click)="buscar()" [disabled]="buscando()">
         @if (buscando()) {
           <ng-container i18n>Buscando…</ng-container>
         } @else {
