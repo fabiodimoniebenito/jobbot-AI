@@ -48,7 +48,7 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
                                                             │      (el resto del CV sale del PDF maestro)
                                                             ▼
                                        data/salidas/<fecha>_<empresa>_<puesto>/
-                                           CV_Fabio_Dimonie.pdf  (plantilla = CV maestro)
+                                           CV_<Nombre>.pdf       (plantilla = CV maestro)
                                            carta.txt             (editable)
                                                             ▼
                                        review: editar / enviar / descartar / enviada a mano
@@ -143,7 +143,7 @@ vistas se reconocen por su número de oferta de LinkedIn.
 |---|---|
 | `data/jobbot.db` | Base SQLite: todas las ofertas (con su borrador y la adaptación del CV) y las huellas de las ya vistas. |
 | `data/ofertas.html` | **Todas** las ofertas vistas: puntuación, estado, enlace, motivo. Incluye descartadas. Para las que tienen borrador, enlaces al CV y la carta y desplegables para leerlos ahí mismo. Se regenera sola (y con `list`). |
-| `data/salidas/<fecha>_<empresa>_<puesto>/` | `CV_Fabio_Dimonie.pdf` y `carta.txt`. Retoca `carta.txt`: `review` lee siempre ese archivo. |
+| `data/salidas/<fecha>_<empresa>_<puesto>/` | `CV_<Nombre>.pdf` y `carta.txt`. Retoca `carta.txt`: `review` lee siempre ese archivo. |
 | `data/registro.csv` | Historial: fecha, empresa, puesto, puntuación, enlace, estado. |
 | `cv_base.json` | Perfil y CV maestro. |
 
@@ -179,7 +179,7 @@ Programador de tareas de Windows: tarea diaria que ejecute `py jobbot.py scan` e
 `review` cuando quieras.
 
 ## CV maestro y formato
-El **PDF maestro** (`CV_Fabio_Dimonie_Junior_Backend.pdf`, ruta en `MASTER_CV`) manda. `py jobbot.py sync-cv` muestra
+El **PDF maestro** (`cv_maestro.pdf` en la raíz, u otra ruta en `MASTER_CV`) manda. `py jobbot.py sync-cv` muestra
 qué cambiaría en `cv_base.json`; con `--aplicar` lo escribe (antes copia `cv_base.json.bak`). Los logros de
 `cv_base.json` que el PDF ya no tiene pasan a `logros_extra`: no salen en el CV, pero la carta puede usarlos.
 El PDF se genera desde `plantilla/cv.html.j2` + `plantilla/cv.css` (Jinja2 + Playwright/Chromium). Por oferta solo varía:

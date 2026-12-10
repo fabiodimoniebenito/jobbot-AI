@@ -3,7 +3,8 @@ cv_base.json
 data/
 __pycache__/
 .pytest_cache/
-CV_Fabio_Dimonie_Junior_Backend.pdf
+# el CV maestro y cualquier otro PDF de la raíz: datos personales
+/*.pdf
 cv_base.json.bak
 jobbot/web/static/
 frontend/node_modules/

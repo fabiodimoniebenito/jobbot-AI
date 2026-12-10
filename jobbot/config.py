@@ -11,7 +11,7 @@ load_dotenv(BASE / ".env")
 
 CV_FILE = Path(os.getenv("CV_FILE", BASE / "cv_base.json"))
 TEMPLATE_DIR = BASE / "plantilla"
-MASTER_CV = Path(os.getenv("MASTER_CV", BASE / "CV_Fabio_Dimonie_Junior_Backend.pdf"))  # CV maestro: manda sobre cv_base.json
+MASTER_CV = Path(os.getenv("MASTER_CV", BASE / "cv_maestro.pdf"))  # CV maestro: manda sobre cv_base.json
 
 # Demo pública (D72, D75): sin login, así que solo en este modo la web admite nombres de host que no son de este
 # equipo (JOBBOT_HOSTS, separados por comas: el dominio donde se publica).
