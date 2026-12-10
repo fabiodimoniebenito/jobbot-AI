@@ -21,6 +21,8 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 - Tests (sin red ni API): `py -m pip install -r requirements-dev.txt` y `py -m pytest`. Usan `cv_base.example.json`.
   `tests/test_e2e.py` prueba la interfaz **compilada** en Chromium (`py -m playwright install chromium`): tras tocar el
   frontend, `npm run build` antes; si falta la compilación o Chromium, se omite (D58).
+- CI (D78): `.github/workflows/tests.yml` pasa `pytest` (Python 3.13) y `ng test` + `ng build` (Node 24) en cada push a
+  `main` y en cada PR; sin secretos ni despliegue. Un test que dependa de `.env`, `cv_base.json` o `data/` fallará allí.
 - Salida generada en `data/`: `jobbot.db` (SQLite), `ofertas.html`, `registro.csv`, `salidas/`. Los JSON antiguos
   (`ofertas.json`, `pendientes.json`, `vistas.json`) solo los lee `migrar`.
 
@@ -180,8 +182,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   errores del servidor siguen en español. El e2e abre el navegador en español (`locale="es-ES"`).
 - **No editar `data/jobbot.db` a mano** ni borrar filas sin preguntar: es la única copia de los datos. Las transacciones
   evitan que dos procesos se pisen, pero una limpieza manual se hace con `scan` parado y tras copiar la base.
-- Los tests nunca tocan la base real: `conftest.py` (`_aislado`, automático) pone `db.DB_FILE` y `cifrado.CLAVE_FILE`
-  en una carpeta temporal y quita del entorno todos los `AJUSTES` del `.env` de quien los ejecuta (valen los valores por
+- Los tests nunca tocan la base real: `conftest.py` (`_aislado`, automático) pone `db.DB_FILE`, `cifrado.CLAVE_FILE`,
+  `registro.csv`, `ofertas.html` y las carpetas de borradores (`OUT_DIR`) en una carpeta temporal, espera al final a las
+  tareas que el test dejó en marcha (si no acaban, el test falla: escribirían en `data/` con las rutas ya devueltas) y quita del entorno todos los `AJUSTES` del `.env` de quien los ejecuta (valen los valores por
   defecto; cada test pone los suyos con `monkeypatch.setenv` o `ajustes.guardar`). Tampoco usan red (`conftest.py` deja
   el geocodificador sin red): Adzuna, Jooble, Nominatim y el modelo se simulan (`tests/test_fuentes.py`,
   `test_jooble.py`, `test_radar.py`, `test_api.py`). `TestClient` llama con Host `testserver`, que `conftest.py` añade a

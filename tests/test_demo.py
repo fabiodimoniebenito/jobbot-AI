@@ -1,5 +1,6 @@
 """Demo pública (D77): datos inventados al arrancar, el "modelo" de reglas fijas, qué deja hacer y que no sale a la red."""
 import json
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -75,7 +76,13 @@ def test_que_deja_hacer_la_demo(en_demo):
         assert c.get("/api/config").json()["demo"] is True
         assert c.get("/api/busquedas").status_code == 200
         o = c.get("/api/ofertas").json()["elementos"][0]
-        assert c.post(f"/api/ofertas/{o['id']}/analizar").status_code == 202
+        r = c.post(f"/api/ofertas/{o['id']}/analizar")
+        assert r.status_code == 202
+        for _ in range(200):  # el análisis va en una tarea: se espera a que acabe antes de seguir
+            if c.get(f"/api/tareas/{r.json()['tarea_id']}").json()["estado"] != "en_curso":
+                break
+            time.sleep(0.02)
+        assert c.get(f"/api/tareas/{r.json()['tarea_id']}").json()["estado"] == "hecha"
         assert c.post(f"/api/ofertas/{o['id']}/estado", json={"accion": "descartar"}).status_code == 200
         cerradas = [("put", "/api/ajustes", {"cambios": {"MIN_SCORE": "60"}}),
                     ("post", "/api/ofertas", {"texto": "una oferta"}),
