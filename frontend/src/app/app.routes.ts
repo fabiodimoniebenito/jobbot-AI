@@ -10,6 +10,11 @@ export const routes: Routes = [
     title: $localize`Primeros pasos` + ' · jobbot',
   },
   {
+    path: 'guia',
+    loadComponent: () => import('./guia/guia.page').then((m) => m.GuiaPage),
+    title: $localize`Cómo se usa` + ' · jobbot',
+  },
+  {
     path: 'enviar',
     loadComponent: () => import('./enviar/enviar.page').then((m) => m.EnviarPage),
     title: $localize`Para enviar` + ' · jobbot',

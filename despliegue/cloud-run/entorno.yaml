@@ -1,0 +1,5 @@
+# Variables del servicio jobbot-demo en Cloud Run (D76, D81). El resto (JOBBOT_DEMO, JOBBOT_DATA, CV_FILE) va en la
+# imagen. Se aplica con --env-vars-file, que sustituye TODAS las variables del servicio por las de este archivo.
+# JOBBOT_HOSTS: los dominios que la demo acepta en Host y en Origin. Las dos URL de Cloud Run y las de Firebase
+# Hosting, que reenvía las visitas de jobbot-demo.web.app al servicio.
+JOBBOT_HOSTS: "jobbot-demo-443395486673.europe-west1.run.app,jobbot-demo-aj5joqljrq-ew.a.run.app,jobbot-demo.web.app,jobbot-demo.firebaseapp.com"

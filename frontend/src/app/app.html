@@ -32,6 +32,16 @@
           <span class="sr-only sm:not-sr-only">{{ t.titulo }}@if (t.tarea?.progreso) { · {{ t.tarea?.progreso }} % }</span>
         </span>
       }
+      <a routerLink="/guia" routerLinkActive="bg-acento-suave text-tinta"
+         class="grid size-9 place-items-center rounded-lg hover:bg-papel hover:text-tinta"
+         aria-label="Cómo se usa" title="Cómo se usa" i18n-aria-label i18n-title>
+        <svg viewBox="0 0 24 24" class="size-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.7" />
+          <circle cx="12" cy="17" r="0.6" fill="currentColor" />
+        </svg>
+      </a>
       <button type="button" class="grid size-9 place-items-center rounded-lg hover:bg-papel hover:text-tinta"
               (click)="alternarTema()" [attr.aria-label]="rotuloTema()" [title]="rotuloTema()">
         @if (oscuro()) {
@@ -56,6 +66,7 @@
     <p class="shrink-0 border-b border-linea bg-acento-suave px-4 py-2 text-center text-xs text-tinta md:text-sm" role="note" i18n>
       <strong>Demo</strong> con ofertas y un CV inventados: analiza, prepara y descarta ofertas para ver cómo funciona. Las respuestas
       salen de reglas fijas, sin IA, nada se envía y los cambios se borran al cabo de un rato.
+      <a routerLink="/guia" class="font-semibold text-e3 underline">Cómo se usa</a>
     </p>
   }
   <main class="min-h-0 flex-1">
