@@ -7,6 +7,7 @@ import unicodedata
 
 import requests
 
+from jobbot import config
 from jobbot.config import GEOCODER_URL, GEOCODER_USER_AGENT
 from jobbot.infra import db
 
@@ -38,6 +39,8 @@ def geocodificar(lugar: str | None, pais: str | None = None, sesion=requests) ->
     if not clave:
         return None
     hay, coords = en_cache(clave)
+    if config.MODO_DEMO and not hay:  # la demo no consulta Nominatim: sus ofertas traen coordenadas (D77)
+        return None
     if hay:
         return coords
     params = {"q": normalizar(lugar), "format": "jsonv2", "limit": 1}

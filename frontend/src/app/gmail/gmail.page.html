@@ -11,7 +11,7 @@
   }
 
   @if (estado(); as e) {
-    <section class="mt-6 rounded-lg border border-linea bg-white p-4" aria-labelledby="cuenta-gmail">
+    <section class="mt-6 rounded-lg border border-linea bg-superficie p-4" aria-labelledby="cuenta-gmail">
       <h2 id="cuenta-gmail" class="font-semibold" i18n>Cuenta</h2>
       @if (e.configurado) {
         <p class="mt-1 text-sm" i18n>
@@ -44,7 +44,7 @@
     </section>
 
     @if (e.configurado) {
-      <section class="mt-6 rounded-lg border border-linea bg-white p-4" aria-labelledby="leer-alertas">
+      <section class="mt-6 rounded-lg border border-linea bg-superficie p-4" aria-labelledby="leer-alertas">
         <h2 id="leer-alertas" class="font-semibold" i18n>Leer alertas</h2>
         <p class="mt-1 rounded-md bg-ocre-claro px-3 py-2 text-xs text-tinta" i18n>
           Cada oferta nueva llama al modelo (cuesta dinero con Anthropic) y los correos procesados quedan marcados como

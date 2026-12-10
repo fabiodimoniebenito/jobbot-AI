@@ -20,11 +20,11 @@ def _oferta(**kw):
 def test_html_incluye_cv_y_carta(out, tmp_path):
     d = out / "20260101_acme_backend"
     d.mkdir(parents=True)
-    (d / "CV_Fabio_Dimonie.pdf").write_bytes(b"%PDF-1.4")
+    (d / "CV_Nombre_Apellido.pdf").write_bytes(b"%PDF-1.4")
     (d / "carta.txt").write_text("Hola <script>alert(1)</script>", encoding="utf-8")
-    storage.record_offer("pendiente", _oferta(pdf=str(d / "CV_Fabio_Dimonie.pdf")))
+    storage.record_offer("pendiente", _oferta(pdf=str(d / "CV_Nombre_Apellido.pdf")))
     html = (tmp_path / "ofertas.html").read_text(encoding="utf-8")
-    assert "salidas/20260101_acme_backend/CV_Fabio_Dimonie.pdf" in html
+    assert "salidas/20260101_acme_backend/CV_Nombre_Apellido.pdf" in html
     assert "salidas/20260101_acme_backend/carta.txt" in html
     assert "&lt;script&gt;" in html and "<script>" not in html
 

@@ -1,21 +1,58 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geologica";
+@import "@fontsource-variable/inter";
 
-/* Carta de navegación: papel frío, tinta azul pizarra; el encaje en una sola escala de ultramar (D41) */
+/* Modo oscuro (D74): lo marca data-tema="oscuro" en <html>, no la preferencia del sistema a secas, para que el
+   usuario pueda elegir. Las utilidades `dark:` siguen la misma marca. */
+@custom-variant dark (&:where([data-tema="oscuro"], [data-tema="oscuro"] *));
+
+/* Papel neutro, superficies blancas y un solo acento azul (D74). Los colores van por nombre de uso, no por tono: el
+   modo oscuro solo cambia los valores (abajo) y las plantillas no saben en qué modo están. */
 @theme {
-  --font-sans: "Geologica Variable", ui-sans-serif, system-ui, sans-serif;
-  --color-papel: #eef2f0;
-  --color-papel-2: #e3e9e6;
-  --color-tinta: #18324a;
-  --color-grafito: #5d6f7e;
-  --color-linea: #c9d3d1;
-  --color-e0: #d3dde9;
-  --color-e1: #8fb0d9;
-  --color-e2: #3f6fc2;
-  --color-e3: #1b3e99;
-  --color-ocre: #b07a0f;
-  --color-ocre-claro: #f6ead0;
-  --color-peligro: #a33a3a;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-papel: #f3f4f1; /* fondo de la página */
+  --color-papel-2: #eef0ec; /* fondo de etiquetas neutras y zonas hundidas */
+  --color-superficie: #ffffff; /* tarjetas, paneles, campos */
+  --color-tinta: #16191d;
+  --color-grafito: #5c626a;
+  --color-linea: #dde0da;
+  --color-linea-fuerte: #cdd1ca; /* bordes de campos y botones */
+  --color-acento: #2457d6; /* fondo de lo elegido y del botón principal */
+  --color-acento-suave: #eef2fb;
+  --color-e0: #dce5f8;
+  --color-e1: #9db6ee;
+  --color-e2: #2457d6; /* foco y avisos de actividad */
+  --color-e3: #2457d6; /* enlaces y texto de acento */
+  --color-verde: #1e7f45;
+  --color-verde-claro: #e4f2e9;
+  --color-verde-tinta: #155c33;
+  --color-ocre: #8a5a06;
+  --color-ocre-claro: #fbeedc;
+  --color-ocre-tinta: #7a4c05;
+  --color-peligro: #b42318;
+}
+
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --color-papel: #0f1114;
+  --color-papel-2: #23272d;
+  --color-superficie: #171a1e;
+  --color-tinta: #e7e9ec;
+  --color-grafito: #9ba2ab;
+  --color-linea: #2a2f36;
+  --color-linea-fuerte: #3a4048;
+  --color-acento: #3d6ce5;
+  --color-acento-suave: #1d2740;
+  --color-e0: #22304f;
+  --color-e1: #4a64a8;
+  --color-e2: #6e95f0;
+  --color-e3: #8aaaf5;
+  --color-verde: #5cc98a;
+  --color-verde-claro: #16301f;
+  --color-verde-tinta: #8fddae;
+  --color-ocre: #e0a84a;
+  --color-ocre-claro: #3a2c14;
+  --color-ocre-tinta: #f0c27a;
+  --color-peligro: #f08a80;
 }
 
 @layer base {
@@ -43,22 +80,43 @@
 
 @layer components {
   .boton {
-    @apply inline-flex items-center gap-2 rounded-md border border-linea bg-white px-3 py-1.5 text-sm font-medium text-tinta transition-colors hover:border-grafito disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-[10px] border border-linea-fuerte bg-superficie px-3.5 py-2 text-sm font-semibold text-tinta transition-colors hover:border-tinta disabled:cursor-not-allowed disabled:opacity-50;
   }
   .boton-principal {
-    @apply inline-flex items-center gap-2 rounded-md bg-e3 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-tinta disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-[10px] bg-acento px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-acento/90 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  /* la acción de la página (Buscar nuevas): tinta sobre papel, la más visible */
+  .boton-fuerte {
+    @apply inline-flex items-center justify-center gap-2 rounded-[10px] bg-tinta px-4 py-2.5 text-sm font-semibold text-superficie transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .boton-peligro {
-    @apply inline-flex items-center gap-2 rounded-md border border-peligro/40 bg-white px-3 py-1.5 text-sm font-medium text-peligro hover:bg-peligro hover:text-white disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-[10px] border border-peligro/40 bg-superficie px-3.5 py-2 text-sm font-semibold text-peligro hover:bg-peligro hover:text-superficie disabled:opacity-50;
   }
   .campo {
-    @apply w-full rounded-md border border-linea bg-white px-2.5 py-1.5 text-sm text-tinta placeholder:text-grafito/70 focus:border-e2;
+    @apply w-full rounded-[10px] border border-linea-fuerte bg-superficie px-3 py-2 text-sm text-tinta placeholder:text-grafito/80 focus:border-acento;
   }
   .etiqueta {
-    @apply mb-1 block text-xs font-medium text-grafito;
+    @apply mb-1.5 block text-[13px] font-semibold text-tinta;
+  }
+  .tarjeta {
+    @apply rounded-2xl border border-linea bg-superficie;
   }
   /* botón de filtro que se marca y desmarca (aria-pressed) */
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full border border-linea bg-white px-2.5 py-1 text-xs text-tinta transition-colors hover:border-grafito aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-white;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-linea-fuerte bg-superficie px-3 py-1.5 text-[13px] font-medium text-tinta transition-colors hover:border-tinta aria-pressed:border-acento aria-pressed:bg-acento aria-pressed:text-white;
+  }
+  /* lo mismo, en grupo de opciones (encaje, orden) */
+  .chip-cuadrado {
+    @apply inline-flex items-center gap-1.5 rounded-lg border border-linea-fuerte bg-superficie px-3 py-1.5 text-[13px] font-medium text-tinta transition-colors hover:border-tinta aria-pressed:border-acento aria-pressed:bg-acento aria-pressed:text-white;
+  }
+  /* etiquetas de una oferta: lugar, competencias que tienes y huecos */
+  .marca {
+    @apply inline-flex items-center gap-1 rounded-md bg-papel-2 px-2 py-1 text-xs font-semibold text-tinta;
+  }
+  .marca-si {
+    @apply rounded-md bg-verde-claro px-2 py-1 text-xs text-verde-tinta;
+  }
+  .marca-no {
+    @apply rounded-md bg-ocre-claro px-2 py-1 text-xs text-ocre-tinta;
   }
 }

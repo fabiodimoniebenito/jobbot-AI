@@ -1,0 +1,105 @@
+{
+  "datos": {
+    "nombre": "Alex Romero Vidal",
+    "ubicacion": "Madrid, España",
+    "email": "alex.romero@example.com",
+    "linkedin": "linkedin.com/in/ejemplo-demo",
+    "github": "github.com/ejemplo-demo",
+    "carnet": ""
+  },
+  "perfil_base": "Desarrollador backend junior con Java y Spring Boot, con experiencia en prácticas construyendo APIs REST y sus pruebas. Busco un equipo del que aprender y al que aportar.",
+  "educacion": [
+    {
+      "titulo": "CFGS en Desarrollo de Aplicaciones Multiplataforma (DAM)",
+      "centro": "Instituto Ficticio de Formación Profesional",
+      "inicio": "Sept 2024",
+      "fin": "Jun 2026"
+    }
+  ],
+  "experiencia": [
+    {
+      "puesto": "Desarrollador Backend (Prácticas)",
+      "empresa": "Empresa Ficticia de Software S.L.",
+      "inicio": "Mar 2026",
+      "fin": "Jun 2026",
+      "relevancia": "alta",
+      "logros": [
+        "Desarrollé tres endpoints REST con Spring Boot y Spring Data JPA para la gestión de pedidos, con PostgreSQL.",
+        "Subí la cobertura de pruebas del módulo de pedidos del 40 % al 75 % con JUnit y Mockito.",
+        "Preparé el Dockerfile del servicio para que el equipo lo arrancara en local con un solo comando."
+      ]
+    },
+    {
+      "puesto": "Dependiente",
+      "empresa": "Tienda Ficticia",
+      "inicio": "Jul 2023",
+      "fin": "Feb 2026",
+      "relevancia": "baja",
+      "logros": []
+    }
+  ],
+  "proyectos": {
+    "texto": "Proyectos personales públicos en GitHub: github.com/ejemplo-demo",
+    "nota": "No se detallan proyectos concretos; solo se remite al perfil de GitHub."
+  },
+  "competencias": {
+    "backend": [
+      "Java",
+      "Spring Boot",
+      "Spring Data JPA",
+      "Spring Web (APIs REST)",
+      "Maven"
+    ],
+    "bases_de_datos": [
+      "PostgreSQL",
+      "MySQL"
+    ],
+    "frontend": [
+      "Angular",
+      "TypeScript",
+      "HTML",
+      "CSS"
+    ],
+    "testing": [
+      "JUnit",
+      "Mockito"
+    ],
+    "herramientas": [
+      "Git",
+      "GitHub",
+      "Docker",
+      "IntelliJ IDEA"
+    ]
+  },
+  "competencias_adyacentes": [
+    {
+      "nombre": "Python",
+      "nivel": "básico"
+    },
+    {
+      "nombre": "Node.js",
+      "nivel": "en aprendizaje"
+    },
+    {
+      "nombre": "AWS",
+      "nivel": "básico"
+    }
+  ],
+  "idiomas": [
+    {
+      "idioma": "Español",
+      "nivel": "Nativo"
+    },
+    {
+      "idioma": "Inglés",
+      "nivel": "B2"
+    }
+  ],
+  "habilidades_blandas": [
+    "comunicación",
+    "trabajo en equipo",
+    "autodidacta"
+  ],
+  "perfil_cuerpo": "Desarrollador backend junior con Java y Spring Boot, con experiencia en prácticas construyendo APIs REST y sus pruebas.",
+  "perfil_cierre": "Busco un equipo del que aprender y al que aportar."
+}

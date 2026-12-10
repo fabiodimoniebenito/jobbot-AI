@@ -301,6 +301,7 @@ class ConfigWeb(BaseModel):
     mapa_atribucion: str
     adzuna_configurada: bool
     proveedor_modelo: str
+    demo: bool = False  # la demo pública (D77): datos inventados y solo algunas acciones
     paises_adzuna: list[str]
     paises_jooble: list[str]  # los que tienen clave en JOOBLE_CLAVES
 

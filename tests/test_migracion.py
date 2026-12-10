@@ -45,7 +45,7 @@ def datos(monkeypatch, tmp_path):
     pendientes = [{"id": _sha(k1)[:8], "empresa": "Acme", "puesto": "Backend",
                    "url": "https://www.linkedin.com/jobs/view/111/", "email_contacto": None, "puntuacion": 70,
                    "motivo": "encaja", "idioma": "es", "carta": "Hola",
-                   "pdf": str(tmp_path / "salidas" / "20261120_acme_backend" / "CV_Fabio_Dimonie.pdf"),
+                   "pdf": str(tmp_path / "salidas" / "20261120_acme_backend" / "CV_Nombre_Apellido.pdf"),
                    "huecos": ["Kafka"], "avisos": []}]
     vistas = sorted({_sha(k) for k in (k1, k2, k3, k4)} | {_sha("antigua|sin|oferta")})
     for n, d in (("ofertas", ofertas), ("pendientes", pendientes), ("vistas", vistas)):

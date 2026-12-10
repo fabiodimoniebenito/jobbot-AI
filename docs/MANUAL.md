@@ -69,7 +69,7 @@ Hay dos sitios, y si una opción está en los dos **manda Ajustes**:
 ## 4. Preparar tu CV (una vez, y cada vez que cambie)
 jobbot usa tu **PDF maestro** como fuente de verdad: lo que ves en el PDF es lo que sale en cada CV generado.
 
-1. Mantén el PDF maestro en la raíz del proyecto: `CV_Fabio_Dimonie_Junior_Backend.pdf` (o apunta a otro con `MASTER_CV`).
+1. Mantén el PDF maestro en la raíz del proyecto: `cv_maestro.pdf` (o apunta a otro con `MASTER_CV`).
 2. Ejecuta `py jobbot.py sync-cv` para ver qué cambiaría en `cv_base.json` (no escribe nada).
 3. Si te cuadra, ejecuta `py jobbot.py sync-cv --aplicar`. Guarda antes una copia en `cv_base.json.bak`.
 4. Para cambiar el CV en el futuro: edita el PDF maestro y repite los pasos 2 y 3. **No edites a mano el texto del CV
@@ -133,7 +133,7 @@ Todo lo generado está en `data/` (ignorado por git):
 | Archivo | Contenido |
 |---|---|
 | `data/ofertas.html` | **Todas** las ofertas vistas, con puntuación, estado, enlace y motivo. Ábrelo en el navegador. En las que tienen borrador verás también "CV (PDF)" y "Carta (.txt)", y los desplegables "Ver carta de presentación" y "Ver CV adaptado" para leerlos sin salir de la página. Si editas `carta.txt`, ejecuta `py jobbot.py list` para refrescarla. |
-| `data/salidas/<fecha>_<empresa>_<puesto>/` | `CV_Fabio_Dimonie.pdf` y `carta.txt` de cada borrador. |
+| `data/salidas/<fecha>_<empresa>_<puesto>/` | `CV_<Nombre>.pdf` y `carta.txt` de cada borrador. |
 | `data/jobbot.db` | Base de datos: todas las ofertas, sus borradores y las ya procesadas (para no repetirlas). |
 | `data/registro.csv` | Historial (fecha, empresa, puesto, puntuación, enlace, estado). |
 

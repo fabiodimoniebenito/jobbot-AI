@@ -1,5 +1,6 @@
 import os
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -15,14 +16,31 @@ def _aislado(monkeypatch, tmp_path):
     """Cada test con su base y su clave de cifrado temporales (nunca data/ real) y sin los ajustes del .env de quien
     los ejecuta: valen los valores por defecto y cada test pone los suyos con setenv o ajustes.guardar (D62)."""
     from jobbot import config
-    from jobbot.infra import cifrado, db
+    from jobbot.infra import cifrado, db, storage
     from jobbot.llm import cola
+    from jobbot.services import pipeline, rapido
+    from jobbot.web import app as web
 
     monkeypatch.setattr(db, "DB_FILE", tmp_path / "jobbot.db")
     monkeypatch.setattr(cifrado, "CLAVE_FILE", tmp_path / "clave_ajustes")
     monkeypatch.setattr(cola, "COLA_FILE", tmp_path / "ollama.lock")  # el turno del modelo, tampoco en data/
+    # lo que escribe cualquier oferta guardada o preparada: registro.csv, ofertas.html y las carpetas de borradores.
+    # Sin esto, un test que guarda ofertas sin redirigirlo a mano escribe en el data/ real (pasó con la demo, D77)
+    monkeypatch.setattr(storage, "LOG_FILE", tmp_path / "registro.csv")
+    monkeypatch.setattr(storage, "OFFERS_HTML", tmp_path / "ofertas.html")
+    for modulo in (storage, pipeline, rapido, web):
+        monkeypatch.setattr(modulo, "OUT_DIR", tmp_path / "salidas")
     for clave in [*config.AJUSTES, "JOBBOT_SECRET"]:
         monkeypatch.delenv(clave, raising=False)
+
+    yield
+    # Una tarea que el test lanzó y no esperó seguiría escribiendo cuando monkeypatch ya ha devuelto las rutas de
+    # data/ (y reservando la oferta para el test siguiente): se espera aquí, con las rutas temporales aún puestas
+    vivas = [h for h in threading.enumerate() if h.name.startswith("tarea-") and h.is_alive()]
+    for hilo in vivas:
+        hilo.join(timeout=10)
+    if sigue := [h.name for h in vivas if h.is_alive()]:
+        pytest.fail(f"El test dejó tareas en marcha: {sigue}. Espéralas antes de acabar.")
 
 
 class _SinRed:

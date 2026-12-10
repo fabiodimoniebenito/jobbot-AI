@@ -81,6 +81,11 @@ def _guardar(pares: list[tuple[dict, dict]]) -> tuple[int, int, int]:
     return len(filas) - descartadas, repetidas, descartadas
 
 
+def guardar(ofertas: list[dict], b: dict) -> tuple[int, int, int]:
+    """Ofertas que no traen las fuentes (las de la demo, D77), como si las hubiera traído la búsqueda `b`."""
+    return _guardar([(o, b) for o in ofertas])
+
+
 def ejecutar_busqueda(busqueda_id: int, informar=_nada, sesion=None) -> dict:
     b = busquedas.obtener(busqueda_id)
     encontradas, errores = _de_fuentes(b, informar, sesion)

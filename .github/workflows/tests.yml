@@ -1,0 +1,53 @@
+# Tests en cada push y pull request (D78). Solo comprueba: no despliega ni usa secretos.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:  # botón "Run workflow" en la pestaña Actions
+
+# un push nuevo a la misma rama cancela la ejecución anterior, que ya no sirve
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+# el token del workflow solo puede leer el repositorio
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"  # la misma que la imagen de la demo
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      # el Chromium sin ventana que usa el PDF del CV (test_pdf), como en la imagen de la demo
+      - run: python -m playwright install --with-deps --only-shell chromium
+      # sin red ni API: el modelo, las fuentes y el geocodificador se simulan (conftest.py). Los e2e se omiten porque
+      # este job no compila la interfaz
+      - run: python -m pytest -q
+
+  interfaz:
+    name: Interfaz (vitest y compilación)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"  # la misma que la imagen de la demo
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx ng test --watch=false
+      - run: npm run build

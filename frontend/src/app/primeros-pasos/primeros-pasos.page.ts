@@ -33,9 +33,9 @@ import { textoPaso } from './textos';
         <ol class="mt-4 space-y-3">
           @for (p of e.pasos; track p.id; let i = $index) {
             @let t = texto(p);
-            <li class="flex gap-3 rounded-lg border border-linea bg-white p-4">
+            <li class="flex gap-3 rounded-lg border border-linea bg-superficie p-4">
               <span class="grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold"
-                    [class]="p.hecho ? 'bg-e3 text-white' : 'border border-linea text-grafito'" aria-hidden="true">
+                    [class]="p.hecho ? 'bg-acento text-white' : 'border border-linea text-grafito'" aria-hidden="true">
                 {{ p.hecho ? '✓' : i + 1 }}
               </span>
               <div class="min-w-0 flex-1">

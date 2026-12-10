@@ -26,5 +26,5 @@
 <ul>{% for i in idiomas %}<li><b>{{ i.idioma }}:</b> {{ i.nivel }}.</li>{% endfor %}</ul>
 
 <h2>Información adicional</h2>
-<ul><li><b>Habilidades:</b> {{ habilidades | join(', ') }}.</li><li>{{ d.carnet }}.</li></ul>
+<ul><li><b>Habilidades:</b> {{ habilidades | join(', ') }}.</li>{% if d.carnet %}<li>{{ d.carnet }}.</li>{% endif %}</ul>
 </body></html>

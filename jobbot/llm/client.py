@@ -10,6 +10,9 @@ from jobbot.llm import cola
 
 def _llm_text(system: str, user: str, max_tokens: int, model: str, num_ctx: int | None = None,
               proveedor: str = "anthropic") -> str:
+    if proveedor == "demo":  # la demo pública (D77): respuestas con reglas fijas, sin red ni coste
+        from jobbot.llm import demo
+        return demo.responder(system, user)
     if proveedor == "ollama":
         with cola.turno():  # una llamada a la vez: en CPU, dos a la vez tardan más que una tras otra (D66)
             r = requests.post(f"{config.ajuste('OLLAMA_URL').rstrip('/')}/api/chat", timeout=600, json={

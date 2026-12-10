@@ -20,7 +20,7 @@ const RANGO_NIVEL: Record<Nivel, string> = {
   selector: 'app-filtros',
   imports: [FormsModule],
   templateUrl: './filtros.component.html',
-  host: { class: 'block space-y-4' },
+  host: { class: 'block' },
 })
 export class FiltrosComponent {
   readonly filtros = input.required<Filtros>();
@@ -31,6 +31,8 @@ export class FiltrosComponent {
   readonly ubicaciones = input<Ubicaciones | null>(null);
   /** El orden solo tiene sentido en la lista. */
   readonly conOrden = input(false);
+  /** `columna`: panel lateral (mapa). `horizontal`: tarjeta encima de la lista, con botones en vez de desplegables (D74). */
+  readonly disposicion = input<'columna' | 'horizontal'>('columna');
   readonly cambio = output<Partial<Filtros>>();
   readonly limpiar = output<void>();
 
@@ -156,6 +158,19 @@ export class FiltrosComponent {
     const actuales = this.filtros().encaje;
     if (actuales.includes(n) && actuales.length === 1) return; // siempre queda al menos uno
     this.cambio.emit({ encaje: actuales.includes(n) ? actuales.filter((x) => x !== n) : [...actuales, n] });
+  }
+
+  /** "Todas" en el encaje: los tres niveles a la vez. */
+  protected todosNiveles = computed(() => NIVELES.every((n) => this.filtros().encaje.includes(n)));
+
+  protected verTodosNiveles() {
+    this.cambio.emit({ encaje: [...NIVELES] });
+  }
+
+  /** En horizontal, con "Todos" marcado, pulsar un nivel deja solo ese; si no, lo suma o lo quita. */
+  protected pulsarNivel(n: Nivel) {
+    if (this.disposicion() === 'horizontal' && this.todosNiveles()) this.cambio.emit({ encaje: [n] });
+    else this.alternarNivel(n);
   }
 
   protected ordenar(orden: Orden) {

@@ -232,7 +232,10 @@ def test_no_se_prepara_dos_veces_a_la_vez(cliente, monkeypatch):
     t = _esperar(cliente, t1)
     assert _esperar(cliente, t["resultado"]["tarea_carta"])["estado"] == "hecha"
     assert not pipeline.preparando(o["huella"])
-    assert cliente.post(f"/api/ofertas/{o['id']}/preparar").status_code == 202
+    r = cliente.post(f"/api/ofertas/{o['id']}/preparar")
+    assert r.status_code == 202
+    # se espera hasta la carta: si no, la tarea seguiría tras el test con la oferta reservada
+    assert _esperar(cliente, _esperar(cliente, r.json()["tarea_id"])["resultado"]["tarea_carta"])["estado"] == "hecha"
 
 
 def test_preparar_una_oferta_cerrada(cliente, monkeypatch):

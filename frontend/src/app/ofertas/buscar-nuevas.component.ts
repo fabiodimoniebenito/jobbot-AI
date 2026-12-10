@@ -1,4 +1,4 @@
-import { Component, inject, output, signal } from '@angular/core';
+import { Component, computed, inject, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api/api';
 import { ejecutarRadar } from '../api/functions';
@@ -11,16 +11,19 @@ import { TareasService, mensajeError } from '../nucleo/tareas.service';
   imports: [RouterLink],
   template: `
     <div class="flex flex-wrap items-center gap-2">
-      <button type="button" class="boton-principal" (click)="buscar()" [disabled]="buscando()">
-        @if (buscando()) {
-          <ng-container i18n>Buscando…</ng-container>
-        } @else {
-          <ng-container i18n>Buscar ofertas nuevas</ng-container>
-        }
-      </button>
+      <!-- la demo (D77) no busca en las fuentes: sus ofertas son inventadas -->
+      @if (!demo()) {
+        <button type="button" class="boton-fuerte" (click)="buscar()" [disabled]="buscando()">
+          @if (buscando()) {
+            <ng-container i18n>Buscando…</ng-container>
+          } @else {
+            <ng-container i18n>Buscar ofertas nuevas</ng-container>
+          }
+        </button>
+      }
       <ng-content />
     </div>
-    @if (config.config() && !config.config()!.adzuna_configurada) {
+    @if (config.config() && !config.config()!.adzuna_configurada && !demo()) {
       <p class="rounded-md bg-ocre-claro px-3 py-2 text-xs text-tinta" i18n>
         Falta tu clave de Adzuna: ponla en <a routerLink="/herramientas/ajustes" class="text-e3 underline">Ajustes</a>
         (gratis en developer.adzuna.com).
@@ -36,6 +39,7 @@ export class BuscarNuevasComponent {
   private api = inject(Api);
   private tareas = inject(TareasService);
   protected config = inject(ConfigService);
+  protected readonly demo = computed(() => this.config.config()?.demo === true);
 
   /** Ha terminado una búsqueda: la página debe recargar. */
   readonly hecho = output<void>();

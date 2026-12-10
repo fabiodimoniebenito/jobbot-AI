@@ -199,14 +199,17 @@ Datos de noviembre-diciembre 2026; los planes gratuitos cambian, comprobar antes
 
 | Opción | Para qué | Por qué |
 |---|---|---|
-| **Railway, plan Hobby** | Tu instancia real | 5 $/mes con 5 $ de uso incluidos; volumen persistente para `jobbot.db` y los PDF |
-| **Render, gratis** | Demo pública del portfolio | Gratis, pero se duerme tras 15 min sin tráfico y su disco es efímero: vale para una demo con datos ficticios que se recargan al arrancar |
+| Railway, plan Hobby | Descartado (D72) | Era tu instancia real; el uso real pasa a escritorio (W6) |
+| Render, gratis | Descartado (D76) | Se duerme tras 15 min y tarda en despertar casi un minuto: mala primera impresión para quien llega desde el portfolio |
+| **Google Cloud Run** | Demo pública del portfolio (D76) | La misma imagen Docker; capa gratuita, se apaga sin visitas y arranca en segundos; `--max-instances=1` limita el gasto. Disco efímero: datos ficticios que se recargan al arrancar |
 | Fly.io | Descartado por ahora | Sin plan gratuito para cuentas nuevas |
 
 - **Contenedor:** Dockerfile en dos fases (Node compila Angular → imagen de Python con Chromium para el PDF). Datos en
-  `/data` (volumen).
-- **Modelo en la nube:** sin GPU, Ollama es demasiado lento; la instancia desplegada usa una API con la clave del usuario.
-- **Seguridad mínima:** login, HTTPS, límite de intentos, secretos cifrados, copia diaria de `jobbot.db`.
+  `/data`, efímeros (D75).
+- **Modelo:** la demo desplegada no usa ninguno ni necesita clave: `llm/demo.py` responde con reglas fijas, sin red
+  (D77). En el uso real (escritorio, W6) cada usuario pone su clave de Anthropic u Ollama en su equipo.
+- **Sin login (D72):** solo se despliega la demo, con datos ficticios y sin Gmail ni envío. Si algún día hubiera una
+  instancia con datos reales, necesitaría login, HTTPS, límite de intentos y copia diaria de `jobbot.db`.
 - **Modo demo** (`JOBBOT_DEMO=1`): CV de ejemplo, ofertas inventadas repartidas por un mapa, sin Gmail ni envío,
   respuestas del modelo pregrabadas.
 - **Licencias de datos:** en la instancia de cada usuario, la clave de Adzuna es suya (uso personal). Un servicio
@@ -226,7 +229,8 @@ Datos de noviembre-diciembre 2026; los planes gratuitos cambian, comprobar antes
 | **M** | Plan [`PLAN-LISTA-RADAR.md`](PLAN-LISTA-RADAR.md): M1 ubicación normalizada y filtros en la API y M2 lista en Angular (**hechos**, D54), M3 geocodificación (**hecha**, D56), M4 mapa con `/puntos` (**hecha**, D57), M5 enlaces lista↔mapa y e2e (**hecha**, D58) | Usas jobbot desde la lista; el mapa es un extra |
 | **F** | **Más fuentes** (D55): F1 repetidas entre fuentes y varias fuentes por búsqueda y F2 **Jooble** (cubre Irlanda) (**hechas**, D59), F3 páginas de empleo de empresas: Greenhouse, Lever, Ashby y Personio (**hecha**, D61) | Una búsqueda trae ofertas de Adzuna y Jooble sin repetirlas |
 | **W4** | Plan [`PLAN-W4.md`](PLAN-W4.md) (D62-D65): W4.1 Ajustes (en la base, secretos cifrados; **hecha**), W4.2 Gmail en Herramientas (**hecha**), W4.3 Primeros pasos (**hecha**), W4.4 inglés (**hecha**; rama `feat/w4-ajustes`) | Alguien sin tocar `.env` lo configura desde el navegador |
-| **W5** | Docker, login, modo demo; demo en Render y tu instancia en Railway | Enlace de demo en el README y en tu CV |
-| **W6** | Multiusuario e instalador para Windows, solo si hay interés | — |
+| **W5** | Docker y modo demo, sin login; demo en Google Cloud Run (D72, D75, D76). Imagen, despliegue y modo demo **hechos** (rama `feat/w5-demo`, D77); falta automatizar el despliegue y enlazarla en el README | Enlace de demo en el README y en tu CV |
+| **W6** | **Escritorio** (D72): `pywebview` sobre la misma web, PyInstaller o Nuitka, datos en `%LOCALAPPDATA%\jobbot`, PDF con el Edge del sistema, una sola instancia; el `.exe` se publica como descarga en GitHub Releases (sin firmar: el README explica el aviso de SmartScreen) | Alguien descarga jobbot del repo y lo usa en Windows sin Python ni terminal |
+| **MCP** | Servidor MCP por stdio en `jobbot/mcp/`: buscar y ver ofertas, búsquedas, analizar y preparar como tareas, descartar y recuperar, «Para enviar»; **ninguna herramienta envía** (D73). Va el último: aprovecha las rutas de usuario y el arranque sin `.env` de W6 | Un agente prepara ofertas y te deja la lista para revisar y enviar tú |
 
 Cada fase deja algo usable y se apunta en `DECISIONES.md` lo que se decida por el camino.

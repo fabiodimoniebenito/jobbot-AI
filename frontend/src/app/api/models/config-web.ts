@@ -7,6 +7,7 @@
  */
 export interface ConfigWeb {
   adzuna_configurada: boolean;
+  demo?: boolean;
   mapa_atribucion: string;
   mapa_teselas: string;
   paises_adzuna: Array<string>;

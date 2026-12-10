@@ -15,10 +15,11 @@ jobbot: pipeline semiautomático de candidaturas.
 Nada se envía sin tu aprobación explícita en `review`.
 """
 import argparse
+import os
 import sys
 from pathlib import Path
 
-from jobbot.config import CV_FILE, DB_FILE, LOG_FILE, MASTER_CV, OFFERS_HTML
+from jobbot.config import CV_FILE, DB_FILE, LOG_FILE, MASTER_CV, MODO_DEMO, OFFERS_HTML, secretos_en_entorno
 from jobbot.domain.cv import CV
 from jobbot.infra import busquedas, empresas
 from jobbot.infra.cvs import sincronizar_maestro
@@ -117,8 +118,12 @@ def main():
                     help="vigila la página de empleo de una empresa (Greenhouse, Lever, Ashby o Personio)")
     ra.add_argument("--nombre", help="nombre de la empresa (con --empresa; si no, sale de la URL)")
     ra.add_argument("--ubicar", action="store_true", help="pone en el mapa las ofertas que solo traen ciudad en texto")
-    we = sub.add_parser("web", help="arranca la API (y la interfaz cuando exista)")
-    we.add_argument("--puerto", type=int, default=8000)
+    we = sub.add_parser("web", help="arranca la API y la interfaz")
+    # PORT lo pone la plataforma donde se publica la demo (Cloud Run y similares); argparse lo convierte solo al usar
+    # `web`, así un PORT inválido no rompe los demás comandos
+    we.add_argument("--puerto", type=int, default=os.getenv("PORT", "8000"))
+    we.add_argument("--host", default="127.0.0.1",
+                    help="dónde escucha; otro que no sea este equipo (p. ej. 0.0.0.0) solo en modo demo")
     mi = sub.add_parser("migrar", help="pasa ofertas.json, pendientes.json y vistas.json a data/jobbot.db (no los borra)")
     mi.add_argument("--forzar", action="store_true", help="vacía la base y vuelve a migrar (antes la copia)")
     args = ap.parse_args()
@@ -173,8 +178,13 @@ def main():
         _radar(args)
     elif args.cmd == "web":
         import uvicorn
-        # solo en este equipo: la API no tiene login hasta la fase W5 (D36)
-        uvicorn.run("jobbot.web.app:app", host="127.0.0.1", port=args.puerto)
+        # sin login (D72): fuera de este equipo solo la demo, que no tiene datos reales ni secretos (D75)
+        if args.host not in ("127.0.0.1", "localhost", "::1") and not MODO_DEMO:
+            sys.exit("Sin login, la web solo escucha fuera de este equipo en modo demo (JOBBOT_DEMO=1).")
+        if MODO_DEMO and (secretos := secretos_en_entorno()):
+            # la demo es pública y anónima: una clave en el entorno la podría gastar cualquiera
+            sys.exit(f"El modo demo no arranca con secretos en el entorno: {', '.join(secretos)}.")
+        uvicorn.run("jobbot.web.app:app", host=args.host, port=args.puerto)
     elif args.cmd == "migrar":
         try:
             print(migrar(args.forzar))

@@ -11,7 +11,7 @@ import { RouterLink } from '@angular/router';
       <ul class="mt-6 grid gap-4 sm:grid-cols-2">
         @for (h of herramientas; track h.ruta) {
           <li>
-            <a [routerLink]="h.ruta" class="block h-full rounded-lg border border-linea bg-white p-5 hover:border-grafito">
+            <a [routerLink]="h.ruta" class="block h-full rounded-lg border border-linea bg-superficie p-5 hover:border-grafito">
               <h2 class="font-semibold">{{ h.nombre }}</h2>
               <p class="mt-1 text-sm text-grafito">{{ h.texto }}</p>
             </a>

@@ -7,7 +7,13 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 ## Comandos (Windows; usar `py`, `python` puede no estar en el PATH)
 - `py -m pip install -r requirements.txt`
 - `py jobbot.py scan [--todos]`, `preparar <id>… | --todas [--forzar]`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … [--fuentes adzuna jooble] | --empresa URL [--nombre N] | --ubicar]`, `web [--puerto]` (también `py -m jobbot ...`)
-- Web: `py jobbot.py web` → http://127.0.0.1:8000 (interfaz) y `/docs` (API); solo en este equipo, sin login hasta W5.
+- Web: `py jobbot.py web` → http://127.0.0.1:8000 (interfaz) y `/docs` (API); solo en este equipo y sin login (D72: solo se despliega la demo; el uso real será de escritorio).
+- Demo en Docker (D75): `docker build -t jobbot-demo .` y `docker run --rm -p 8000:8000 jobbot-demo`. Escuchar fuera
+  de `127.0.0.1` (`web --host 0.0.0.0`) exige `JOBBOT_DEMO=1`; `JOBBOT_HOSTS` añade el dominio público y `PORT` el
+  puerto. En modo demo (D77) `web` no arranca con ajustes secretos en el entorno, carga al arrancar las ofertas y el CV
+  inventados de `jobbot/datos_demo/`, el modelo es `llm/demo.py` (reglas fijas, sin red) y la API solo deja analizar,
+  preparar y cambiar el estado de una oferta (403 al resto); `fetch_page`, `disponibilidad` y `geo` no salen a la red.
+  Desplegada en Google Cloud Run (D76). `.dockerignore` deja fuera `.env`, `cv_base.json`, los PDF y `data/`: mantenerlo así.
 - Interfaz (Angular, `frontend/`): `npm install`, `npm run build` (compila en `jobbot/web/static/`, ignorado por git),
   `npm start` (desarrollo en :4200 con proxy de `/api` a :8000), `npm test` (vitest), `npm run api` (regenera
   `openapi.json` y el cliente `src/app/api/`: tras cambiar rutas o esquemas de la API) y `npm run i18n` (extrae los
@@ -15,6 +21,8 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 - Tests (sin red ni API): `py -m pip install -r requirements-dev.txt` y `py -m pytest`. Usan `cv_base.example.json`.
   `tests/test_e2e.py` prueba la interfaz **compilada** en Chromium (`py -m playwright install chromium`): tras tocar el
   frontend, `npm run build` antes; si falta la compilación o Chromium, se omite (D58).
+- CI (D78): `.github/workflows/tests.yml` pasa `pytest` (Python 3.13) y `ng test` + `ng build` (Node 24) en cada push a
+  `main` y en cada PR; sin secretos ni despliegue. Un test que dependa de `.env`, `cv_base.json` o `data/` fallará allí.
 - Salida generada en `data/`: `jobbot.db` (SQLite), `ofertas.html`, `registro.csv`, `salidas/`. Los JSON antiguos
   (`ofertas.json`, `pendientes.json`, `vistas.json`) solo los lee `migrar`.
 
@@ -36,8 +44,8 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 ## Arquitectura (paquete `jobbot/`)
 Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `domain` → `config`. `domain` es lógica pura
 (sin red ni escribir en disco; solo lee `cv_base.json` al importar) y es lo que cubren los tests.
-- `config.py`: rutas (`data/`) y variables de entorno del equipo (`CV_FILE`, que los tests apuntan al CV de ejemplo,
-  `MASTER_CV`, `TESSERACT_CMD`, `JOOBLE_URL`…). Lo que el usuario configura (modelo y su clave, `MIN_SCORE`,
+- `config.py`: rutas (`data/`, o `JOBBOT_DATA`) y variables de entorno del equipo (`CV_FILE`, que los tests apuntan al CV de ejemplo,
+  `MASTER_CV`, `TESSERACT_CMD`, `JOOBLE_URL`, `JOBBOT_DEMO`/`JOBBOT_HOSTS` de la demo, D75…). Lo que el usuario configura (modelo y su clave, `MIN_SCORE`,
   `EXCLUIR_TITULOS`, claves de Adzuna/Jooble/Gmail, mapa) está en `AJUSTES` y se lee **al usarlo** con
   `config.ajuste(clave)` (o `min_score()`, `excluir_titulos()`, `jooble_claves()`): Ajustes de la web > `.env` >
   defecto (D62). Nunca `from jobbot.config import` de un ajuste: se quedaría con el valor del arranque. `config` no
@@ -49,7 +57,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `ciudad_de_areas`, `pais_de`, `modalidad`, `ubicar`: ciudad, país y presencial/híbrido/remoto; alias en `ALIAS`, D54),
   `disponibilidad.py` (`veredicto`: abierta, cerrada o desconocido por el código HTTP y frases de "ya no disponible", D71), `links.py` (`job_id`, `extract_job_links`,
   `extract_job_cards`), `text.py` (`html_to_text`, `slug`, `huella`).
-- `llm/`: `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_CV` y `SYSTEM_CARTA`, D68), `client.py`
+- `llm/`: `demo.py` (el "modelo" de la demo pública, D77), `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_CV` y `SYSTEM_CARTA`, D68), `client.py`
   (`claude_json()` sobre `_llm_text()`, que elige Anthropic u Ollama) y `cola.py` (`turno()`: una llamada a Ollama a la
   vez, también entre la web y la CLI, con cerrojo en `data/ollama.lock`; quien espera lo dice por `cola.aviso`, que
   `services.tareas.lanzar` apunta al `informar` de la tarea, y puede cancelarse; D66).
@@ -75,14 +83,14 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   (`ejecutar_busqueda`, `ejecutar_activas`, `ubicar`). `pipeline.analizar()` puntúa con el modelo una oferta guardada.
   `ajustes.py` (`listar`, `cambiar`, `probar`: modelo, Adzuna, Jooble; el del modelo no gasta, `llm.client.probar`) y
   `gmail.py` (`estado`, `probar`, `leer_alertas`: el `scan` de la CLI y de la web, con ofertas nuevas y aptas) y
-  `primeros_pasos.py` (`comprobar`: modelo, CV propio, fuente, búsqueda y ofertas; solo mira config y base).
+  `demo.py` (`cargar`: las ofertas de la demo, D77) y `primeros_pasos.py` (`comprobar`: modelo, CV propio, fuente, búsqueda y ofertas; solo mira config y base).
 - `web/`: `app.py` (FastAPI; rutas en `/api`, errores 404/400/422/502) y `esquemas.py` (Pydantic; `Envio.confirmar` es
   `StrictBool`). La web no lleva lógica: llama a `services/`. `openapi.py` vuelca el esquema; el `operationId` de cada ruta
   es el nombre de su función (no renombrarlas sin regenerar el cliente). Sirve la interfaz compilada de `web/static/` y
   devuelve `index.html` en cualquier ruta que no sea `/api` (rutas de Angular). Middleware D63: 403 si el `Host` no es
   `127.0.0.1`/`localhost` o si una petición que cambia algo trae un `Origin` de otra web (`HOSTS_LOCALES`).
 - `frontend/` (Angular 22, standalone, signals, Tailwind v4, Leaflet + markercluster 1.5): `main.ts` carga el idioma
-  antes de arrancar (D64), `nucleo/` (encaje y colores, tareas con sondeo de `/api/tareas`, config, `idioma.ts`: español
+  antes de arrancar (D64), `nucleo/` (encaje y colores, tareas con sondeo de `/api/tareas`, config, `tema.ts`: claro u oscuro, guardado en el navegador, D74; `idioma.ts`: español
   o inglés, guardado en el navegador; cambiarlo recarga), `ofertas/` (Ofertas en `/ofertas`, la vista principal: lista
   de 50 en 50 con "Cargar más"; `/` redirige ahí; `filtros.ts` pasa los filtros de la URL a la API y vuelta y
   `filtros.service.ts` es lo único que escribe la URL; la lista y el mapa los comparten, D53, D54), `radar/` (`mapa.page` en `/mapa`, que pide
@@ -92,7 +100,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   leer alertas) y `primeros-pasos/` (`/primeros-pasos` y el aviso de Ofertas mientras falte el modelo o el CV; los
   textos de cada paso, en `textos.ts` según su `variante`, D65).
   `src/app/api/` es generado: no editarlo a mano. Traducción en `src/locale/` (`messages.json` generado por
-  `npm run i18n`, `messages.en.json` a mano; un test comprueba que no falte ni sobre ninguno). Colores y fuente en `src/styles.css` (`@theme`, D41).
+  `npm run i18n`, `messages.en.json` a mano; un test comprueba que no falte ni sobre ninguno). Colores (por uso, con modo oscuro bajo `[data-tema="oscuro"]`) y fuente en `src/styles.css` (`@theme`, D74).
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
 - `cli.py`: argparse. `jobbot.py` en la raíz es solo un wrapper.
@@ -174,8 +182,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   errores del servidor siguen en español. El e2e abre el navegador en español (`locale="es-ES"`).
 - **No editar `data/jobbot.db` a mano** ni borrar filas sin preguntar: es la única copia de los datos. Las transacciones
   evitan que dos procesos se pisen, pero una limpieza manual se hace con `scan` parado y tras copiar la base.
-- Los tests nunca tocan la base real: `conftest.py` (`_aislado`, automático) pone `db.DB_FILE` y `cifrado.CLAVE_FILE`
-  en una carpeta temporal y quita del entorno todos los `AJUSTES` del `.env` de quien los ejecuta (valen los valores por
+- Los tests nunca tocan la base real: `conftest.py` (`_aislado`, automático) pone `db.DB_FILE`, `cifrado.CLAVE_FILE`,
+  `registro.csv`, `ofertas.html` y las carpetas de borradores (`OUT_DIR`) en una carpeta temporal, espera al final a las
+  tareas que el test dejó en marcha (si no acaban, el test falla: escribirían en `data/` con las rutas ya devueltas) y quita del entorno todos los `AJUSTES` del `.env` de quien los ejecuta (valen los valores por
   defecto; cada test pone los suyos con `monkeypatch.setenv` o `ajustes.guardar`). Tampoco usan red (`conftest.py` deja
   el geocodificador sin red): Adzuna, Jooble, Nominatim y el modelo se simulan (`tests/test_fuentes.py`,
   `test_jooble.py`, `test_radar.py`, `test_api.py`). `TestClient` llama con Host `testserver`, que `conftest.py` añade a
