@@ -1,5 +1,28 @@
 # jobbot: candidaturas semiautomáticas
 
+[![Tests](https://github.com/fabiodimoniebenito/jobbot-AI/actions/workflows/tests.yml/badge.svg)](https://github.com/fabiodimoniebenito/jobbot-AI/actions/workflows/tests.yml)
+
+## Demo
+
+**Pruébala: https://jobbot-demo-443395486673.europe-west1.run.app**
+
+[![jobbot: lista de ofertas con su encaje y la ficha de una oferta](docs/demo.png)](https://jobbot-demo-443395486673.europe-west1.run.app)
+
+La demo usa **ofertas y un CV inventados** y no necesita cuenta ni clave. Puedes filtrar la lista, ver las ofertas en
+el mapa, **analizar** una oferta y **preparar** su CV en PDF y su carta, o descartarla. Las respuestas salen de reglas
+fijas en lugar de un modelo de IA (no cuesta nada a nadie), no se envía nada y los cambios se borran al cabo de un
+rato. Si nadie la ha abierto en un tiempo, la primera carga tarda unos segundos: el servidor se enciende al recibir la
+visita.
+
+Cómo está hecha: FastAPI y Angular en un contenedor Docker, desplegado en Google Cloud Run; los tests se pasan en
+GitHub Actions en cada cambio.
+
+> **In English.** jobbot is a semi-automatic job application assistant: it gathers job offers (Gmail alerts, Adzuna,
+> Jooble, company career pages), scores how well each one fits your CV, filters out senior roles, and prepares a
+> tailored CV (PDF) and cover letter **using only facts from your CV**, for you to review before anything is sent.
+> Python (FastAPI, SQLite, Playwright) and Angular, with Claude or a local Ollama model. The demo above runs with
+> made-up offers and a made-up CV, and replaces the AI model with fixed rules, so it is free to try.
+
 Guía paso a paso y comandos: [`docs/MANUAL.md`](docs/MANUAL.md). Decisiones de diseño y su porqué: [`DECISIONES.md`](docs/DECISIONES.md). Plan de la web: [`docs/PLAN_WEB.md`](docs/PLAN_WEB.md) ; para la lista y el mapa, [`docs/PLAN-LISTA-RADAR.md`](docs/PLAN-LISTA-RADAR.md), y para Ajustes, Gmail e inglés, [`docs/PLAN-W4.md`](docs/PLAN-W4.md).
 
 Lee alertas de empleo de Gmail, puntúa cada oferta, descarta las que no encajan por nivel, prepara un CV (PDF) y
