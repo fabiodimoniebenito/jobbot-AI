@@ -13,7 +13,10 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
   puerto. En modo demo (D77) `web` no arranca con ajustes secretos en el entorno, carga al arrancar las ofertas y el CV
   inventados de `jobbot/datos_demo/`, el modelo es `llm/demo.py` (reglas fijas, sin red) y la API solo deja analizar,
   preparar y cambiar el estado de una oferta (403 al resto); `fetch_page`, `disponibilidad` y `geo` no salen a la red.
-  Desplegada en Google Cloud Run (D76). `.dockerignore` deja fuera `.env`, `cv_base.json`, los PDF y `data/`: mantenerlo así.
+  Desplegada en Google Cloud Run (D76) y publicada en https://jobbot-demo.web.app con Firebase Hosting, que reenvía
+  todo al servicio (D81): `despliegue/firebase/` (`firebase.cmd deploy --only hosting` desde esa carpeta) y las
+  variables del servicio en `despliegue/cloud-run/entorno.yaml` (`gcloud run services update … --env-vars-file`, que
+  sustituye todas; un dominio nuevo va en su `JOBBOT_HOSTS` o la demo responde 403). `.dockerignore` deja fuera `.env`, `cv_base.json`, los PDF y `data/`: mantenerlo así.
 - Interfaz (Angular, `frontend/`): `npm install`, `npm run build` (compila en `jobbot/web/static/`, ignorado por git),
   `npm start` (desarrollo en :4200 con proxy de `/api` a :8000), `npm test` (vitest), `npm run api` (regenera
   `openapi.json` y el cliente `src/app/api/`: tras cambiar rutas o esquemas de la API) y `npm run i18n` (extrae los

@@ -12,3 +12,6 @@ frontend/.angular/
 docs/FALLOS_CODERABBIT.md
 docs/aprendizaje/**
 docs/DECISIONES.md
+# Firebase Hosting (D81): caché y registro de la CLI
+.firebase/
+firebase-debug.log

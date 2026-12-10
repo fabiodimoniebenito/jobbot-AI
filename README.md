@@ -4,9 +4,9 @@
 
 ## Demo
 
-**Pruébala: https://jobbot-demo-443395486673.europe-west1.run.app**
+**Pruébala: https://jobbot-demo.web.app**
 
-[![jobbot: lista de ofertas con su encaje y la ficha de una oferta](docs/demo.png)](https://jobbot-demo-443395486673.europe-west1.run.app)
+[![jobbot: lista de ofertas con su encaje y la ficha de una oferta](docs/demo.png)](https://jobbot-demo.web.app)
 
 La demo usa **ofertas y un CV inventados** y no necesita cuenta ni clave. Puedes filtrar la lista, ver las ofertas en
 el mapa, **analizar** una oferta y **preparar** su CV en PDF y su carta, o descartarla. Las respuestas salen de reglas

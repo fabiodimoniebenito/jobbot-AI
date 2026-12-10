@@ -203,6 +203,7 @@ Datos de noviembre-diciembre 2026; los planes gratuitos cambian, comprobar antes
 | Render, gratis | Descartado (D76) | Se duerme tras 15 min y tarda en despertar casi un minuto: mala primera impresión para quien llega desde el portfolio |
 | **Google Cloud Run** | Demo pública del portfolio (D76) | La misma imagen Docker; capa gratuita, se apaga sin visitas y arranca en segundos; `--max-instances=1` limita el gasto. Disco efímero: datos ficticios que se recargan al arrancar |
 | Fly.io | Descartado por ahora | Sin plan gratuito para cuentas nuevas |
+| **Firebase Hosting** | URL corta de la demo: https://jobbot-demo.web.app (D81) | Gratis y con HTTPS; reenvía todas las rutas al servicio de Cloud Run. Un dominio propio se puede añadir después sin cambiar nada más |
 
 - **Contenedor:** Dockerfile en dos fases (Node compila Angular → imagen de Python con Chromium para el PDF). Datos en
   `/data`, efímeros (D75).
