@@ -8,6 +8,10 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 - `py -m pip install -r requirements.txt`
 - `py jobbot.py scan [--todos]`, `preparar <id>… | --todas [--forzar]`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … [--fuentes adzuna jooble] | --empresa URL [--nombre N] | --ubicar]`, `web [--puerto]` (también `py -m jobbot ...`)
 - Web: `py jobbot.py web` → http://127.0.0.1:8000 (interfaz) y `/docs` (API); solo en este equipo y sin login (D72: solo se despliega la demo; el uso real será de escritorio).
+- Demo en Docker (D75): `docker build -t jobbot-demo .` y `docker run --rm -p 8000:8000 jobbot-demo`. Escuchar fuera
+  de `127.0.0.1` (`web --host 0.0.0.0`) exige `JOBBOT_DEMO=1`; `JOBBOT_HOSTS` añade el dominio público y `PORT` el
+  puerto. En modo demo la API es de solo lectura (403 al resto en `/api`) y `web` no arranca con ajustes secretos en
+  el entorno. `.dockerignore` deja fuera `.env`, `cv_base.json`, los PDF y `data/`: mantenerlo así.
 - Interfaz (Angular, `frontend/`): `npm install`, `npm run build` (compila en `jobbot/web/static/`, ignorado por git),
   `npm start` (desarrollo en :4200 con proxy de `/api` a :8000), `npm test` (vitest), `npm run api` (regenera
   `openapi.json` y el cliente `src/app/api/`: tras cambiar rutas o esquemas de la API) y `npm run i18n` (extrae los
@@ -36,8 +40,8 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 ## Arquitectura (paquete `jobbot/`)
 Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `domain` → `config`. `domain` es lógica pura
 (sin red ni escribir en disco; solo lee `cv_base.json` al importar) y es lo que cubren los tests.
-- `config.py`: rutas (`data/`) y variables de entorno del equipo (`CV_FILE`, que los tests apuntan al CV de ejemplo,
-  `MASTER_CV`, `TESSERACT_CMD`, `JOOBLE_URL`…). Lo que el usuario configura (modelo y su clave, `MIN_SCORE`,
+- `config.py`: rutas (`data/`, o `JOBBOT_DATA`) y variables de entorno del equipo (`CV_FILE`, que los tests apuntan al CV de ejemplo,
+  `MASTER_CV`, `TESSERACT_CMD`, `JOOBLE_URL`, `JOBBOT_DEMO`/`JOBBOT_HOSTS` de la demo, D75…). Lo que el usuario configura (modelo y su clave, `MIN_SCORE`,
   `EXCLUIR_TITULOS`, claves de Adzuna/Jooble/Gmail, mapa) está en `AJUSTES` y se lee **al usarlo** con
   `config.ajuste(clave)` (o `min_score()`, `excluir_titulos()`, `jooble_claves()`): Ajustes de la web > `.env` >
   defecto (D62). Nunca `from jobbot.config import` de un ajuste: se quedaría con el valor del arranque. `config` no

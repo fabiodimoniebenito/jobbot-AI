@@ -1,0 +1,21 @@
+# Lo que NUNCA entra en la imagen: secretos y datos personales (D75). Una imagen publicada se puede descargar y abrir.
+.env
+.env.*
+!.env.example
+cv_base.json
+cv_base.json.bak
+*.pdf
+data/
+
+# Lo que se genera dentro de la imagen o no hace falta para ejecutarla
+.git
+**/__pycache__
+.pytest_cache
+frontend/node_modules
+frontend/.angular
+jobbot/web/static
+tests/
+docs/
+preview/
+.vscode/
+.claude/

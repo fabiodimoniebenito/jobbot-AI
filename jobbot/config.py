@@ -13,6 +13,11 @@ CV_FILE = Path(os.getenv("CV_FILE", BASE / "cv_base.json"))
 TEMPLATE_DIR = BASE / "plantilla"
 MASTER_CV = Path(os.getenv("MASTER_CV", BASE / "CV_Fabio_Dimonie_Junior_Backend.pdf"))  # CV maestro: manda sobre cv_base.json
 
+# Demo pública (D72, D75): sin login, así que solo en este modo la web admite nombres de host que no son de este
+# equipo (JOBBOT_HOSTS, separados por comas: el dominio donde se publica).
+MODO_DEMO = os.getenv("JOBBOT_DEMO", "") == "1"
+HOSTS_PUBLICOS = frozenset(h.strip().lower() for h in os.getenv("JOBBOT_HOSTS", "").split(",") if h.strip())
+
 # OCR de CVs escaneados (D49): ruta de tesseract.exe si no está en el PATH; idiomas de tessdata
 TESSERACT_CMD = os.getenv("TESSERACT_CMD", "")
 OCR_IDIOMAS = os.getenv("OCR_IDIOMAS", "spa+eng")
@@ -94,6 +99,11 @@ def ajuste(clave: str) -> str:
     return a.defecto() if callable(a.defecto) else a.defecto
 
 
+def secretos_en_entorno() -> list[str]:
+    """Los ajustes secretos con valor en el entorno: la demo pública no arranca con ninguno (D75)."""
+    return [clave for clave, a in AJUSTES.items() if a.secreto and os.getenv(clave, "").strip()]
+
+
 def min_score() -> int:
     return int(ajuste("MIN_SCORE"))
 
@@ -112,7 +122,8 @@ def jooble_claves() -> dict[str, str]:
 GEOCODER_URL = os.getenv("GEOCODER_URL", "https://nominatim.openstreetmap.org/search")
 GEOCODER_USER_AGENT = os.getenv("GEOCODER_USER_AGENT", "jobbot/0.1 (+https://github.com/fabiodimoniebenito/jobbot-AI)")
 
-DATA_DIR = BASE / "data"
+# Datos generados: data/ junto al código o, si se indica, otra carpeta (en el contenedor de la demo, /data; D75)
+DATA_DIR = Path(os.getenv("JOBBOT_DATA", BASE / "data"))
 OUT_DIR = DATA_DIR / "salidas"
 DB_FILE = DATA_DIR / "jobbot.db"  # ofertas, borradores y huellas
 LOG_FILE = DATA_DIR / "registro.csv"

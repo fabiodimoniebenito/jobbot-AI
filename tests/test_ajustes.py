@@ -125,6 +125,36 @@ def test_solo_peticiones_de_esta_web():
         assert c.get("/api/salud", headers={"origin": "https://otra.example.com"}).status_code == 200  # leer, sí
 
 
+def test_dominio_publico_solo_en_la_demo(monkeypatch):
+    """D75: JOBBOT_HOSTS no abre la web a ese dominio si no es la demo (sin login, con datos reales)."""
+    monkeypatch.setattr(config, "HOSTS_PUBLICOS", frozenset({"jobbot-demo.onrender.com"}))
+    demo = {"host": "jobbot-demo.onrender.com"}
+    with TestClient(web.app) as c:
+        monkeypatch.setattr(config, "MODO_DEMO", False)
+        assert c.get("/api/salud", headers=demo).status_code == 403
+        monkeypatch.setattr(config, "MODO_DEMO", True)
+        assert c.get("/api/salud", headers=demo).status_code == 200
+        assert c.get("/api/salud", headers={"host": "malo.example.com"}).status_code == 403
+
+
+def test_demo_de_solo_lectura(monkeypatch):
+    """D75: la demo es anónima; nada que cambie algo o llame a otras webs, ni siquiera desde su propio dominio."""
+    monkeypatch.setattr(config, "MODO_DEMO", True)
+    with TestClient(web.app) as c:
+        assert c.get("/api/ajustes").status_code == 200
+        cambio = {"cambios": {"OLLAMA_URL": "http://malo.example.com"}}
+        assert c.put("/api/ajustes", json=cambio).status_code == 403
+        assert config.origen("OLLAMA_URL") == "defecto"
+        assert c.post("/api/adaptar-rapido", json={}).status_code == 403
+
+
+def test_demo_sin_secretos_en_el_entorno(monkeypatch):
+    assert config.secretos_en_entorno() == []
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-prueba")
+    monkeypatch.setenv("GMAIL_USER", "alguien@example.com")  # no es secreto
+    assert config.secretos_en_entorno() == ["ANTHROPIC_API_KEY"]
+
+
 class _Resp:
     def __init__(self, datos, status=200):
         self.datos, self.status_code = datos, status

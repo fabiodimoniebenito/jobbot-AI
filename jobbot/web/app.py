@@ -1,4 +1,4 @@
-"""API REST de jobbot (FastAPI). Solo escucha en 127.0.0.1 hasta que haya login (W5, D36).
+"""API REST de jobbot (FastAPI). Sin login: escucha en 127.0.0.1, salvo la demo pública (D72, D75).
 
 Arranque: `py jobbot.py web` y documentación interactiva en http://127.0.0.1:8000/docs
 """
@@ -42,17 +42,27 @@ HOSTS_LOCALES = {"127.0.0.1", "localhost", "::1"}
 _SEGUROS = {"GET", "HEAD", "OPTIONS"}
 
 
+def _admitidos() -> set[str]:
+    """En la demo (D75), también el dominio donde se publica: sin datos reales ni secretos, no hay nada que proteger."""
+    return HOSTS_LOCALES | (config.HOSTS_PUBLICOS if config.MODO_DEMO else set())
+
+
 def _host(valor: str | None) -> str | None:
     return urlsplit(f"//{valor}").hostname if valor else None
 
 
 @app.middleware("http")
 async def _solo_esta_web(request: Request, call_next):
-    if _host(request.headers.get("host")) not in HOSTS_LOCALES:
+    admitidos = _admitidos()
+    if _host(request.headers.get("host")) not in admitidos:
         return JSONResponse(status_code=403, content={"detail": "Solo se admiten peticiones a 127.0.0.1 o localhost."})
     origen = request.headers.get("origin")
-    if request.method not in _SEGUROS and origen is not None and urlsplit(origen).hostname not in HOSTS_LOCALES:
+    if request.method not in _SEGUROS and origen is not None and urlsplit(origen).hostname not in admitidos:
         return JSONResponse(status_code=403, content={"detail": "Petición de otra web rechazada."})
+    # La demo es pública y anónima (D75): mientras no haya respuestas de ejemplo, solo se puede mirar. Así nadie
+    # cambia los ajustes (p. ej. su OLLAMA_URL) ni hace que el servidor llame a otras webs o al modelo.
+    if config.MODO_DEMO and request.method not in _SEGUROS and request.url.path.startswith("/api"):
+        return JSONResponse(status_code=403, content={"detail": "Esta demo es de solo lectura."})
     return await call_next(request)
 
 
