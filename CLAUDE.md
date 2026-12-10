@@ -10,8 +10,10 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 - Web: `py jobbot.py web` → http://127.0.0.1:8000 (interfaz) y `/docs` (API); solo en este equipo y sin login (D72: solo se despliega la demo; el uso real será de escritorio).
 - Demo en Docker (D75): `docker build -t jobbot-demo .` y `docker run --rm -p 8000:8000 jobbot-demo`. Escuchar fuera
   de `127.0.0.1` (`web --host 0.0.0.0`) exige `JOBBOT_DEMO=1`; `JOBBOT_HOSTS` añade el dominio público y `PORT` el
-  puerto. En modo demo la API es de solo lectura (403 al resto en `/api`) y `web` no arranca con ajustes secretos en
-  el entorno. `.dockerignore` deja fuera `.env`, `cv_base.json`, los PDF y `data/`: mantenerlo así.
+  puerto. En modo demo (D77) `web` no arranca con ajustes secretos en el entorno, carga al arrancar las ofertas y el CV
+  inventados de `jobbot/datos_demo/`, el modelo es `llm/demo.py` (reglas fijas, sin red) y la API solo deja analizar,
+  preparar y cambiar el estado de una oferta (403 al resto); `fetch_page`, `disponibilidad` y `geo` no salen a la red.
+  Desplegada en Google Cloud Run (D76). `.dockerignore` deja fuera `.env`, `cv_base.json`, los PDF y `data/`: mantenerlo así.
 - Interfaz (Angular, `frontend/`): `npm install`, `npm run build` (compila en `jobbot/web/static/`, ignorado por git),
   `npm start` (desarrollo en :4200 con proxy de `/api` a :8000), `npm test` (vitest), `npm run api` (regenera
   `openapi.json` y el cliente `src/app/api/`: tras cambiar rutas o esquemas de la API) y `npm run i18n` (extrae los
@@ -53,7 +55,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `ciudad_de_areas`, `pais_de`, `modalidad`, `ubicar`: ciudad, país y presencial/híbrido/remoto; alias en `ALIAS`, D54),
   `disponibilidad.py` (`veredicto`: abierta, cerrada o desconocido por el código HTTP y frases de "ya no disponible", D71), `links.py` (`job_id`, `extract_job_links`,
   `extract_job_cards`), `text.py` (`html_to_text`, `slug`, `huella`).
-- `llm/`: `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_CV` y `SYSTEM_CARTA`, D68), `client.py`
+- `llm/`: `demo.py` (el "modelo" de la demo pública, D77), `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_CV` y `SYSTEM_CARTA`, D68), `client.py`
   (`claude_json()` sobre `_llm_text()`, que elige Anthropic u Ollama) y `cola.py` (`turno()`: una llamada a Ollama a la
   vez, también entre la web y la CLI, con cerrojo en `data/ollama.lock`; quien espera lo dice por `cola.aviso`, que
   `services.tareas.lanzar` apunta al `informar` de la tarea, y puede cancelarse; D66).
@@ -79,7 +81,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   (`ejecutar_busqueda`, `ejecutar_activas`, `ubicar`). `pipeline.analizar()` puntúa con el modelo una oferta guardada.
   `ajustes.py` (`listar`, `cambiar`, `probar`: modelo, Adzuna, Jooble; el del modelo no gasta, `llm.client.probar`) y
   `gmail.py` (`estado`, `probar`, `leer_alertas`: el `scan` de la CLI y de la web, con ofertas nuevas y aptas) y
-  `primeros_pasos.py` (`comprobar`: modelo, CV propio, fuente, búsqueda y ofertas; solo mira config y base).
+  `demo.py` (`cargar`: las ofertas de la demo, D77) y `primeros_pasos.py` (`comprobar`: modelo, CV propio, fuente, búsqueda y ofertas; solo mira config y base).
 - `web/`: `app.py` (FastAPI; rutas en `/api`, errores 404/400/422/502) y `esquemas.py` (Pydantic; `Envio.confirmar` es
   `StrictBool`). La web no lleva lógica: llama a `services/`. `openapi.py` vuelca el esquema; el `operationId` de cada ruta
   es el nombre de su función (no renombrarlas sin regenerar el cliente). Sirve la interfaz compilada de `web/static/` y

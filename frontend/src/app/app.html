@@ -52,6 +52,12 @@
               (click)="cambiar()" [attr.lang]="otro" [attr.aria-label]="rotulo">{{ otro.toUpperCase() }}</button>
     </div>
   </header>
+  @if (demo()) {
+    <p class="shrink-0 border-b border-linea bg-acento-suave px-4 py-2 text-center text-xs text-tinta md:text-sm" role="note" i18n>
+      <strong>Demo</strong> con ofertas y un CV inventados: analiza, prepara y descarta ofertas para ver cómo funciona. Las respuestas
+      salen de reglas fijas, sin IA, nada se envía y los cambios se borran al cabo de un rato.
+    </p>
+  }
   <main class="min-h-0 flex-1">
     <router-outlet />
   </main>

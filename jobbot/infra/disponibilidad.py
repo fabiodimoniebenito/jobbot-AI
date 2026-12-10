@@ -4,7 +4,8 @@ from urllib.parse import urlsplit
 
 import requests
 
-from jobbot.domain.disponibilidad import DESCONOCIDO, veredicto
+from jobbot import config
+from jobbot.domain.disponibilidad import ABIERTA, DESCONOCIDO, veredicto
 from jobbot.domain.text import html_to_text
 
 _CABECERAS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -14,6 +15,8 @@ _CABECERAS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebK
 
 def comprobar(url: str | None) -> tuple[str, str]:
     """(estado, motivo): `abierta`, `cerrada` o `desconocido` (sin enlace, sin red o el portal no deja mirar)."""
+    if config.MODO_DEMO:  # ofertas inventadas y sin llamar a otras webs (D77)
+        return ABIERTA, "Oferta de la demo."
     if not url or not url.startswith(("http://", "https://")):
         return DESCONOCIDO, "La oferta no tiene enlace para comprobarla."
     try:

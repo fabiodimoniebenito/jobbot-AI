@@ -10,6 +10,10 @@ export function textoPaso(p: Paso): { titulo: string; detalle: string } {
       $localize`Ollama en ${v['url']}:url:. Pulsa «Probar el modelo» para ver que responde.`,
     ],
     'modelo.con_clave': () => [$localize`Poner la clave del modelo`, $localize`Clave de Anthropic puesta.`],
+    'modelo.demo': () => [
+      $localize`Elegir el modelo`,
+      $localize`Demo: las respuestas salen de reglas fijas, sin modelo de IA.`,
+    ],
     'modelo.sin_clave': () => [
       $localize`Poner la clave del modelo`,
       $localize`Falta la clave de Anthropic (o elige Ollama, gratis y en tu equipo).`,

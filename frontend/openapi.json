@@ -3038,6 +3038,11 @@
             "type": "string",
             "title": "Proveedor Modelo"
           },
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
+          },
           "paises_adzuna": {
             "items": {
               "type": "string"

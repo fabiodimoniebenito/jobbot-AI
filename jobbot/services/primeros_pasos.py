@@ -27,7 +27,11 @@ def comprobar() -> dict:
     """Pasos en orden. `listo`: están hechos los esenciales (sin ellos no se puede analizar ni preparar)."""
     pasos = []
 
-    if config.ajuste("LLM_PROVIDER") == "ollama":
+    if config.ajuste("LLM_PROVIDER") == "demo":
+        pasos.append(_paso("modelo", "demo", "Elegir el modelo", True,
+                           "Demo: las respuestas salen de reglas fijas, sin modelo de IA.", "/herramientas/ajustes",
+                           esencial=True))
+    elif config.ajuste("LLM_PROVIDER") == "ollama":
         url = config.ajuste("OLLAMA_URL")
         pasos.append(_paso("modelo", "ollama", "Elegir el modelo", True,
                            f"Ollama en {url}. Pulsa «Probar el modelo» para ver que responde.",

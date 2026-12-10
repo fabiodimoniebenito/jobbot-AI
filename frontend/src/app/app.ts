@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ConfigService } from './nucleo/config.service';
 import { cambiarIdioma, idiomaActual } from './nucleo/idioma';
 import { TareasService } from './nucleo/tareas.service';
 import { cambiarTema, tema } from './nucleo/tema';
@@ -11,6 +12,14 @@ import { cambiarTema, tema } from './nucleo/tema';
 })
 export class App {
   protected tareas = inject(TareasService);
+  private config = inject(ConfigService);
+  /** La demo pública (D77): un aviso fijo bajo la cabecera. */
+  protected readonly demo = computed(() => this.config.config()?.demo === true);
+
+  constructor() {
+    // si falla, cada página enseña su propio error al pedir la configuración
+    this.config.cargar().catch(() => undefined);
+  }
   /** El idioma al que cambia el botón de la cabecera; su rótulo, en ese idioma. */
   protected readonly otro = idiomaActual() === 'en' ? 'es' : 'en';
   protected readonly rotulo =

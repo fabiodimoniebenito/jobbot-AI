@@ -2,6 +2,7 @@
 
 Arranque: `py jobbot.py web` y documentación interactiva en http://127.0.0.1:8000/docs
 """
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -15,7 +16,7 @@ from jobbot.config import OUT_DIR
 from jobbot.domain.cv import CV
 from jobbot.infra import busquedas, cv_archivo, cvs, db, empresas, storage, tareas
 from jobbot.infra.fuentes import FuenteError, adzuna, ats, jooble
-from jobbot.services import acciones, pipeline, radar, rapido
+from jobbot.services import acciones, demo, pipeline, radar, rapido
 from jobbot.services import ajustes as servicio_ajustes
 from jobbot.services import gmail as servicio_gmail
 from jobbot.services import primeros_pasos
@@ -28,6 +29,8 @@ from jobbot.web import esquemas as e
 async def _vida(app: FastAPI):
     tareas.cerrar_interrumpidas()
     cvs.sincronizar_maestro(CV)
+    if config.MODO_DEMO:
+        demo.cargar()
     yield
 
 
@@ -40,6 +43,9 @@ api = APIRouter(prefix="/api")
 # host (DNS rebinding) y, en lo que cambia algo, un Origin de otra web (CSRF): podría, p. ej., poner su OLLAMA_URL.
 HOSTS_LOCALES = {"127.0.0.1", "localhost", "::1"}
 _SEGUROS = {"GET", "HEAD", "OPTIONS"}
+# Lo que la demo pública deja hacer (D77): con el modelo de la demo no cuesta nada ni llama a otras webs, y sus datos
+# se rehacen en cada arranque. Lo demás (ajustes, fuentes, Gmail, enviar, CVs, texto libre…) sigue cerrado.
+_DEMO_PERMITIDAS = re.compile(r"^/api/(ofertas/[^/]+/(analizar|preparar|estado)|tareas/\d+/cancelar)$")
 
 
 def _admitidos() -> set[str]:
@@ -61,8 +67,10 @@ async def _solo_esta_web(request: Request, call_next):
         return JSONResponse(status_code=403, content={"detail": "Petición de otra web rechazada."})
     # La demo es pública y anónima (D75): mientras no haya respuestas de ejemplo, solo se puede mirar. Así nadie
     # cambia los ajustes (p. ej. su OLLAMA_URL) ni hace que el servidor llame a otras webs o al modelo.
-    if config.MODO_DEMO and request.method not in _SEGUROS and request.url.path.startswith("/api"):
-        return JSONResponse(status_code=403, content={"detail": "Esta demo es de solo lectura."})
+    if (config.MODO_DEMO and request.method not in _SEGUROS and request.url.path.startswith("/api")
+            and not (request.method == "POST" and _DEMO_PERMITIDAS.match(request.url.path))):
+        return JSONResponse(status_code=403, content={"detail": "No disponible en la demo: aquí solo se puede analizar, "
+                                                                "preparar y descartar ofertas."})
     return await call_next(request)
 
 
@@ -129,7 +137,7 @@ def _y_ubicar(funcion):
 def config_web():
     return {"mapa_teselas": config.ajuste("MAPA_TESELAS"), "mapa_atribucion": config.ajuste("MAPA_ATRIBUCION"),
             "adzuna_configurada": adzuna.configurada(), "proveedor_modelo": config.ajuste("LLM_PROVIDER"),
-            "paises_adzuna": sorted(adzuna.PAISES), "paises_jooble": jooble.paises()}
+            "demo": config.MODO_DEMO, "paises_adzuna": sorted(adzuna.PAISES), "paises_jooble": jooble.paises()}
 
 
 @api.get("/primeros-pasos", response_model=e.PrimerosPasos)

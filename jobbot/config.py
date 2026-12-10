@@ -92,6 +92,8 @@ def origen(clave: str) -> str:
 
 def ajuste(clave: str) -> str:
     a = AJUSTES[clave]
+    if clave == "LLM_PROVIDER" and MODO_DEMO:  # la demo no llama a ningún modelo (D77)
+        return "demo"
     if _fuente is not None and (v := _fuente(clave)) is not None:
         return v
     if v := os.getenv(clave, "").strip():  # vacío en .env = sin poner (la plantilla trae "GMAIL_USER=")

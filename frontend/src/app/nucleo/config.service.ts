@@ -9,9 +9,14 @@ export class ConfigService {
   readonly config = signal<ConfigWeb | null>(null);
   /** Número de la última petición: una respuesta anterior a un `recargar()` no pisa la configuración nueva. */
   private peticion = 0;
+  /** La primera carga en curso: la cabecera y las páginas la piden a la vez al arrancar y comparten una petición. */
+  private enCurso: Promise<ConfigWeb> | null = null;
 
   async cargar(): Promise<ConfigWeb> {
-    return this.config() ?? this.pedir();
+    const guardada = this.config();
+    if (guardada) return guardada;
+    this.enCurso ??= this.pedir().finally(() => (this.enCurso = null));
+    return this.enCurso;
   }
 
   /** Tras cambiar los Ajustes (D62): el mapa y la disponibilidad de las fuentes salen de aquí. Si falla, se olvida la

@@ -36,10 +36,11 @@ COPY --from=interfaz /src/jobbot/web/static jobbot/web/static
 RUN useradd --create-home jobbot && mkdir /data && chown jobbot /data
 USER jobbot
 
-# Demo: datos en /data (se pierden al reiniciar, y en la demo da igual) y el CV de ejemplo, nunca el tuyo
+# Demo: datos en /data (se pierden al reiniciar; al arrancar se cargan las ofertas inventadas, D77) y el CV ficticio
+# de la demo, nunca el tuyo
 ENV JOBBOT_DEMO=1 \
     JOBBOT_DATA=/data \
-    CV_FILE=/app/cv_base.example.json
+    CV_FILE=/app/jobbot/datos_demo/cv_demo.json
 EXPOSE 8000
 # 0.0.0.0: dentro del contenedor, 127.0.0.1 solo lo vería el propio contenedor
 CMD ["python", "jobbot.py", "web", "--host", "0.0.0.0"]
