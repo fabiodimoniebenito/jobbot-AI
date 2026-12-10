@@ -752,3 +752,48 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   frase de LinkedIn no se ha podido confirmar con una oferta cerrada real; las frases pueden cambiar si un portal
   cambia su página (los tests de `veredicto` fijan las conocidas). `add`, `completar` en la CLI y la adaptación
   rápida no comprueban: el texto lo acaba de pegar el usuario.
+
+### D72. La demo, en la web y sin login; el uso real, en escritorio (dic-2026)
+- **Decisión:** W5 se queda en Docker, modo demo (`JOBBOT_DEMO=1`) y la demo pública en Render, **sin login** (datos
+  ficticios, respuestas pregrabadas, sin Gmail ni envío: no hay nada que proteger). Se quita "tu instancia en Railway".
+  El uso real (el propio y el de otros) pasa a una app de escritorio en W6: ventana con `pywebview` (WebView2, que trae
+  Windows 11) sobre el mismo FastAPI y la misma interfaz, empaquetada con PyInstaller o Nuitka; datos del usuario en
+  `%LOCALAPPDATA%\jobbot` en vez de junto al código (`config.BASE`); PDF con el Edge del sistema
+  (`chromium.launch(channel="msedge")`) en vez del Chromium de Playwright; Ollama y Tesseract, instalaciones aparte y
+  opcionales; una sola instancia abierta.
+- **Por qué:** jobbot ya es una app local (SQLite, Ollama, clave de cifrado en el equipo, middleware D63 que solo
+  acepta `127.0.0.1`): el escritorio es una ventana encima, sin reescribir nada. Una instancia alojada obliga a login,
+  HTTPS, límite de intentos y copias, y deja en un servidor la clave del modelo y la contraseña de Gmail junto a un
+  botón que envía correos. En local cada usuario usa sus claves de Adzuna y Jooble (uso personal, D26) y puede usar
+  Ollama sin GPU en la nube. Para el portfolio, un enlace que se abre vale más que un `.exe` sin firmar.
+- **Descartado:** instancia propia en Railway con login (coste mensual y riesgo con las credenciales); Electron o
+  Tauri (pesan más y el backend ya es Python); sacar la demo directamente en escritorio (SmartScreen y antivirus
+  frenan a quien solo quiere verla).
+- **Cuesta:** sin firma de código, Windows avisa al instalar; sin actualizaciones automáticas; Mac y Linux necesitarían
+  su propia compilación; mover las rutas de datos toca `config.py` y la CLI. Un servicio alojado para terceros
+  (login, multiusuario) sería otro proyecto.
+
+### D73. Un servidor MCP para que un agente use jobbot, sin poder enviar (dic-2026)
+- **Decisión:** nueva entrada `jobbot/mcp/` junto a `cli.py` y `web/`, con el SDK oficial de Python (`FastMCP`) por
+  stdio, que llama a `services/` directamente (no a la API HTTP). Pocas herramientas elegidas a mano: buscar y ver
+  ofertas, ejecutar una búsqueda, analizar y preparar (devuelven el id de una tarea de `services.tareas.lanzar`, con
+  `estado_tarea` para consultarla), descartar y recuperar, y listar lo que está «Para enviar». Reglas: **ninguna
+  herramienta envía** (ni `enviar` ni `enviada_a_mano`: lo más lejos que llega el agente es «Para enviar»); el texto de
+  las ofertas sale dentro de `<oferta_no_confiable>`; no hay herramienta para cambiar los hechos del CV ni las
+  `competencias_adyacentes`; Ajustes solo para leer y sin secretos; anotaciones `readOnlyHint`/`destructiveHint`.
+  Opción a estudiar: que el propio agente escriba la adaptación y una herramienta `guardar_adaptacion` la valide en
+  `domain` (`valid_skills`, `valid_adjacent`, `compose_perfil`) antes de generar el PDF. Va después de la demo (W5) y
+  antes o junto al escritorio (W6), con el que comparte las rutas de usuario y el arranque sin `.env`. Distribución
+  posible como extensión de Claude Desktop (`.mcpb`).
+- **Por qué:** `services/` ya está separada de la interfaz y varios procesos sobre la misma base ya funcionan
+  (`transaccion()` con `BEGIN IMMEDIATE`, cerrojo de Ollama), así que es una tercera entrada barata. El agente junta
+  datos privados (CV, Gmail), contenido no confiable (ofertas con posible inyección de prompts) y, si se le dejara,
+  la capacidad de enviar: quitar el envío rompe esa combinación. Con `guardar_adaptacion` se usaría la suscripción del
+  usuario en vez de una clave de API o la lentitud de Ollama, y la regla de que el CV no miente se sigue cumpliendo en
+  el servidor.
+- **Descartado:** generar las herramientas desde FastAPI (`fastapi-mcp` o similares: unas cuarenta herramientas, el
+  agente se pierde y expondría el envío); llamar a la API HTTP desde el MCP (obliga a tener la web arrancada);
+  transporte HTTP (haría falta autenticación).
+- **Cuesta:** analizar y preparar tardan minutos con Ollama y el agente tiene que consultar la tarea; marcar el texto
+  como no confiable reduce la inyección pero no la elimina; una herramienta más que mantener cuando cambian los
+  servicios.
