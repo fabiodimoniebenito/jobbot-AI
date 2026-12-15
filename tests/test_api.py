@@ -131,6 +131,9 @@ def test_errores(cliente):
     storage.record_offer("apta", {"empresa": "A", "puesto": "B", "url": "", "pdf": "/etc/passwd"})
     o = cliente.get("/api/ofertas").json()["elementos"][0]
     assert cliente.get(f"/api/ofertas/{o['id']}/cv.pdf").status_code == 404  # fuera de data/salidas
+    larga = "https://empleo.example/" + "x" * 2000  # D86: las URLs de entrada tienen tope
+    assert cliente.post("/api/ofertas", json={"url": larga}).status_code == 422
+    assert cliente.post("/api/adaptar-rapido", json={"texto_cv": "x" * 80, "url": larga}).status_code == 422
 
 
 def test_tarea_gmail_sin_conexion_falla_sin_tumbar_el_servidor(cliente, monkeypatch):

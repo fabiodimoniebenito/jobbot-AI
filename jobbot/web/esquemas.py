@@ -95,7 +95,7 @@ class Ubicaciones(BaseModel):
 
 class OfertaNueva(BaseModel):
     """Una oferta suelta: su URL o su texto."""
-    url: str | None = None
+    url: str | None = Field(None, max_length=2000)
     texto: str | None = Field(None, max_length=30000)
 
     @model_validator(mode="after")
@@ -234,7 +234,7 @@ class AdaptacionRapida(BaseModel):
     texto_cv: str | None = Field(None, min_length=80, max_length=30000)
     idioma_cv: str = Field("es", max_length=5)
     oferta: str | None = Field(None, max_length=30000)
-    url: str | None = None
+    url: str | None = Field(None, max_length=2000)
     empresa: str | None = Field(None, max_length=120)
     puesto: str | None = Field(None, max_length=160)
 
