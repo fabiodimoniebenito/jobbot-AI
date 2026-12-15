@@ -447,11 +447,18 @@ def importar_cv_texto(datos: e.CvTexto):
 @api.post("/cvs/importar-archivo", response_model=e.TareaLanzada, status_code=202)
 async def importar_cv_archivo(request: Request, nombre: str = Query(..., min_length=1, max_length=120)):
     """Cuerpo = bytes del archivo (PDF, DOCX, imagen o TXT, máx. 5 MB); `nombre` es el nombre del archivo."""
-    if int(request.headers.get("content-length") or 0) > cv_archivo.MAX_BYTES:
+    if int(request.headers.get("content-length") or 0) > cv_archivo.MAX_BYTES:  # sin leer nada si ya lo dice
         raise ValueError("El archivo pesa más de 5 MB.")
     if cv_archivo.extension(nombre) not in cv_archivo.EXTENSIONES:
         raise ValueError("Formato no admitido: usa PDF, DOCX, imagen (PNG/JPG), TXT o pega el texto.")
-    contenido = await request.body()  # el texto (y el OCR, lento) se saca dentro de la tarea, no aquí
+    # por trozos y con tope (D83): sin Content-Length (envío por trozos) request.body() lo leería entero a memoria
+    trozos, total = [], 0
+    async for trozo in request.stream():
+        total += len(trozo)
+        if total > cv_archivo.MAX_BYTES:
+            raise ValueError("El archivo pesa más de 5 MB.")
+        trozos.append(trozo)
+    contenido = b"".join(trozos)  # el texto (y el OCR, lento) se saca dentro de la tarea, no aquí
     return {"tarea_id": lanzar("importar_cv", servicio_cvs.importar_archivo, nombre, contenido)}
 
 

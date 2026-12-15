@@ -66,7 +66,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   vez, también entre la web y la CLI, con cerrojo en `data/ollama.lock`; quien espera lo dice por `cola.aviso`, que
   `services.tareas.lanzar` apunta al `informar` de la tarea, y puede cancelarse; D66).
 - `infra/`: `gmail.py` (`scan_gmail(procesar, todos, informar)` recibe el callback y devuelve un resumen; `probar`;
-  `send_mail`; los fallos son `GmailError`, un `ValueError`: 400 en la API, mensaje y salida en la CLI), `web.py` (`fetch_page`), `disponibilidad.py` (`comprobar(url)`: una petición a la página de la oferta, D71),
+  `send_mail`; los fallos son `GmailError`, un `ValueError`: 400 en la API, mensaje y salida en la CLI), `red.py` (`get`: la única
+  forma de abrir una URL que viene de una oferta; solo IP públicas, redirecciones comprobadas y tope de 2 MB, D83),
+  `web.py` (`fetch_page`), `disponibilidad.py` (`comprobar(url)`: una petición a la página de la oferta, D71),
   `db.py` (conexión SQLite, esquema, `transaccion()` con `BEGIN IMMEDIATE`; copia a `data/copias/` antes de cambiar el
   esquema), `migracion.py` (`migrar`, `falta_migrar`), `cvs.py` (tabla `cvs`; `sincronizar_maestro`, `maestro_id`),
   `ajustes.py` (tabla `ajustes`: `validar`, `guardar`, `listar`; nunca devuelve un secreto), `cifrado.py` (Fernet con

@@ -91,6 +91,13 @@ def test_importar_archivo_por_cuerpo_crudo(cliente, modelo):
     assert t["estado"] == "error" and "No encuentro texto" in t["error"]
 
 
+def test_importar_archivo_sin_content_length_tambien_tiene_tope(cliente):
+    """D83: enviado por trozos no trae Content-Length; se corta al pasar de 5 MB, sin leerlo entero."""
+    trozos = (b"x" * (1024 * 1024) for _ in range(6))
+    r = cliente.post("/api/cvs/importar-archivo?nombre=a.txt", content=trozos)
+    assert r.status_code == 400 and "5 MB" in r.json()["detail"]
+
+
 def test_editar_deja_sin_confirmar_y_el_maestro_no_se_edita(cliente, modelo):
     [maestro] = cliente.get("/api/cvs").json()
     assert cliente.put(f"/api/cvs/{maestro['id']}", json={"datos": CV}).status_code == 400
