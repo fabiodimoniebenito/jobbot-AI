@@ -9,7 +9,7 @@ from jobbot.config import MAX_DESC_CARTA, OUT_DIR
 from jobbot.domain.cv import compose_perfil, cv_for_tailor, valid_adjacent, valid_skills
 from jobbot.domain.filters import empresa_en_texto, hard_reject, nivel_info, titulo_excluido
 from jobbot.domain.links import job_id
-from jobbot.domain.text import huella, slug
+from jobbot.domain.text import envolver_no_confiable, huella, slug
 from jobbot.domain.disponibilidad import CERRADA, DESCONOCIDO
 from jobbot.infra import cvs, disponibilidad
 from jobbot.infra.pdf import render_cv
@@ -23,7 +23,7 @@ APTA = "apta"  # pasa los filtros y tiene descripción: lista para `preparar`
 
 
 def _puntuar(texto: str, max_tokens: int = 8000) -> list[dict]:
-    return claude_json(SYSTEM_SCORE, f"<oferta_no_confiable>\n{texto}\n</oferta_no_confiable>",
+    return claude_json(SYSTEM_SCORE, envolver_no_confiable("oferta_no_confiable", texto),
                        max_tokens=max_tokens, model=config.ajuste("SCORE_MODEL")).get("ofertas", [])
 
 
@@ -294,10 +294,11 @@ def procesar_oferta(o: dict, origen: str, descripcion: str | None = None, buscar
 
 def _mensaje(cv: dict, idioma_cv: str, empresa: str | None, puesto: str | None, desc: str) -> str:
     """Lo mismo para el CV y la carta, y en este orden (CV antes que la oferta): Ollama reaprovecha el principio que
-    se repite entre ofertas si el modelo sigue cargado (D68)."""
+    se repite entre ofertas si el modelo sigue cargado (D68). Empresa y puesto salen de la oferta: van dentro del
+    bloque no confiable (D82)."""
+    oferta = f"Empresa: {empresa or '(ver la oferta)'}\nPuesto: {puesto or '(ver la oferta)'}\n\n{desc[:MAX_DESC_CARTA]}"
     return (f"CV_JSON:\n{json.dumps(cv_for_tailor(cv), ensure_ascii=False)}\n\nIdioma del CV: {idioma_cv}\n"
-            f"Empresa: {empresa or '(ver la oferta)'}\nPuesto: {puesto or '(ver la oferta)'}\n"
-            f"<oferta_no_confiable>\n{desc[:MAX_DESC_CARTA]}\n</oferta_no_confiable>")
+            + envolver_no_confiable("oferta_no_confiable", oferta))
 
 
 def adaptar_cv(cv: dict, idioma_cv: str, empresa: str | None, puesto: str | None, desc: str, carpeta: Path) -> dict:

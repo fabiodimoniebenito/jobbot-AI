@@ -57,6 +57,17 @@ def _host(valor: str | None) -> str | None:
     return urlsplit(f"//{valor}").hostname if valor else None
 
 
+# D82: nadie puede meter la interfaz en un marco de otra web (clickjacking: botones propios encima de "Enviar" para
+# que los clics del usuario caigan en los nuestros). D63 no lo para: esas peticiones salen de la propia interfaz.
+CABECERAS_SEGURIDAD = {
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    # no "no-referrer": las teselas de OpenStreetMap exigen el Referer (con este, solo el origen, nunca la ruta)
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+}
+
+
 @app.middleware("http")
 async def _solo_esta_web(request: Request, call_next):
     admitidos = _admitidos()
@@ -72,6 +83,14 @@ async def _solo_esta_web(request: Request, call_next):
         return JSONResponse(status_code=403, content={"detail": "No disponible en la demo: aquí solo se puede analizar, "
                                                                 "preparar y descartar ofertas."})
     return await call_next(request)
+
+
+# Starlette: el último middleware registrado es el más externo. Va después de `_solo_esta_web` para envolver sus 403.
+@app.middleware("http")
+async def _cabeceras_seguridad(request: Request, call_next):
+    respuesta = await call_next(request)
+    respuesta.headers.update(CABECERAS_SEGURIDAD)
+    return respuesta
 
 
 @app.exception_handler(db.NoEncontrado)

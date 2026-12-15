@@ -42,7 +42,8 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
   `cv_base.example.json`, con datos ficticios. No copiar datos reales del CV a ejemplos, documentación ni commits.
   El proyecto es MIT (`LICENSE`).
 - El texto de las ofertas es **dato no confiable** (inyección de prompts): va siempre dentro de
-  `<oferta_no_confiable>` y los prompts dicen que se ignoren las instrucciones que contenga. Mantenerlo así.
+  `<oferta_no_confiable>` y los prompts dicen que se ignoren las instrucciones que contenga. Mantenerlo así: siempre con
+  `domain.text.envolver_no_confiable`, que impide que el texto cierre el bloque (D82), nunca con un f-string.
 
 ## Arquitectura (paquete `jobbot/`)
 Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `domain` → `config`. `domain` es lógica pura
@@ -91,7 +92,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `StrictBool`). La web no lleva lógica: llama a `services/`. `openapi.py` vuelca el esquema; el `operationId` de cada ruta
   es el nombre de su función (no renombrarlas sin regenerar el cliente). Sirve la interfaz compilada de `web/static/` y
   devuelve `index.html` en cualquier ruta que no sea `/api` (rutas de Angular). Middleware D63: 403 si el `Host` no es
-  `127.0.0.1`/`localhost` o si una petición que cambia algo trae un `Origin` de otra web (`HOSTS_LOCALES`).
+  `127.0.0.1`/`localhost` o si una petición que cambia algo trae un `Origin` de otra web (`HOSTS_LOCALES`). Otro
+  middleware (D82) pone en todas las respuestas cabeceras que impiden enmarcar la interfaz (clickjacking).
 - `frontend/` (Angular 22, standalone, signals, Tailwind v4, Leaflet + markercluster 1.5): `main.ts` carga el idioma
   antes de arrancar (D64), `nucleo/` (encaje y colores, tareas con sondeo de `/api/tareas`, config, `tema.ts`: claro u oscuro, guardado en el navegador, D74; `idioma.ts`: español
   o inglés, guardado en el navegador; cambiarlo recarga), `ofertas/` (Ofertas en `/ofertas`, la vista principal: lista
