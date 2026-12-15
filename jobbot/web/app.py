@@ -21,7 +21,7 @@ from jobbot.services import ajustes as servicio_ajustes
 from jobbot.services import gmail as servicio_gmail
 from jobbot.services import primeros_pasos
 from jobbot.services import cvs as servicio_cvs
-from jobbot.services.tareas import lanzar
+from jobbot.services.tareas import en_marcha, lanzar
 from jobbot.web import esquemas as e
 
 
@@ -46,6 +46,9 @@ _SEGUROS = {"GET", "HEAD", "OPTIONS"}
 # Lo que la demo pública deja hacer (D77): con el modelo de la demo no cuesta nada ni llama a otras webs, y sus datos
 # se rehacen en cada arranque. Lo demás (ajustes, fuentes, Gmail, enviar, CVs, texto libre…) sigue cerrado.
 _DEMO_PERMITIDAS = re.compile(r"^/api/(ofertas/[^/]+/(analizar|preparar|estado)|tareas/\d+/cancelar)$")
+_DEMO_LANZA_TAREA = re.compile(r"^/api/ofertas/[^/]+/(analizar|preparar)$")
+# La demo es de cualquiera (D84): como mucho estas tareas a la vez en la instancia; las demás reciben 429
+MAX_TAREAS_DEMO = 6
 
 
 def _admitidos() -> set[str]:
@@ -55,6 +58,17 @@ def _admitidos() -> set[str]:
 
 def _host(valor: str | None) -> str | None:
     return urlsplit(f"//{valor}").hostname if valor else None
+
+
+# D82: nadie puede meter la interfaz en un marco de otra web (clickjacking: botones propios encima de "Enviar" para
+# que los clics del usuario caigan en los nuestros). D63 no lo para: esas peticiones salen de la propia interfaz.
+CABECERAS_SEGURIDAD = {
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    # no "no-referrer": las teselas de OpenStreetMap exigen el Referer (con este, solo el origen, nunca la ruta)
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+}
 
 
 @app.middleware("http")
@@ -71,7 +85,19 @@ async def _solo_esta_web(request: Request, call_next):
             and not (request.method == "POST" and _DEMO_PERMITIDAS.match(request.url.path))):
         return JSONResponse(status_code=403, content={"detail": "No disponible en la demo: aquí solo se puede analizar, "
                                                                 "preparar y descartar ofertas."})
+    if (config.MODO_DEMO and request.method == "POST" and _DEMO_LANZA_TAREA.match(request.url.path)
+            and en_marcha() >= MAX_TAREAS_DEMO):
+        return JSONResponse(status_code=429, content={"detail": "La demo está muy ocupada ahora mismo: "
+                                                                "prueba otra vez en unos segundos."})
     return await call_next(request)
+
+
+# Starlette: el último middleware registrado es el más externo. Va después de `_solo_esta_web` para envolver sus 403.
+@app.middleware("http")
+async def _cabeceras_seguridad(request: Request, call_next):
+    respuesta = await call_next(request)
+    respuesta.headers.update(CABECERAS_SEGURIDAD)
+    return respuesta
 
 
 @app.exception_handler(db.NoEncontrado)
@@ -428,11 +454,18 @@ def importar_cv_texto(datos: e.CvTexto):
 @api.post("/cvs/importar-archivo", response_model=e.TareaLanzada, status_code=202)
 async def importar_cv_archivo(request: Request, nombre: str = Query(..., min_length=1, max_length=120)):
     """Cuerpo = bytes del archivo (PDF, DOCX, imagen o TXT, máx. 5 MB); `nombre` es el nombre del archivo."""
-    if int(request.headers.get("content-length") or 0) > cv_archivo.MAX_BYTES:
+    if int(request.headers.get("content-length") or 0) > cv_archivo.MAX_BYTES:  # sin leer nada si ya lo dice
         raise ValueError("El archivo pesa más de 5 MB.")
     if cv_archivo.extension(nombre) not in cv_archivo.EXTENSIONES:
         raise ValueError("Formato no admitido: usa PDF, DOCX, imagen (PNG/JPG), TXT o pega el texto.")
-    contenido = await request.body()  # el texto (y el OCR, lento) se saca dentro de la tarea, no aquí
+    # por trozos y con tope (D83): sin Content-Length (envío por trozos) request.body() lo leería entero a memoria
+    trozos, total = [], 0
+    async for trozo in request.stream():
+        total += len(trozo)
+        if total > cv_archivo.MAX_BYTES:
+            raise ValueError("El archivo pesa más de 5 MB.")
+        trozos.append(trozo)
+    contenido = b"".join(trozos)  # el texto (y el OCR, lento) se saca dentro de la tarea, no aquí
     return {"tarea_id": lanzar("importar_cv", servicio_cvs.importar_archivo, nombre, contenido)}
 
 

@@ -9,9 +9,7 @@ cv_base.json.bak
 jobbot/web/static/
 frontend/node_modules/
 frontend/.angular/
-docs/FALLOS_CODERABBIT.md
-docs/aprendizaje/**
-docs/DECISIONES.md
+docs/**
 # Firebase Hosting (D81): caché y registro de la CLI
 .firebase/
 firebase-debug.log

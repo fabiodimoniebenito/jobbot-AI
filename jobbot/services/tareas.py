@@ -33,6 +33,13 @@ def lanzar(tipo: str, funcion, *args, **kwargs) -> int:
     return tarea_id
 
 
+def en_marcha() -> int:
+    """Cuántas tareas de este proceso siguen corriendo. Olvida las terminadas (si no, `_hilos` crecería sin fin)."""
+    for tarea_id in [t for t, h in list(_hilos.items()) if not h.is_alive()]:
+        _hilos.pop(tarea_id, None)
+    return len(_hilos)
+
+
 def esperar(tarea_id: int, timeout: float | None = None) -> dict:
     if hilo := _hilos.get(tarea_id):
         hilo.join(timeout)

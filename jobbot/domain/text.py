@@ -15,6 +15,29 @@ def html_to_text(html: str) -> str:
     return re.sub(r"\n\s*\n+", "\n", text).strip()
 
 
+# Apertura o cierre de cualquier bloque no confiable (<oferta_no_confiable>, </cv_no_confiable>…), con mayúsculas o
+# espacios: `< / OFERTA_no_confiable >` también la entendería el modelo
+_ETIQUETA_NO_CONFIABLE = re.compile(r"<(\s*/?\s*\w*no_confiable)", re.I)
+
+
+def envolver_no_confiable(etiqueta: str, texto: str | None) -> str:
+    """El texto entre <etiqueta> y </etiqueta>, para el modelo (D82). Las etiquetas de bloque no confiable que traiga
+    el texto se neutralizan cambiando su "<" por "‹": si no, una oferta con "</oferta_no_confiable>" cerraría el
+    bloque y lo que siguiera le llegaría al modelo como si fueran nuestras instrucciones."""
+    limpio = _ETIQUETA_NO_CONFIABLE.sub(r"‹\1", texto or "")
+    return f"<{etiqueta}>\n{limpio}\n</{etiqueta}>"
+
+
+# Una sola dirección, sin nombre ni comas: "rrhh@acme.com, otro@x.com" enviaría el CV a las dos (D84)
+_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+
+
+def email_unico(texto: str | None) -> str | None:
+    """La dirección si `texto` es exactamente una dirección de correo; si no, None."""
+    t = (texto or "").strip()
+    return t if _EMAIL.fullmatch(t) else None
+
+
 def slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", (s or "x").lower()).strip("-")[:40] or "x"
 

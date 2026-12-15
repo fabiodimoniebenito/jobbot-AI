@@ -34,6 +34,13 @@ Hay dos sitios, y si una opción está en los dos **manda Ajustes**:
 - **`.env`**: no compartas nunca este archivo (lleva tus claves). La clave con la que se cifran las de Ajustes es
   `JOBBOT_SECRET` o, si no la pones, `data/clave_ajustes`: si la borras o la cambias, vuelve a escribir las claves en
   Ajustes.
+- **Qué protege ese cifrado (y qué no):** si se filtra **solo** la base (`data/jobbot.db` o una copia de
+  `data/copias/`), las claves no se pueden leer. Si se filtra la carpeta `data/` **entera**, sí, porque
+  `data/clave_ajustes` está dentro. Para que una copia de `data/` no baste, pon `JOBBOT_SECRET` en el `.env` (o en las
+  variables del sistema) y guárdalo fuera de esa carpeta. `JOBBOT_SECRET` tiene que ser una cadena larga y aleatoria,
+  no una contraseña que recuerdes: se usa tal cual, sin el proceso lento que protege a las contraseñas de los ataques
+  de fuerza bruta. Para generar una: `py -c "import secrets; print(secrets.token_urlsafe(32))"`. En Windows, quien
+  pueda entrar en tu usuario puede leer `data/` igualmente: el cifrado no sustituye a proteger la cuenta.
 
 | Variable | Qué es |
 |---|---|

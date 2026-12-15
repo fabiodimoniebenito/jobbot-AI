@@ -1,6 +1,7 @@
 """Acciones sobre una oferta guardada. Las usan `review` (CLI) y la web. Nada se envía sin `confirmar=True` (D2)."""
 from pathlib import Path
 
+from jobbot.domain.text import email_unico
 from jobbot.infra.gmail import send_mail
 from jobbot.infra.storage import buscar, log, record_offer
 
@@ -72,6 +73,9 @@ def enviar(prefijo: str, confirmar: bool = False) -> dict:
         raise ValueError("Solo se pueden enviar borradores preparados (estado pendiente con CV en PDF).")
     if not o.get("email_contacto"):
         raise ValueError("Esta oferta no tiene email de contacto: aplica con el enlace y márcala como enviada a mano.")
+    if not email_unico(o["email_contacto"]):  # guardada antes de D84: puede traer varias direcciones
+        raise ValueError(f'El contacto "{o["email_contacto"]}" no es una sola dirección de correo: aplica con el '
+                         "enlace y márcala como enviada a mano.")
     if confirmar is not True:
         raise ValueError(f'Falta la confirmación explícita para enviar a {o["email_contacto"]}.')
     o["carta"] = carta_actual(o)
