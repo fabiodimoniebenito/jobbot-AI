@@ -66,7 +66,7 @@ def pdf(ident: str):
     """Ruta del PDF de una adaptación rápida; NoEncontrado si el id no es válido o no existe."""
     from jobbot.infra.db import NoEncontrado
 
-    if not _ID.match(ident):
+    if not _ID.fullmatch(ident):  # match con "$" aceptaría un salto de línea final
         raise NoEncontrado("No existe esa adaptación.")
     encontrados = sorted((CARPETA / ident).glob("CV_*.pdf"))
     if not encontrados:

@@ -7,6 +7,7 @@ import requests
 from jobbot import config
 from jobbot.domain.disponibilidad import ABIERTA, DESCONOCIDO, veredicto
 from jobbot.domain.text import html_to_text
+from jobbot.infra import red
 
 _CABECERAS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
                             "Chrome/124 Safari/537.36",
@@ -24,7 +25,9 @@ def comprobar(url: str | None) -> tuple[str, str]:
     except ValueError:  # enlace mal formado (p. ej. "https://[x"): no se puede comprobar
         return DESCONOCIDO, "El enlace de la oferta está mal formado."
     try:
-        r = requests.get(url, timeout=15, headers=_CABECERAS, allow_redirects=True)
+        r = red.get(url, headers=_CABECERAS)
+    except red.UrlNoPermitida as ex:  # el enlace viene de la oferta: una dirección interna no se abre (D83)
+        return DESCONOCIDO, str(ex)
     except (requests.RequestException, ValueError):
         return veredicto(None, "", sitio)
     return veredicto(r.status_code, html_to_text(r.text)[:20000], sitio)

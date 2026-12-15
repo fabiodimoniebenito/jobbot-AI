@@ -125,6 +125,19 @@ def test_solo_peticiones_de_esta_web():
         assert c.get("/api/salud", headers={"origin": "https://otra.example.com"}).status_code == 200  # leer, sí
 
 
+def test_cabeceras_contra_clickjacking(monkeypatch, tmp_path):
+    """D82: ninguna respuesta se deja enmarcar, tampoco los 403 del middleware ni los estáticos."""
+    (tmp_path / "index.html").write_text("<html></html>", encoding="utf-8")
+    monkeypatch.setattr(web, "ESTATICOS", tmp_path)
+    with TestClient(web.app) as c:
+        respuestas = [c.get("/api/salud"), c.get("/ofertas"), c.get("/api/ofertas/zzzz9999"),
+                      c.get("/api/salud", headers={"host": "malo.example.com"})]
+    assert [r.status_code for r in respuestas] == [200, 200, 404, 403]
+    for r in respuestas:
+        assert r.headers["x-frame-options"] == "DENY"
+        assert r.headers["content-security-policy"] == "frame-ancestors 'none'"
+        assert r.headers["x-content-type-options"] == "nosniff"
+
 def test_dominio_publico_solo_en_la_demo(monkeypatch):
     """D75: JOBBOT_HOSTS no abre la web a ese dominio si no es la demo (sin login, con datos reales)."""
     monkeypatch.setattr(config, "HOSTS_PUBLICOS", frozenset({"jobbot-demo.onrender.com"}))

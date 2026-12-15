@@ -1,0 +1,14 @@
+# Dependencias directas de jobbot (D85). requirements.txt se genera desde aquí con versiones fijas y hashes:
+#   py -m uv pip compile requirements.in --universal --python-version 3.13 --generate-hashes -o requirements.txt
+# Para añadir o actualizar una dependencia se cambia este archivo y se regenera; requirements.txt no se edita a mano.
+anthropic
+reportlab
+python-dotenv
+requests
+jinja2
+playwright
+pypdf
+fastapi
+uvicorn
+pypdfium2
+cryptography

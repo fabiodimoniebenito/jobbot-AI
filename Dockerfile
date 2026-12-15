@@ -25,7 +25,7 @@ COPY requirements.txt ./
 # --with-deps instala las librerías del sistema que necesita Chromium. --only-shell: solo el Chromium sin ventana,
 # que es el que usa el PDF (el completo duplicaría el peso)
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/* \
-    && pip install -r requirements.txt && playwright install --with-deps --only-shell chromium
+    && pip install --require-hashes -r requirements.txt && playwright install --with-deps --only-shell chromium
 
 COPY jobbot/ jobbot/
 COPY plantilla/ plantilla/
