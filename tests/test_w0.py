@@ -160,3 +160,20 @@ def test_descartar_y_enviada_a_mano(borrador):
     ident, _, enviados = borrador
     acciones.enviada_a_mano(ident)
     assert storage.ofertas()[0]["estado"] == "enviada a mano" and enviados == []
+
+
+def test_no_envia_a_un_contacto_con_varias_direcciones(base, monkeypatch):
+    """D84: una oferta guardada antes de validar el contacto no se envía, ni por acciones ni por send_mail."""
+    from jobbot.infra import gmail
+
+    monkeypatch.setattr(acciones, "send_mail", lambda o: pytest.fail("no debe enviar"))
+    carpeta = base / "salidas" / "20261202_acme_backend"
+    carpeta.mkdir(parents=True)
+    (carpeta / "carta.txt").write_text("Carta", encoding="utf-8")
+    storage.record_offer("pendiente", {"empresa": "Acme", "puesto": "Backend", "url": "https://x.test/1",
+                                       "pdf": str(carpeta / "CV.pdf"), "carta": "Carta",
+                                       "email_contacto": "rrhh@acme.test, otro@malo.test"})
+    with pytest.raises(ValueError, match="una sola dirección"):
+        acciones.enviar(storage.ofertas()[0]["huella"][:8], confirmar=True)
+    with pytest.raises(gmail.GmailError):
+        gmail.send_mail({"email_contacto": "rrhh@acme.test\nBcc: otro@malo.test"})

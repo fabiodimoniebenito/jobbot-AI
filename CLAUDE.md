@@ -12,7 +12,7 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
   de `127.0.0.1` (`web --host 0.0.0.0`) exige `JOBBOT_DEMO=1`; `JOBBOT_HOSTS` añade el dominio público y `PORT` el
   puerto. En modo demo (D77) `web` no arranca con ajustes secretos en el entorno, carga al arrancar las ofertas y el CV
   inventados de `jobbot/datos_demo/`, el modelo es `llm/demo.py` (reglas fijas, sin red) y la API solo deja analizar,
-  preparar y cambiar el estado de una oferta (403 al resto); `fetch_page`, `disponibilidad` y `geo` no salen a la red.
+  preparar y cambiar el estado de una oferta (403 al resto; 429 si ya hay 6 tareas en marcha, D84); `fetch_page`, `disponibilidad` y `geo` no salen a la red.
   Desplegada en Google Cloud Run (D76) y publicada en https://jobbot-demo.web.app con Firebase Hosting, que reenvía
   todo al servicio (D81): `despliegue/firebase/` (`firebase.cmd deploy --only hosting` desde esa carpeta) y las
   variables del servicio en `despliegue/cloud-run/entorno.yaml` (`gcloud run services update … --env-vars-file`, que
@@ -60,7 +60,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   sin modelo, colorea el radar; `coincidencias`: competencias del CV en la oferta), `lugares.py` (`normalizar_ciudad`,
   `ciudad_de_areas`, `pais_de`, `modalidad`, `ubicar`: ciudad, país y presencial/híbrido/remoto; alias en `ALIAS`, D54),
   `disponibilidad.py` (`veredicto`: abierta, cerrada o desconocido por el código HTTP y frases de "ya no disponible", D71), `links.py` (`job_id`, `extract_job_links`,
-  `extract_job_cards`), `text.py` (`html_to_text`, `slug`, `huella`).
+  `extract_job_cards`), `text.py` (`html_to_text`, `slug`, `huella`, `envolver_no_confiable`; `email_unico`: el contacto
+  solo vale si es exactamente una dirección, D84).
 - `llm/`: `demo.py` (el "modelo" de la demo pública, D77), `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_CV` y `SYSTEM_CARTA`, D68), `client.py`
   (`claude_json()` sobre `_llm_text()`, que elige Anthropic u Ollama) y `cola.py` (`turno()`: una llamada a Ollama a la
   vez, también entre la web y la CLI, con cerrojo en `data/ollama.lock`; quien espera lo dice por `cola.aviso`, que
@@ -80,7 +81,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `detectar(url)`, D61), `db.NoEncontrado` (la API lo devuelve como 404),
   `storage.py` (`log`, `record_offer`, `ya_vista`, `ofertas`, `pendientes`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta; `fila_oferta` rellena
   ciudad/país/modalidad con `lugares.ubicar`; `Filtros` + `construir_filtro` son el **único** sitio donde los filtros
-  de la lista pasan a SQL, y los usan `listar`, `ubicaciones` y `consultar`, D54), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright).
+  de la lista pasan a SQL, y los usan `listar`, `ubicaciones` y `consultar`, D54), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright; como mucho 2 PDF a la vez, D84).
 - `services/`: `pipeline.py` (`process_text`, `procesar_oferta`, `preparar`, `completar`), `cvs.py`
   (`importar`, `importar_archivo`, `convertir`: el modelo convierte, el usuario confirma), `rapido.py` (`adaptar`: CV + oferta
   sin guardar nada, D51), `acciones.py`

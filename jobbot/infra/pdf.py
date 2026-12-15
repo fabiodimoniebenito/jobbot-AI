@@ -1,4 +1,5 @@
 """CV en PDF a partir de plantilla/cv.html.j2 (formato fijo)."""
+import threading
 from pathlib import Path
 
 from jobbot.config import TEMPLATE_DIR
@@ -8,6 +9,10 @@ from jobbot.domain.cv import CV
 MAX_PERFIL = 650  # caracteres; el CV modelo ocupa una página y el perfil mide ~560
 SECCIONES_COMP = [("backend", "Backend"), ("bases_de_datos", "Bases de datos"), ("testing", "Testing"),
                   ("herramientas", "DevOps y herramientas"), ("frontend", "Frontend")]
+# Cada PDF arranca un Chromium (~150 MB): como mucho dos a la vez, el resto espera su turno (D84). Sin esto, muchos
+# «Preparar» seguidos (en la demo, de cualquiera) se quedaban sin memoria.
+MAX_A_LA_VEZ = 2
+_turnos = threading.BoundedSemaphore(MAX_A_LA_VEZ)
 
 
 def render_cv(path: Path, perfil: str, destacadas: list[str], adyacentes: list[str] | None = None,
@@ -33,7 +38,7 @@ def render_cv(path: Path, perfil: str, destacadas: list[str], adyacentes: list[s
         css=(tdir / "cv.css").read_text(encoding="utf-8"), d=cv["datos"], perfil=perfil, educacion=cv["educacion"],
         experiencia=exp, competencias=comp, adyacentes=adyacentes or [], idiomas=cv.get("idiomas", []),
         habilidades=cv.get("habilidades_blandas", []))
-    with sync_playwright() as pw:
+    with _turnos, sync_playwright() as pw:
         browser = pw.chromium.launch()
         page = browser.new_page()
         page.set_content(html)

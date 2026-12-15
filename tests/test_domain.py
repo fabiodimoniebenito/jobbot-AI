@@ -1,7 +1,7 @@
 from jobbot.domain.cv import CV, adjacent_skills, cv_for_tailor, main_skills, valid_adjacent, valid_skills
 from jobbot.domain.filters import empresa_en_texto, hard_reject, nivel_info, titulo_excluido
 from jobbot.domain.links import extract_job_cards, extract_job_links, job_id
-from jobbot.domain.text import envolver_no_confiable, html_to_text, slug
+from jobbot.domain.text import email_unico, envolver_no_confiable, html_to_text, slug
 
 
 def test_hard_reject_senior_solo_por_el_titulo():
@@ -105,3 +105,13 @@ def test_envolver_no_confiable_respeta_el_resto():
     assert envolver_no_confiable("oferta_no_confiable", texto) == (
         f"<oferta_no_confiable>\n{texto}\n</oferta_no_confiable>")
     assert envolver_no_confiable("cv_no_confiable", None) == "<cv_no_confiable>\n\n</cv_no_confiable>"
+
+
+def test_email_unico_solo_una_direccion():
+    """D84: varias direcciones, un nombre o un salto de línea no valen como destinatario."""
+    assert email_unico(" rrhh@acme.es ") == "rrhh@acme.es"
+    assert email_unico("jobs+backend@mail.acme-group.co.uk") == "jobs+backend@mail.acme-group.co.uk"
+    for malo in ["rrhh@acme.es, otro@malo.es", "rrhh@acme.es;otro@malo.es", "rrhh@acme.es otro@malo.es",
+                 "RRHH <rrhh@acme.es>", "rrhh@acme.es\nBcc: otro@malo.es", "rrhh@acme", "rrhh@@acme.es",
+                 "@acme.es", "", None]:
+        assert email_unico(malo) is None, malo

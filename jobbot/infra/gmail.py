@@ -9,7 +9,7 @@ from jobbot import config
 from jobbot.domain.cv import CV
 from jobbot.infra import cvs
 from jobbot.domain.links import extract_job_cards
-from jobbot.domain.text import html_to_text
+from jobbot.domain.text import email_unico, html_to_text
 
 
 TIMEOUT = 30  # segundos: sin él, una red caída deja la tarea colgada
@@ -147,6 +147,8 @@ def scan_gmail(procesar, todos: bool = False, informar=None) -> dict:
 
 
 def send_mail(p: dict):
+    if not email_unico(p.get("email_contacto")):  # última barrera (D84): un solo destinatario
+        raise GmailError("El contacto no es una sola dirección de correo: no se envía.")
     user, pw = _credenciales()
     en = p.get("idioma") == "en"
     # los datos de contacto son los del CV con el que se preparó el borrador, no siempre los del maestro

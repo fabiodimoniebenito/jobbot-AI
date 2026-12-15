@@ -21,7 +21,7 @@ from jobbot.services import ajustes as servicio_ajustes
 from jobbot.services import gmail as servicio_gmail
 from jobbot.services import primeros_pasos
 from jobbot.services import cvs as servicio_cvs
-from jobbot.services.tareas import lanzar
+from jobbot.services.tareas import en_marcha, lanzar
 from jobbot.web import esquemas as e
 
 
@@ -46,6 +46,9 @@ _SEGUROS = {"GET", "HEAD", "OPTIONS"}
 # Lo que la demo pública deja hacer (D77): con el modelo de la demo no cuesta nada ni llama a otras webs, y sus datos
 # se rehacen en cada arranque. Lo demás (ajustes, fuentes, Gmail, enviar, CVs, texto libre…) sigue cerrado.
 _DEMO_PERMITIDAS = re.compile(r"^/api/(ofertas/[^/]+/(analizar|preparar|estado)|tareas/\d+/cancelar)$")
+_DEMO_LANZA_TAREA = re.compile(r"^/api/ofertas/[^/]+/(analizar|preparar)$")
+# La demo es de cualquiera (D84): como mucho estas tareas a la vez en la instancia; las demás reciben 429
+MAX_TAREAS_DEMO = 6
 
 
 def _admitidos() -> set[str]:
@@ -82,6 +85,10 @@ async def _solo_esta_web(request: Request, call_next):
             and not (request.method == "POST" and _DEMO_PERMITIDAS.match(request.url.path))):
         return JSONResponse(status_code=403, content={"detail": "No disponible en la demo: aquí solo se puede analizar, "
                                                                 "preparar y descartar ofertas."})
+    if (config.MODO_DEMO and request.method == "POST" and _DEMO_LANZA_TAREA.match(request.url.path)
+            and en_marcha() >= MAX_TAREAS_DEMO):
+        return JSONResponse(status_code=429, content={"detail": "La demo está muy ocupada ahora mismo: "
+                                                                "prueba otra vez en unos segundos."})
     return await call_next(request)
 
 

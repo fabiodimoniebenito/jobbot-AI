@@ -9,7 +9,7 @@ from jobbot.config import MAX_DESC_CARTA, OUT_DIR
 from jobbot.domain.cv import compose_perfil, cv_for_tailor, valid_adjacent, valid_skills
 from jobbot.domain.filters import empresa_en_texto, hard_reject, nivel_info, titulo_excluido
 from jobbot.domain.links import job_id
-from jobbot.domain.text import envolver_no_confiable, huella, slug
+from jobbot.domain.text import email_unico, envolver_no_confiable, huella, slug
 from jobbot.domain.disponibilidad import CERRADA, DESCONOCIDO
 from jobbot.infra import cvs, disponibilidad
 from jobbot.infra.pdf import render_cv
@@ -239,9 +239,9 @@ def procesar_oferta(o: dict, origen: str, descripcion: str | None = None, buscar
         log("descartada", o, rechazo)
         return None
 
-    # el email de contacto solo vale si aparece literalmente en el texto de origen
-    if o.get("email_contacto") and o["email_contacto"] not in origen:
-        o["email_contacto"] = None
+    # el email de contacto solo vale si es una sola dirección (D84) y aparece literalmente en el texto de origen
+    email = email_unico(o.get("email_contacto"))
+    o["email_contacto"] = email if email and email in origen else None
 
     desc = (fetch_page(o["url"]) if buscar_web and o.get("url") else "") or descripcion or ""
     o["info"], o["descripcion"] = nivel_info(desc), desc[:12000] or None
