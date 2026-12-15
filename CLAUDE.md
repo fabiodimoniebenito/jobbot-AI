@@ -5,7 +5,11 @@ adaptados → revisión humana → envío. Paquete por capas (`jobbot/`), datos 
 Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `docs/FALLOS_Y_MEJORAS.md`. Manual: `docs/MANUAL.md`.
 
 ## Comandos (Windows; usar `py`, `python` puede no estar en el PATH)
-- `py -m pip install -r requirements.txt`
+- `py -m pip install -r requirements.txt` (versiones fijas con hashes, D85; tras cambiar la de Playwright,
+  `py -m playwright install chromium`)
+- Dependencias (D85): las directas van en `requirements.in` y `requirements-dev.in`; los `.txt` se generan con
+  `py -m uv pip compile … --universal --python-version 3.13 --generate-hashes` (comando exacto en la cabecera de
+  cada `.in`) y no se editan a mano. `py -m pip_audit --skip-editable` busca vulnerabilidades conocidas (también en el CI).
 - `py jobbot.py scan [--todos]`, `preparar <id>… | --todas [--forzar]`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … [--fuentes adzuna jooble] | --empresa URL [--nombre N] | --ubicar]`, `web [--puerto]` (también `py -m jobbot ...`)
 - Web: `py jobbot.py web` → http://127.0.0.1:8000 (interfaz) y `/docs` (API); solo en este equipo y sin login (D72: solo se despliega la demo; el uso real será de escritorio).
 - Demo en Docker (D75): `docker build -t jobbot-demo .` y `docker run --rm -p 8000:8000 jobbot-demo`. Escuchar fuera
@@ -24,7 +28,7 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 - Tests (sin red ni API): `py -m pip install -r requirements-dev.txt` y `py -m pytest`. Usan `cv_base.example.json`.
   `tests/test_e2e.py` prueba la interfaz **compilada** en Chromium (`py -m playwright install chromium`): tras tocar el
   frontend, `npm run build` antes; si falta la compilación o Chromium, se omite (D58).
-- CI (D78): `.github/workflows/tests.yml` pasa `pytest` (Python 3.13) y `ng test` + `ng build` (Node 24) en cada push a
+- CI (D78): `.github/workflows/tests.yml` pasa `pip-audit` y `pytest` (Python 3.13) y `ng test` + `ng build` (Node 24) en cada push a
   `main` y en cada PR; sin secretos ni despliegue. Un test que dependa de `.env`, `cv_base.json` o `data/` fallará allí.
 - Salida generada en `data/`: `jobbot.db` (SQLite), `ofertas.html`, `registro.csv`, `salidas/`. Los JSON antiguos
   (`ofertas.json`, `pendientes.json`, `vistas.json`) solo los lee `migrar`.
