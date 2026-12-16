@@ -57,7 +57,7 @@ def _radar(args):
         return
     if args.empresa:
         try:  # URL que no es de ninguna plataforma conocida, o empresa ya en la lista
-            plataforma, token = ats.detectar(args.empresa)
+            plataforma, token = ats.identificar(args.empresa)
             i = empresas.crear({"nombre": args.nombre or ats.nombre_sugerido(plataforma, token), "ats": plataforma,
                                 "token": token})
         except ValueError as ex:
@@ -115,7 +115,7 @@ def main():
     ra.add_argument("--radio", type=int, help="km alrededor del lugar")
     ra.add_argument("--remoto", action="store_true", help="solo ofertas en remoto")
     ra.add_argument("--empresa", metavar="URL",
-                    help="vigila la página de empleo de una empresa (Greenhouse, Lever, Ashby o Personio)")
+                    help="vigila la página de empleo de una empresa (Greenhouse, Lever, Ashby, Personio o Teamtailor)")
     ra.add_argument("--nombre", help="nombre de la empresa (con --empresa; si no, sale de la URL)")
     ra.add_argument("--ubicar", action="store_true", help="pone en el mapa las ofertas que solo traen ciudad en texto")
     we = sub.add_parser("web", help="arranca la API y la interfaz")

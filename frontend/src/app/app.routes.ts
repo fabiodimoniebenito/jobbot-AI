@@ -21,6 +21,11 @@ export const routes: Routes = [
   },
   { path: 'mapa', loadComponent: () => import('./radar/mapa.page').then((m) => m.MapaPage), title: $localize`Mapa` + ' · jobbot' },
   {
+    path: 'semilla',
+    loadComponent: () => import('./semilla/semilla.page').then((m) => m.SemillaPage),
+    title: $localize`Semilla` + ' · jobbot',
+  },
+  {
     path: 'cvs',
     loadComponent: () => import('./cvs/cvs.page').then((m) => m.CvsPage),
     title: $localize`Mis CVs` + ' · jobbot',

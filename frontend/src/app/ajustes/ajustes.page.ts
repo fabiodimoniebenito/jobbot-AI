@@ -28,6 +28,10 @@ const TEXTOS: Record<string, { nombre: string; ayuda?: string }> = {
     nombre: $localize`Jooble: una clave por país`,
     ayuda: $localize`Con la forma es:CLAVE,ie:CLAVE. Gratis en es.jooble.org/api/about, ie.jooble.org/api/about…`,
   },
+  SEMILLA_PAISES: {
+    nombre: $localize`Semilla: países`,
+    ayuda: $localize`Países de las rondas de Tech.eu, en inglés y separados por comas: Spain, Portugal, UK, Germany…`,
+  },
   GMAIL_USER: { nombre: $localize`Cuenta de Gmail` },
   GMAIL_APP_PASSWORD: {
     nombre: $localize`Contraseña de aplicación`,

@@ -42,7 +42,7 @@ export class HerramientasPage {
     {
       ruta: '/herramientas/empresas',
       nombre: $localize`Empresas`,
-      texto: $localize`Páginas de empleo de empresas concretas (Greenhouse, Lever, Ashby, Personio), filtradas con tus búsquedas.`,
+      texto: $localize`Páginas de empleo de empresas concretas (Greenhouse, Lever, Ashby, Personio, Teamtailor), filtradas con tus búsquedas.`,
     },
     {
       ruta: '/herramientas/gmail',

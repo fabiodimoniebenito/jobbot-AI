@@ -1,0 +1,161 @@
+<div class="mx-auto max-w-5xl p-6">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold tracking-tight" i18n>Semilla</h1>
+      <p class="mt-1 max-w-prose text-sm text-grafito" i18n>
+        Empresas que acaban de cerrar una ronda Pre-Seed o Seed: suelen contratar a sus primeros perfiles. Si jobbot encuentra
+        su página de empleo, puedes vigilarla con su propio filtro (todas sus ofertas o las que elijas) y pasará a
+        <a routerLink="/herramientas/empresas" class="text-e3 underline">Empresas</a>, sin depender de tus búsquedas activas.
+      </p>
+    </div>
+    @if (!demo()) {
+      <button type="button" class="boton-principal" (click)="actualizar()" [disabled]="actualizando()">
+        @if (actualizando()) {
+          <ng-container i18n>Actualizando…</ng-container>
+        } @else {
+          <ng-container i18n>Actualizar</ng-container>
+        }
+      </button>
+    }
+  </div>
+
+  <div class="mt-5 flex flex-wrap items-end gap-3">
+    <div>
+      <label class="etiqueta" for="etapa" i18n>Etapa</label>
+      <select id="etapa" class="campo" [ngModel]="etapa()" (ngModelChange)="filtrar(etapa, $event)">
+        <option value="" i18n>Todas</option>
+        <option value="Pre-Seed">Pre-Seed</option>
+        <option value="Seed">Seed</option>
+      </select>
+    </div>
+    @if (paises().length > 1) {
+      <div>
+        <label class="etiqueta" for="pais" i18n>País</label>
+        <select id="pais" class="campo" [ngModel]="pais()" (ngModelChange)="filtrar(pais, $event)">
+          <option value="" i18n>Todos</option>
+          @for (p of paises(); track p) {
+            <option [value]="p">{{ p }}</option>
+          }
+        </select>
+      </div>
+    }
+    <div class="min-w-48 flex-1">
+      <label class="etiqueta" for="texto" i18n>Buscar</label>
+      <input id="texto" class="campo" type="search" maxlength="200" placeholder="Empresa, sector, inversor o ciudad" i18n-placeholder
+             [ngModel]="texto()" (ngModelChange)="buscar($event)" />
+    </div>
+    <label class="flex items-center gap-2 pb-2 text-sm">
+      <input type="checkbox" [ngModel]="descartadas()" (ngModelChange)="filtrar(descartadas, $event)" />
+      <ng-container i18n>Ver las descartadas</ng-container>
+    </label>
+  </div>
+
+  @if (aviso()) {
+    <p class="mt-4 text-sm text-grafito" role="status">{{ aviso() }}</p>
+  }
+  @for (fallo of [errorCarga(), errorActualizar(), errorAccion()]; track $index) {
+    @if (fallo) {
+      <p class="mt-4 rounded-md border border-peligro/30 px-3 py-2 text-sm text-peligro" role="alert">{{ fallo }}</p>
+    }
+  }
+
+  <p class="mt-6 text-sm text-grafito" aria-live="polite" i18n>{{ total() }} rondas</p>
+  <ul class="mt-2 divide-y divide-linea border-y border-linea">
+    @for (r of lista(); track r.id) {
+      <li class="grid gap-3 py-4 md:grid-cols-[1fr_auto]">
+        <div class="min-w-0">
+          <p class="flex flex-wrap items-baseline gap-x-2">
+            <span class="font-medium">{{ r.empresa }}</span>
+            <span class="rounded bg-acento-suave px-1.5 py-0.5 text-xs font-semibold">{{ r.etapa }}</span>
+            <span class="text-sm">{{ importe(r) }}</span>
+            <span class="text-sm text-grafito">· {{ fechaLarga(r.fecha) }}</span>
+          </p>
+          <p class="mt-1 text-sm text-grafito">
+            @if (lugar(r)) {
+              {{ lugar(r) }} ·
+            }
+            {{ r.sectores.join(', ') }}
+          </p>
+          @if (r.inversores.length) {
+            <p class="mt-1 text-sm text-grafito"><ng-container i18n>Inversores:</ng-container> {{ inversores(r) }}</p>
+          }
+          <p class="mt-1 text-sm">
+            @if (r.ats) {
+              <ng-container i18n>Página de empleo en {{ plataforma[r.ats] }}.</ng-container>
+              @if (r.vigilada) {
+                &ngsp;<a routerLink="/herramientas/empresas" class="text-e3 underline" i18n>Ya la vigilas</a>
+              }
+            } @else if (r.empleo_buscado) {
+              <span class="text-grafito" i18n>No encontré su página de empleo.</span>
+              @if (r.web) {
+                &ngsp;<a [href]="r.web" target="_blank" rel="noopener noreferrer" class="text-e3 underline" i18n>Ver su web</a>
+              }
+            }
+            @if (!demo()) {
+              &ngsp;<a [href]="r.url" target="_blank" rel="noopener noreferrer" class="text-e3 underline" i18n>Ver la ronda en Tech.eu</a>
+            }
+          </p>
+        </div>
+        @if (!demo()) {
+          <div class="flex flex-wrap items-start gap-2 md:justify-end">
+            @if (r.estado === 'descartada') {
+              <button type="button" class="boton" (click)="estado(r, 'recuperar')" [disabled]="ocupada() === r.id" i18n>Recuperar</button>
+            } @else {
+              @if (r.ats && !r.vigilada) {
+                <button type="button" class="boton-principal" (click)="vigilar(r)" [disabled]="ocupada() === r.id" i18n>
+                  Vigilar todas sus ofertas
+                </button>
+                <button type="button" class="boton" (click)="eligiendo.set(eligiendo() === r.id ? null : r.id)"
+                        [attr.aria-expanded]="eligiendo() === r.id" i18n>Elegir cuáles</button>
+              } @else if (!r.ats) {
+                <button type="button" class="boton" (click)="buscarEmpleo(r)" [disabled]="ocupada() === r.id">
+                  @if (ocupada() === r.id) {
+                    <ng-container i18n>Buscando…</ng-container>
+                  } @else if (r.empleo_buscado) {
+                    <ng-container i18n>Volver a buscar</ng-container>
+                  } @else {
+                    <ng-container i18n>Buscar su página de empleo</ng-container>
+                  }
+                </button>
+              }
+              <button type="button" class="boton" (click)="estado(r, 'descartar')" [disabled]="ocupada() === r.id"
+                      [attr.aria-label]="rotuloDescartar(r)" i18n>Descartar</button>
+            }
+          </div>
+        }
+        @if (eligiendo() === r.id) {
+          <app-filtro-empresa class="md:col-span-2" rotulo="Vigilar estas ofertas" i18n-rotulo [ocupada]="ocupada() === r.id"
+                              (guardar)="vigilar(r, $event)" (cancelar)="eligiendo.set(null)" />
+        }
+      </li>
+    } @empty {
+      @if (!cargando()) {
+        <li class="py-6 text-sm text-grafito">
+          @if (descartadas()) {
+            <ng-container i18n>No has descartado ninguna ronda.</ng-container>
+          } @else if (demo()) {
+            <ng-container i18n>No hay rondas con estos filtros.</ng-container>
+          } @else {
+            <ng-container i18n>Aún no hay rondas con estos filtros. Pulsa «Actualizar» para traer las del último año de los países de Ajustes.</ng-container>
+          }
+        </li>
+      }
+    }
+  </ul>
+  @if (lista().length < total()) {
+    <button type="button" class="boton mt-4" (click)="recargar(true)" [disabled]="cargando()" i18n>Cargar más</button>
+  }
+
+  @if (demo()) {
+    <p class="mt-8 text-xs text-grafito" i18n>
+      En la demo, las empresas y las rondas son inventadas. Con jobbot instalado salen de
+      <a href="https://funding.tech.eu" target="_blank" rel="noopener noreferrer" class="underline">Tech.eu Funding Explorer</a>.
+    </p>
+  } @else {
+    <p class="mt-8 text-xs text-grafito" i18n>
+      Datos: <a href="https://funding.tech.eu" target="_blank" rel="noopener noreferrer" class="underline">Tech.eu Funding Explorer</a>
+      (licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="underline">CC BY 4.0</a>).
+      Algunas rondas no publican su importe.
+    </p>
+  }
+</div>

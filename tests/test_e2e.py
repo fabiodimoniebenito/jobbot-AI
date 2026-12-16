@@ -249,3 +249,41 @@ def test_preparar_una_oferta_que_ya_no_esta_disponible(servidor, pagina, monkeyp
     aviso.get_by_role("button", name="Preparar igualmente").click()
     expect(pagina.locator("#carta")).to_have_value("Carta.")
     expect(aviso).to_have_count(0)
+
+
+def test_semilla_de_la_ronda_a_empresas_vigiladas(servidor, pagina, monkeypatch):
+    """D87: una ronda recién cerrada -> buscar su página de empleo -> vigilarla -> sale en Empresas."""
+    from jobbot.infra import rondas
+    from jobbot.infra.fuentes import techeu
+    from jobbot.services import semilla
+
+    expect = sync_api.expect
+    rondas.guardar_lote([{"id": "R1", "fecha": "2026-12-04", "etapa": "Seed", "importe_eur": 2_500_000,
+                          "inversores": ["Fondo Uno"], "empresa_id": "E1", "empresa": "Lumen Rutas", "pais": "Spain",
+                          "ciudad": "Madrid", "sectores": ["Software"], "url": "https://funding.tech.eu/deals/R1"}])
+    monkeypatch.setattr(techeu, "web_de_empresa", lambda empresa_id, sesion=None: "https://lumen.example")
+    monkeypatch.setattr(semilla, "pagina_empleo", lambda web: ("lever", "lumen"))
+
+    pagina.goto(f"{servidor}/ofertas")
+    pagina.get_by_role("link", name="Semilla", exact=True).click()
+    expect(pagina.get_by_text("Lumen Rutas")).to_be_visible()
+    expect(pagina.get_by_text("Inversores: Fondo Uno")).to_be_visible()
+    expect(pagina.get_by_role("link", name="Ver la ronda en Tech.eu")).to_have_attribute(
+        "href", "https://funding.tech.eu/deals/R1")
+    pagina.get_by_role("button", name="Buscar su página de empleo").click()
+    expect(pagina.get_by_text("Página de empleo en Lever.")).to_be_visible()
+    expect(pagina.get_by_role("button", name="Vigilar todas sus ofertas")).to_be_visible()
+    # D89: su propia búsqueda, aquí acotada a «java», sin depender de las búsquedas generales (no hay ninguna)
+    pagina.get_by_role("button", name="Elegir cuáles").click()
+    pagina.get_by_label("Palabras (opcional)").fill("java")
+    pagina.get_by_role("button", name="Vigilar estas ofertas").click()
+    expect(pagina.get_by_role("status")).to_contain_text("Lumen Rutas está en Empresas vigiladas")
+    expect(pagina.get_by_role("status")).to_contain_text("«java»")
+    pagina.get_by_role("link", name="Ya la vigilas").click()
+    expect(pagina.get_by_text("Lever · lumen.")).to_be_visible()
+    expect(pagina.get_by_text("Filtro propio: «java»")).to_be_visible()
+    # cambiarlo desde Empresas: sin palabras, todas
+    pagina.get_by_role("button", name="Filtro").click()
+    pagina.get_by_label("Palabras (opcional)").fill("")
+    pagina.get_by_role("button", name="Guardar").click()
+    expect(pagina.get_by_text("Filtro propio: todas sus ofertas")).to_be_visible()

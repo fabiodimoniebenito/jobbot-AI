@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from jobbot import config
 from jobbot.domain.cv import CV, main_skills
-from jobbot.infra import disponibilidad, storage, web as infra_web
+from jobbot.infra import disponibilidad, rondas, storage, web as infra_web
 from jobbot.llm import demo as modelo_demo
 from jobbot.llm.prompts import SYSTEM_CARTA, SYSTEM_CV, SYSTEM_IMPORT, SYSTEM_SCORE
 from jobbot.services import demo, pipeline
@@ -33,6 +33,10 @@ def test_carga_las_ofertas_una_vez(en_demo):
     analizadas = [o for o in todas if o["analizada"]]
     assert len(analizadas) == demo.ANALIZADAS and all(o["puntuacion"] for o in analizadas)
     assert all(o["lat"] is not None for o in todas if o["modalidad"] != "remoto")
+    # Semilla (D87): rondas inventadas, unas con la página de empleo ya encontrada
+    rondas_demo, total = rondas.listar()
+    assert total == 6 and all(r["url"].startswith("https://example.com/") for r in rondas_demo)
+    assert sum(1 for r in rondas_demo if r["ats"]) == 3
 
 
 def test_preparar_con_el_modelo_de_la_demo(en_demo):
@@ -88,7 +92,15 @@ def test_que_deja_hacer_la_demo(en_demo):
                     ("post", "/api/ofertas", {"texto": "una oferta"}),
                     ("post", f"/api/ofertas/{o['id']}/enviar", {"confirmar": True}),
                     ("post", "/api/fuentes/gmail/scan", None), ("post", "/api/radar/ejecutar", None),
-                    ("post", "/api/cvs/importar", {"texto": "mi cv"})]
+                    ("post", "/api/cvs/importar", {"texto": "mi cv"}),
+                    # Semilla (D87): se mira, pero no sale a la red ni cambia nada
+                    ("post", "/api/semilla/sincronizar", None),
+                    ("post", "/api/semilla/rondas/demo-ronda-02/empleo", None),
+                    ("post", "/api/semilla/rondas/demo-ronda-01/vigilar", None),
+                    ("post", "/api/semilla/rondas/demo-ronda-01/estado", {"accion": "descartar"}),
+                    ("put", "/api/empresas/1/filtro", {"palabras": ""})]
         for metodo, ruta, cuerpo in cerradas:
             assert getattr(c, metodo)(ruta, json=cuerpo).status_code == 403, ruta
+        assert c.delete("/api/empresas/1/filtro").status_code == 403
         assert c.get("/api/primeros-pasos").json()["listo"] is False  # el CV de ejemplo de los tests no es "propio"
+        assert c.get("/api/semilla/rondas").json()["total"] == 6

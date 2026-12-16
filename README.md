@@ -86,9 +86,9 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
 | `py jobbot.py review` | Revisa borradores: `[e]` editar carta, `[s]` enviar, `[n]` descartar, `[m]` enviada a mano, Enter para luego. |
 | `py jobbot.py list` | Pendientes y ruta de `ofertas.html`. |
 | `py jobbot.py radar --nueva "Java Madrid" --palabras "java junior" --lugar Madrid --radio 30` | Crea una búsqueda del radar (`--fuentes adzuna jooble`, `--pais es/ie/ch…`, `--remoto`). |
-| `py jobbot.py radar --empresa https://jobs.lever.co/empresa` | Vigila la página de empleo de una empresa (Greenhouse, Lever, Ashby o Personio); sus ofertas entran si cumplen alguna búsqueda activa. |
+| `py jobbot.py radar --empresa https://jobs.lever.co/empresa` | Vigila la página de empleo de una empresa (Greenhouse, Lever, Ashby, Personio o Teamtailor); sus ofertas entran si cumplen alguna búsqueda activa o su propio filtro (en Empresas). |
 | `py jobbot.py radar` | Ejecuta las búsquedas activas: trae ofertas con ubicación y las puntúa sin modelo (encaje rápido). `--lista` las enseña; `--ubicar` sitúa en el mapa las de otras fuentes. |
-| `py jobbot.py web` | Arranca la web en http://127.0.0.1:8000: lista y mapa de ofertas, ficha de cada una, Para enviar (las que tienen el CV preparado), Mis CVs y Herramientas (Primeros pasos, búsquedas, empresas, Gmail, Ajustes), en español o en inglés. La API está en `/api` y su documentación en `/docs`. |
+| `py jobbot.py web` | Arranca la web en http://127.0.0.1:8000: lista y mapa de ofertas, ficha de cada una, Para enviar (las que tienen el CV preparado), Semilla (empresas que acaban de cerrar una ronda Pre-Seed o Seed, de Tech.eu Funding Explorer, con su página de empleo para vigilarla), Mis CVs y Herramientas (Primeros pasos, búsquedas, empresas, Gmail, Ajustes), en español o en inglés. La API está en `/api` y su documentación en `/docs`. |
 | `py jobbot.py migrar [--forzar]` | Una sola vez: pasa los JSON antiguos a `data/jobbot.db` (ver abajo). |
 
 `scan` marca un correo como leído **solo si se procesó bien**; si falla, se reintenta en el siguiente `scan`.

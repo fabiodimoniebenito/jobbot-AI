@@ -2,8 +2,17 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api/api';
-import { borrarEmpresa, cambiarEmpresa, crearEmpresa, ejecutarEmpresa, listarEmpresas } from '../api/functions';
-import { Empresa } from '../api/models';
+import {
+  borrarEmpresa,
+  cambiarEmpresa,
+  crearEmpresa,
+  ejecutarEmpresa,
+  filtrarEmpresa,
+  listarEmpresas,
+  quitarFiltroEmpresa,
+} from '../api/functions';
+import { Empresa, FiltroEmpresa } from '../api/models';
+import { FiltroEmpresaComponent, resumenFiltro } from './filtro-empresa.component';
 import { fechaLarga } from '../nucleo/encaje';
 import { TareasService, mensajeError } from '../nucleo/tareas.service';
 
@@ -12,12 +21,13 @@ const PLATAFORMAS: Record<Empresa['ats'], string> = {
   lever: 'Lever',
   ashby: 'Ashby',
   personio: 'Personio',
+  teamtailor: 'Teamtailor',
 };
 
 /** Empresas vigiladas (D61): sus páginas de empleo, filtradas con las búsquedas activas. */
 @Component({
   selector: 'app-empresas',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, FiltroEmpresaComponent],
   templateUrl: './empresas.page.html',
   host: { class: 'block h-full overflow-y-auto' },
 })
@@ -31,7 +41,10 @@ export class EmpresasPage implements OnInit {
   protected aviso = signal<string | null>(null);
   protected ocupada = signal<number | null>(null);
   protected borrar = signal<number | null>(null);
+  /** La empresa con su formulario de filtro abierto (D89). */
+  protected filtrando = signal<number | null>(null);
   protected readonly fechaLarga = fechaLarga;
+  protected readonly resumenFiltro = resumenFiltro;
   protected rotuloQuitar = (e: Empresa) => $localize`Quitar ${e.nombre}:nombre:`;
   protected readonly plataforma = PLATAFORMAS;
 
@@ -110,6 +123,23 @@ export class EmpresasPage implements OnInit {
           ? $localize`No pude pausar ${e.nombre}:nombre:: ${mensajeError(err)}:error:`
           : $localize`No pude activar ${e.nombre}:nombre:: ${mensajeError(err)}:error:`,
       );
+    }
+    await this.recargar();
+  }
+
+  /** Su búsqueda propia (D89): con `null`, vuelve a filtrarse con tus búsquedas activas. */
+  protected async filtrar(e: Empresa, filtro: FiltroEmpresa | null) {
+    this.ocupada.set(e.id);
+    this.errorAccion.set(null);
+    try {
+      await (filtro
+        ? this.api.invoke(filtrarEmpresa, { empresa_id: e.id, body: filtro })
+        : this.api.invoke(quitarFiltroEmpresa, { empresa_id: e.id }));
+      this.filtrando.set(null);
+    } catch (err) {
+      this.errorAccion.set($localize`No pude cambiar el filtro de ${e.nombre}:nombre:: ${mensajeError(err)}:error:`);
+    } finally {
+      this.ocupada.set(null);
     }
     await this.recargar();
   }

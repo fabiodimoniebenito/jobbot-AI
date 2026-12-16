@@ -13,4 +13,5 @@ export interface ConfigWeb {
   paises_adzuna: Array<string>;
   paises_jooble: Array<string>;
   proveedor_modelo: string;
+  semilla_paises?: Array<string>;
 }

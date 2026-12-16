@@ -88,6 +88,8 @@ def guardar(ofertas: list[dict], b: dict) -> tuple[int, int, int]:
 
 def ejecutar_busqueda(busqueda_id: int, informar=_nada, sesion=None) -> dict:
     b = busquedas.obtener(busqueda_id)
+    if b["empresa_id"]:  # la búsqueda propia de una empresa (D89): se lee su página de empleo
+        return ejecutar_empresa(b["empresa_id"], informar, sesion)
     encontradas, errores = _de_fuentes(b, informar, sesion)
     if b["remoto"]:
         encontradas = [o for o in encontradas if o.get("remoto") == 1]
@@ -101,15 +103,45 @@ def ejecutar_busqueda(busqueda_id: int, informar=_nada, sesion=None) -> dict:
     return resumen
 
 
-def ejecutar_empresa(empresa_id: int, informar=_nada, sesion=None) -> dict:
-    """Lee la página de empleo de una empresa y guarda las ofertas que cumplen alguna búsqueda activa (D61): la página
-    trae todas las suyas, de todo el mundo, y sin ese filtro la lista se llenaría de ruido."""
+def _filtros_de(e: dict) -> list[dict]:
+    """Con qué se filtran las ofertas de una empresa: su búsqueda propia si la tiene (D89), aunque esté en pausa
+    (entonces no entra nada); si no, las búsquedas activas generales (D61)."""
+    propias = busquedas.de_empresa(e["id"])
+    if propias:
+        return [b for b in propias if b["activa"]]
+    return busquedas.listar(solo_activas=True, generales=True)
+
+
+def filtrar_empresa(empresa_id: int, filtro: dict | None) -> dict:
+    """Pone a la empresa su búsqueda propia (D89): `palabras` ("" = todas sus ofertas), `pais` (None = cualquiera) y
+    `remoto`. Con `None` se la quita y vuelve a filtrarse con las búsquedas activas generales. Devuelve la empresa."""
     e = empresas.obtener(empresa_id)
-    activas = busquedas.listar(solo_activas=True)
+    propias = busquedas.de_empresa(empresa_id)
+    if filtro is None:
+        for b in propias:
+            busquedas.borrar(b["id"])
+        return empresas.obtener(empresa_id)
+    datos = {"palabras": (filtro.get("palabras") or "").strip(), "pais": (filtro.get("pais") or "").lower() or None,
+             "remoto": bool(filtro.get("remoto")), "activa": True}
+    if propias:
+        busquedas.actualizar(propias[0]["id"], datos)
+    else:
+        busquedas.crear({**datos, "nombre": e["nombre"], "fuentes": [], "empresa_id": empresa_id})
+    return empresas.obtener(empresa_id)
+
+
+def ejecutar_empresa(empresa_id: int, informar=_nada, sesion=None) -> dict:
+    """Lee la página de empleo de una empresa y guarda las ofertas que cumplen su búsqueda propia (D89) o, si no
+    tiene, alguna búsqueda activa (D61): la página trae todas las suyas, de todo el mundo, y sin filtro la lista se
+    llenaría de ruido."""
+    e = empresas.obtener(empresa_id)
+    activas = _filtros_de(e)
     nombre = f'Empresa {e["nombre"]}'
     if not activas:
+        if e["filtro"]:
+            raise FuenteError(f'La búsqueda de {e["nombre"]} está en pausa.')
         raise FuenteError("No hay búsquedas activas: las ofertas de las empresas se filtran con ellas. Crea una en "
-                          "Búsquedas.")
+                          "Búsquedas, o dale a la empresa su propio filtro en Empresas.")
     informar(f'{e["nombre"]}: leyendo su página de empleo')
     kw = {"sesion": sesion} if sesion else {}
     todas = ats.buscar(e["ats"], e["token"], e["nombre"], **kw)
@@ -122,9 +154,12 @@ def ejecutar_empresa(empresa_id: int, informar=_nada, sesion=None) -> dict:
 
 
 def ejecutar_activas(informar=_nada, sesion=None) -> list[dict]:
-    """Todas las búsquedas activas y, después, las empresas activas. Una que falla no para las demás."""
-    pasos = [("busqueda", b) for b in busquedas.listar(solo_activas=True)]
-    pasos += [("empresa", e) for e in empresas.listar(solo_activas=True)] if pasos else []
+    """Todas las búsquedas activas y, después, las empresas activas que tengan con qué filtrarse (su búsqueda propia
+    activa, D89, o alguna búsqueda general). Una que falla no para las demás."""
+    generales = busquedas.listar(solo_activas=True, generales=True)
+    pasos = [("busqueda", b) for b in generales]
+    pasos += [("empresa", e) for e in empresas.listar(solo_activas=True)
+              if (e["filtro"]["activa"] if e["filtro"] else generales)]
     resultados = []
     for i, (tipo, x) in enumerate(pasos):
         nombre = x["nombre"] if tipo == "busqueda" else f'Empresa {x["nombre"]}'

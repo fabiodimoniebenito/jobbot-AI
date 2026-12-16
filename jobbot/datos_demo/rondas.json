@@ -1,0 +1,42 @@
+[
+ {
+  "id": "demo-ronda-01", "fecha": "2026-12-04", "etapa": "Seed", "importe_eur": 2500000, "importe": 2500000,
+  "moneda": "EUR", "inversores": ["Fondo Atalaya", "Brote Capital", "Inversora Ejemplo"],
+  "empresa_id": "demo-empresa-01", "empresa": "Lumen Rutas", "pais": "Spain", "ciudad": "Madrid",
+  "sectores": ["Logistics", "Software"], "url": "https://example.com/rondas/demo-01",
+  "web": "https://example.com/lumen-rutas", "ats": "greenhouse", "ats_token": "lumenrutas-demo"
+ },
+ {
+  "id": "demo-ronda-02", "fecha": "2026-11-27", "etapa": "Pre-Seed", "importe_eur": 600000, "importe": 600000,
+  "moneda": "EUR", "inversores": ["Business Angels Ejemplo"],
+  "empresa_id": "demo-empresa-02", "empresa": "Tesela Salud", "pais": "Spain", "ciudad": "Valencia",
+  "sectores": ["Healthtech"], "url": "https://example.com/rondas/demo-02"
+ },
+ {
+  "id": "demo-ronda-03", "fecha": "2026-11-19", "etapa": "Seed", "importe_eur": 4100000, "importe": 4500000,
+  "moneda": "USD", "inversores": ["Faro Ventures", "Semilla Norte", "Capital de Prueba", "Red de Inversores Demo"],
+  "empresa_id": "demo-empresa-03", "empresa": "Cobalto Pagos", "pais": "Spain", "ciudad": "Barcelona",
+  "sectores": ["Fintech"], "url": "https://example.com/rondas/demo-03",
+  "web": "https://example.com/cobalto-pagos", "ats": "lever", "ats_token": "cobalto-demo"
+ },
+ {
+  "id": "demo-ronda-04", "fecha": "2026-11-08", "etapa": "Seed", "importe_eur": null, "importe": null,
+  "moneda": null, "inversores": ["Fondo Atalaya"],
+  "empresa_id": "demo-empresa-04", "empresa": "Huerto Datos", "pais": "Spain", "ciudad": "Sevilla",
+  "sectores": ["Agritech", "AI"], "url": "https://example.com/rondas/demo-04",
+  "web": "https://example.com/huerto-datos"
+ },
+ {
+  "id": "demo-ronda-05", "fecha": "2026-10-22", "etapa": "Pre-Seed", "importe_eur": 350000, "importe": 350000,
+  "moneda": "EUR", "inversores": ["Aceleradora Ejemplo"],
+  "empresa_id": "demo-empresa-05", "empresa": "Nodo Aulas", "pais": "Spain", "ciudad": "Bilbao",
+  "sectores": ["Edtech"], "url": "https://example.com/rondas/demo-05"
+ },
+ {
+  "id": "demo-ronda-06", "fecha": "2026-10-09", "etapa": "Seed", "importe_eur": 1800000, "importe": 1800000,
+  "moneda": "EUR", "inversores": ["Brote Capital", "Semilla Norte"],
+  "empresa_id": "demo-empresa-06", "empresa": "Vela Energía", "pais": "Spain", "ciudad": "Madrid",
+  "sectores": ["Climate tech"], "url": "https://example.com/rondas/demo-06",
+  "web": "https://example.com/vela-energia", "ats": "ashby", "ats_token": "VelaDemo"
+ }
+]

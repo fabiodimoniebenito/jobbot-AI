@@ -14,9 +14,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from jobbot import config
 from jobbot.config import OUT_DIR
 from jobbot.domain.cv import CV
-from jobbot.infra import busquedas, cv_archivo, cvs, db, empresas, storage, tareas
+from jobbot.infra import busquedas, cv_archivo, cvs, db, empresas, rondas, storage, tareas
 from jobbot.infra.fuentes import FuenteError, adzuna, ats, jooble
-from jobbot.services import acciones, demo, pipeline, radar, rapido
+from jobbot.services import acciones, demo, pipeline, radar, rapido, semilla
 from jobbot.services import ajustes as servicio_ajustes
 from jobbot.services import gmail as servicio_gmail
 from jobbot.services import primeros_pasos
@@ -163,7 +163,8 @@ def _y_ubicar(funcion):
 def config_web():
     return {"mapa_teselas": config.ajuste("MAPA_TESELAS"), "mapa_atribucion": config.ajuste("MAPA_ATRIBUCION"),
             "adzuna_configurada": adzuna.configurada(), "proveedor_modelo": config.ajuste("LLM_PROVIDER"),
-            "demo": config.MODO_DEMO, "paises_adzuna": sorted(adzuna.PAISES), "paises_jooble": jooble.paises()}
+            "demo": config.MODO_DEMO, "paises_adzuna": sorted(adzuna.PAISES), "paises_jooble": jooble.paises(),
+            "semilla_paises": config.semilla_paises()}
 
 
 @api.get("/primeros-pasos", response_model=e.PrimerosPasos)
@@ -362,8 +363,9 @@ def listar_empresas():
 
 @api.post("/empresas", response_model=e.Empresa, status_code=201)
 def crear_empresa(datos: e.EmpresaEntrada):
-    """La plataforma y el identificador salen de la URL; el nombre, si no se da, del identificador."""
-    plataforma, token = ats.detectar(datos.url)  # ValueError -> 400
+    """La plataforma y el identificador salen de la URL (o de la página, si es de Teamtailor con dominio propio, D88);
+    el nombre, si no se da, del identificador."""
+    plataforma, token = ats.identificar(datos.url)  # ValueError -> 400
     nombre = (datos.nombre or "").strip() or ats.nombre_sugerido(plataforma, token)
     return empresas.obtener(empresas.crear({"nombre": nombre, "ats": plataforma, "token": token}))
 
@@ -376,6 +378,18 @@ def cambiar_empresa(empresa_id: int, datos: e.EmpresaCambio):
 @api.delete("/empresas/{empresa_id}", status_code=204)
 def borrar_empresa(empresa_id: int):
     empresas.borrar(empresa_id)
+
+
+@api.put("/empresas/{empresa_id}/filtro", response_model=e.Empresa)
+def filtrar_empresa(empresa_id: int, filtro: e.FiltroEmpresa):
+    """Su búsqueda propia (D89): sus ofertas ya no dependen de tus búsquedas generales."""
+    return radar.filtrar_empresa(empresa_id, filtro.model_dump())
+
+
+@api.delete("/empresas/{empresa_id}/filtro", response_model=e.Empresa)
+def quitar_filtro_empresa(empresa_id: int):
+    """Sin búsqueda propia: vuelve a filtrarse con tus búsquedas activas (D61)."""
+    return radar.filtrar_empresa(empresa_id, None)
 
 
 @api.post("/empresas/{empresa_id}/ejecutar", response_model=e.TareaLanzada, status_code=202)
@@ -398,6 +412,44 @@ def ubicar():
 @api.get("/radar/resumen", response_model=e.ResumenRadar)
 def resumen_radar(bbox: str | None = Query(None, description="oeste,sur,este,norte")):
     return {"zonas": storage.resumen_por_ciudad(_bbox(bbox)), "remotas": storage.contar_remotas()}
+
+
+# --- semilla (D87) ------------------------------------------------------------------------------------------------
+
+@api.get("/semilla/rondas", response_model=e.PaginaRondas)
+def listar_rondas(etapa: Literal["Pre-Seed", "Seed"] | None = None, pais: str | None = Query(None, max_length=60),
+                  q: str | None = Query(None, max_length=200), descartadas: bool = False,
+                  limite: int = Query(50, ge=1, le=500), desplazamiento: int = Query(0, ge=0)):
+    """Rondas Pre-Seed y Seed guardadas, de la más reciente a la más antigua. Datos de Tech.eu Funding Explorer
+    (CC BY 4.0): al mostrarlas, enlazar la `url` de cada ronda."""
+    filas, total = semilla.listar(etapa=etapa, pais=pais, q=q, descartadas=descartadas, limite=limite,
+                                  desplazamiento=desplazamiento)
+    return {"total": total, "elementos": filas}
+
+
+@api.post("/semilla/sincronizar", response_model=e.TareaLanzada, status_code=202)
+def sincronizar_semilla():
+    """Trae de Tech.eu las rondas nuevas de los países de SEMILLA_PAISES. Resultado: {nuevas, leidas, avisos}."""
+    return {"tarea_id": lanzar("semilla", lambda informar: semilla.sincronizar(informar=informar))}
+
+
+@api.post("/semilla/rondas/{ronda_id}/empleo", response_model=e.TareaLanzada, status_code=202)
+def buscar_empleo_ronda(ronda_id: str):
+    """Busca la web de la empresa y, en ella, su página de empleo. Resultado de la tarea: la `Ronda` actualizada."""
+    rondas.obtener(ronda_id)  # 404 antes de lanzar la tarea
+    return {"tarea_id": lanzar("empleo", semilla.buscar_empleo, ronda_id)}
+
+
+@api.post("/semilla/rondas/{ronda_id}/vigilar", response_model=e.Empresa)
+def vigilar_ronda(ronda_id: str, filtro: e.FiltroEmpresa | None = None):
+    """Pasa su página de empleo a Empresas vigiladas (D61) con su propia búsqueda (D89): sin cuerpo, todas sus
+    ofertas; con él, las que cumplan esas palabras, país o remoto."""
+    return semilla.vigilar(ronda_id, filtro.model_dump() if filtro else None)
+
+
+@api.post("/semilla/rondas/{ronda_id}/estado", response_model=e.Ronda)
+def cambiar_estado_ronda(ronda_id: str, datos: e.CambioEstadoRonda):
+    return {"descartar": semilla.descartar, "recuperar": semilla.recuperar}[datos.accion](ronda_id)
 
 
 # --- otras herramientas -------------------------------------------------------------------------------------------

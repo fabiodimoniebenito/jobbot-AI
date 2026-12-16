@@ -81,8 +81,13 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `tareas.py` (tabla `tareas`: progreso de tareas largas), `cv_archivo.py` (texto de un CV subido: txt, PDF, DOCX; OCR con Tesseract si no hay texto, D49), `busquedas.py` (búsquedas del radar), `empresas.py` (empresas vigiladas, D61), `geo.py`
   (`geocodificar`: Nominatim ≤ 1 petición/s con caché en `geocache`), `fuentes/adzuna.py` (API oficial de Adzuna,
   `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`), `fuentes/jooble.py` (API de Jooble, una clave por país en `JOOBLE_CLAVES`, D59;
-  `fuentes.FuenteError` es el error común: 502), `fuentes/ats.py` (Greenhouse, Lever, Ashby y Personio sin clave;
-  `detectar(url)`, D61), `db.NoEncontrado` (la API lo devuelve como 404),
+  `fuentes.FuenteError` es el error común: 502), `fuentes/ats.py` (Greenhouse, Lever, Ashby, Personio y Teamtailor sin clave;
+  `detectar(url)`, D61; `en_html`: el primer enlace a uno de ellos en una página, D87; `identificar`: si la URL no
+  dice nada, lee la página; Teamtailor por su `jobs.rss`, con `red.get` porque el host puede ser el dominio propio de
+  la empresa, D88), `fuentes/techeu.py` (API de
+  Tech.eu Funding Explorer, sin clave, CC BY 4.0: `rondas(pais, etapa, desde)`, `web_de_empresa`; el país va en inglés,
+  D87), `rondas.py` (tabla `rondas`: `guardar_lote` conserva estado y página de empleo, `listar`, `guardar_empleo`),
+  `db.NoEncontrado` (la API lo devuelve como 404),
   `storage.py` (`log`, `record_offer`, `ya_vista`, `ofertas`, `pendientes`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta; `fila_oferta` rellena
   ciudad/país/modalidad con `lugares.ubicar`; `Filtros` + `construir_filtro` son el **único** sitio donde los filtros
   de la lista pasan a SQL, y los usan `listar`, `ubicaciones` y `consultar`, D54), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright; como mucho 2 PDF a la vez, D84).
@@ -94,7 +99,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   (`ejecutar_busqueda`, `ejecutar_activas`, `ubicar`). `pipeline.analizar()` puntúa con el modelo una oferta guardada.
   `ajustes.py` (`listar`, `cambiar`, `probar`: modelo, Adzuna, Jooble; el del modelo no gasta, `llm.client.probar`) y
   `gmail.py` (`estado`, `probar`, `leer_alertas`: el `scan` de la CLI y de la web, con ofertas nuevas y aptas) y
-  `demo.py` (`cargar`: las ofertas de la demo, D77) y `primeros_pasos.py` (`comprobar`: modelo, CV propio, fuente, búsqueda y ofertas; solo mira config y base).
+  `demo.py` (`cargar`: las ofertas y las rondas de la demo, D77) y `semilla.py` (D87: `sincronizar` con Tech.eu,
+  `buscar_empleo` bajo demanda con `red.get` y `ats.en_html`, `vigilar` → empresa vigilada; nada sale a la red en la
+  demo) y `primeros_pasos.py` (`comprobar`: modelo, CV propio, fuente, búsqueda y ofertas; solo mira config y base).
 - `web/`: `app.py` (FastAPI; rutas en `/api`, errores 404/400/422/502) y `esquemas.py` (Pydantic; `Envio.confirmar` es
   `StrictBool`). La web no lleva lógica: llama a `services/`. `openapi.py` vuelca el esquema; el `operationId` de cada ruta
   es el nombre de su función (no renombrarlas sin regenerar el cliente). Sirve la interfaz compilada de `web/static/` y
@@ -106,7 +113,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   o inglés, guardado en el navegador; cambiarlo recarga), `ofertas/` (Ofertas en `/ofertas`, la vista principal: lista
   de 50 en 50 con "Cargar más"; `/` redirige ahí; `filtros.ts` pasa los filtros de la URL a la API y vuelta y
   `filtros.service.ts` es lo único que escribe la URL; la lista y el mapa los comparten, D53, D54), `radar/` (`mapa.page` en `/mapa`, que pide
-  `/api/ofertas/puntos`; `mapa.component`, lo único que carga Leaflet y su `leaflet.css`, D57; un grupo en un solo punto abre una lista, D67; `ficha.component`), `enviar/` (Para enviar en `/enviar`: `GET /api/ofertas?borrador=true`, con CV preparado y sin enviar ni descartar, sin los filtros de la lista, D69), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
+  `/api/ofertas/puntos`; `mapa.component`, lo único que carga Leaflet y su `leaflet.css`, D57; un grupo en un solo punto abre una lista, D67; `ficha.component`), `enviar/` (Para enviar en `/enviar`: `GET /api/ofertas?borrador=true`, con CV preparado y sin enviar ni descartar, sin los filtros de la lista, D69), `semilla/` (Semilla en `/semilla`: rondas Pre-Seed y Seed, buscar la página de
+  empleo y vigilarla; en la demo, sin botones, D87), `cvs/` (Mis CVs: importar, revisar, confirmar), `herramientas/` y, dentro de ella,
   `busquedas/` (`/herramientas/busquedas`), `empresas/` (`/herramientas/empresas`, D61), `rapido/` (`/herramientas/rapido`, adaptación rápida) y `ajustes/`
   (`/herramientas/ajustes`, D62; tras guardar, `ConfigService.recargar()`) `gmail/` (`/herramientas/gmail`: probar y
   leer alertas) y `primeros-pasos/` (`/primeros-pasos` y el aviso de Ofertas mientras falte el modelo o el CV; los
@@ -157,7 +165,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `geocache`, `tareas`. **v4-v5** (D54): `modalidad` (presencial/hibrido/remoto; `remoto` se mantiene a juego),
   `encaje_competencias` (JSON), índices de ciudad, encaje y `publicada`, y relleno de ciudad/país/modalidad de las
   ofertas anteriores. "El encaje" es `COALESCE(puntuacion, encaje_rapido)` (`storage.ENCAJE`) en filtro, orden y
-  contadores; niveles en `storage.NIVELES` (alto ≥ 70, medio 40-69, bajo < 40). **v6** (D61): tabla `empresas`. **v7** (D62): tabla `ajustes` (secretos cifrados). Ningún comentario SQL de `MIGRACIONES` puede llevar `;` (se separan sentencias por `;`; hay test).
+  contadores; niveles en `storage.NIVELES` (alto ≥ 70, medio 40-69, bajo < 40). **v6** (D61): tabla `empresas`. **v7** (D62): tabla `ajustes` (secretos cifrados). **v8** (D87): tabla `rondas` (Semilla; estado `nueva` o `descartada`). **v9** (D89): `busquedas.empresa_id` (la búsqueda propia de una empresa vigilada). Ningún comentario SQL de `MIGRACIONES` puede llevar `;` (se separan sentencias por `;`; hay test).
 - **Base**: tabla `ofertas` (clave `huella` = sha1 de empresa|puesto|url, `domain.text.huella`; los pendientes son
   `estado = 'pendiente'` con `pdf`) y tabla `vistas`. `upsert_oferta()` conserva la fecha de alta y no pisa un campo
   con un valor vacío.
@@ -173,8 +181,10 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   D59) y por huella (URL sin query) → `hard_reject` →
   `encaje_rapido` → estado `nueva` (o `descartada`), guardadas en lote (`storage.guardar_lote`, sin `registro.csv`).
   El modelo solo entra con "Analizar" (`pipeline.analizar`) y "Preparar". Empresas (D61): `radar.ejecutar_empresa` lee
-  su página de empleo y guarda solo lo que cumple alguna búsqueda activa (`filters.cumple_busqueda`); `ejecutar_activas`
-  hace búsquedas y luego empresas. El guardado común (repetidas, filtro duro, encaje) es `radar._guardar`.
+  su página de empleo y guarda solo lo que cumple su búsqueda propia si la tiene (`empresa_id`, D89; palabras y país
+  opcionales; `radar.filtrar_empresa` la pone o la quita; Semilla la crea al vigilar) o, si no, alguna búsqueda
+  activa general (`filters.cumple_busqueda`; `busquedas.listar(generales=True)` excluye las de empresa); `ejecutar_activas`
+  hace búsquedas generales y luego empresas. El guardado común (repetidas, filtro duro, encaje) es `radar._guardar`.
 - **Ubicar** (D56): `radar.ubicar` agrupa las ofertas sin coordenadas por (ciudad, país) (`storage.lugares_sin_coordenadas`,
   `poner_coordenadas_lugar`) y geocodifica una vez por grupo con caché. La web lo encadena (`app._y_ubicar`, misma tarea)
   tras una búsqueda, un scan, una oferta pegada o una descripción completada; una sola pasada a la vez (`en_curso`).

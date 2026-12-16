@@ -149,14 +149,38 @@ class BusquedaEntrada(BusquedaCambio):
     activa: bool = True
 
 
-class Busqueda(BusquedaEntrada):
+class Busqueda(BaseModel):
+    """Una búsqueda guardada. Las de una empresa (`empresa_id`, D89) pueden no tener palabras (todas sus ofertas) ni
+    país (cualquiera), y no van a ninguna fuente: filtran lo que publica esa empresa."""
     id: int
+    nombre: str
+    palabras: str
+    lugar: str | None = None
+    pais: str | None = None
+    radio_km: int | None = None
+    remoto: bool
+    fuentes: list[Literal["adzuna", "jooble"]]  # vacía en las de una empresa
+    cv_id: int | None = None
+    activa: bool
+    empresa_id: int | None = None
     ultima_ejecucion: str | None = None
     creada: str
 
 
+class FiltroEmpresa(BaseModel):
+    """La búsqueda propia de una empresa vigilada (D89): sus ofertas entran sin depender de tus búsquedas generales."""
+    palabras: str = Field("", max_length=200)  # vacío = todas sus ofertas
+    pais: str | None = Field(None, pattern=r"^[A-Za-z]{2}$")  # None = de cualquier país
+    remoto: bool = False
+
+
+class FiltroDeEmpresa(FiltroEmpresa):
+    busqueda_id: int
+    activa: bool
+
+
 class EmpresaEntrada(BaseModel):
-    """Una empresa a vigilar: la URL de su página de empleo (Greenhouse, Lever, Ashby o Personio, D61)."""
+    """Una empresa a vigilar: la URL de su página de empleo (Greenhouse, Lever, Ashby, Personio o Teamtailor, D61, D88)."""
     url: str = Field(min_length=8, max_length=300)
     nombre: str | None = Field(None, max_length=80)
 
@@ -169,11 +193,46 @@ class EmpresaCambio(BaseModel):
 class Empresa(BaseModel):
     id: int
     nombre: str
-    ats: Literal["greenhouse", "lever", "ashby", "personio"]
+    ats: Literal["greenhouse", "lever", "ashby", "personio", "teamtailor"]
     token: str
     activa: bool
     ultima_ejecucion: str | None = None
     creada: str
+    filtro: FiltroDeEmpresa | None = None  # None = la filtran tus búsquedas activas (D61)
+
+
+class Ronda(BaseModel):
+    """Una ronda Pre-Seed o Seed de Tech.eu Funding Explorer (fase Semilla, D87). `url` es su página en Tech.eu: hay
+    que enlazarla al mostrarla (CC BY 4.0)."""
+    id: str
+    fecha: str
+    etapa: str
+    importe_eur: int | None = None  # None = no publicado
+    importe: int | None = None
+    moneda: str | None = None
+    inversores: list[str]
+    empresa_id: str
+    empresa: str
+    pais: str | None = None
+    ciudad: str | None = None
+    sectores: list[str]
+    url: str
+    empresa_url: str | None = None
+    web: str | None = None
+    ats: Literal["greenhouse", "lever", "ashby", "personio", "teamtailor"] | None = None
+    ats_token: str | None = None
+    empleo_buscado: str | None = None  # None = aún no se ha buscado su página de empleo
+    estado: Literal["nueva", "descartada"]
+    vigilada: bool  # su página de empleo ya está en Empresas vigiladas
+
+
+class PaginaRondas(BaseModel):
+    total: int
+    elementos: list[Ronda]
+
+
+class CambioEstadoRonda(BaseModel):
+    accion: Literal["descartar", "recuperar"]
 
 
 class TareaLanzada(BaseModel):
@@ -304,6 +363,7 @@ class ConfigWeb(BaseModel):
     demo: bool = False  # la demo pública (D77): datos inventados y solo algunas acciones
     paises_adzuna: list[str]
     paises_jooble: list[str]  # los que tienen clave en JOOBLE_CLAVES
+    semilla_paises: list[str] = []  # SEMILLA_PAISES (D87)
 
 
 class Salud(BaseModel):

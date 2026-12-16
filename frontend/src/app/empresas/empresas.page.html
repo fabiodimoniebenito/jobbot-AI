@@ -3,9 +3,9 @@
     <h1 class="text-2xl font-semibold tracking-tight" i18n>Empresas</h1>
     <p class="mt-1 max-w-prose text-sm text-grafito" i18n>
       Ofertas sacadas directamente de la página de empleo de las empresas que te interesan. De todo lo que publican,
-      solo entran en tu <a routerLink="/ofertas" class="text-e3 underline">lista de ofertas</a> las que encajan con alguna de tus
-      <a routerLink="/herramientas/busquedas" class="text-e3 underline">búsquedas activas</a> (palabras, país y ciudad).
-      Se consultan con «Buscar ofertas nuevas».
+      entran en tu <a routerLink="/ofertas" class="text-e3 underline">lista de ofertas</a> las que encajan con alguna de tus
+      <a routerLink="/herramientas/busquedas" class="text-e3 underline">búsquedas activas</a> (palabras, país y ciudad), o
+      las de su propio filtro si le pones uno con «Filtro» (sin palabras, todas). Se consultan con «Buscar ofertas nuevas».
     </p>
 
     @if (aviso()) {
@@ -32,6 +32,15 @@
                 <ng-container i18n>Aún no se ha consultado.</ng-container>
               }
             </p>
+            <p class="text-sm">
+              @if (e.filtro) {
+                <ng-container i18n>Filtro propio: {{ resumenFiltro(e.filtro) }}</ng-container>@if (!e.filtro.activa) {
+                  <span class="text-grafito" i18n> (búsqueda en pausa)</span>
+                }
+              } @else {
+                <span class="text-grafito" i18n>Filtro: tus búsquedas activas</span>
+              }
+            </p>
           </div>
           @if (borrar() === e.id) {
             <span class="text-sm" i18n>¿Dejar de vigilarla? Las ofertas se quedan.</span>
@@ -52,7 +61,20 @@
                 <ng-container i18n>Activar</ng-container>
               }
             </button>
+            <button type="button" class="boton" (click)="filtrando.set(filtrando() === e.id ? null : e.id)"
+                    [attr.aria-expanded]="filtrando() === e.id" i18n>Filtro</button>
             <button type="button" class="boton" (click)="borrar.set(e.id)" [attr.aria-label]="rotuloQuitar(e)" i18n>Quitar</button>
+          }
+          @if (filtrando() === e.id) {
+            <div class="w-full space-y-2">
+              <app-filtro-empresa [inicial]="e.filtro" [ocupada]="ocupada() === e.id"
+                                  (guardar)="filtrar(e, $event)" (cancelar)="filtrando.set(null)" />
+              @if (e.filtro) {
+                <button type="button" class="boton" (click)="filtrar(e, null)" [disabled]="ocupada() === e.id" i18n>
+                  Quitar su filtro y usar mis búsquedas activas
+                </button>
+              }
+            </div>
           }
         </li>
       } @empty {
@@ -71,8 +93,9 @@
       <input id="url" name="url" class="campo" required maxlength="300" placeholder="https://jobs.lever.co/empresa" i18n-placeholder
              [ngModel]="url()" (ngModelChange)="url.set($event)" />
       <p class="mt-1 text-xs text-grafito" i18n>
-        La de la empresa en Greenhouse (boards.greenhouse.io/…), Lever (jobs.lever.co/…), Ashby (jobs.ashbyhq.com/…)
-        o Personio (empresa.jobs.personio.de). Suele estar en el enlace «Trabaja con nosotros» de su web.
+        La de la empresa en Greenhouse (boards.greenhouse.io/…), Lever (jobs.lever.co/…), Ashby (jobs.ashbyhq.com/…),
+        Personio (empresa.jobs.personio.de) o Teamtailor (empresa.teamtailor.com, o su propia web de empleo, como
+        careers.empresa.com). Suele estar en el enlace «Trabaja con nosotros» de su web.
       </p>
     </div>
     <div>

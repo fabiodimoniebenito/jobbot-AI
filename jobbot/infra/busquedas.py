@@ -1,9 +1,10 @@
-"""Búsquedas del radar (tabla `busquedas`): qué buscar, dónde y en qué fuentes."""
+"""Búsquedas del radar (tabla `busquedas`): qué buscar, dónde y en qué fuentes. Una búsqueda con `empresa_id` es el
+filtro propio de una empresa vigilada (D89): no va a Adzuna ni Jooble, sino que filtra lo que publica esa empresa."""
 import json
 
 from jobbot.infra import db
 
-CAMPOS = ("nombre", "palabras", "lugar", "pais", "radio_km", "remoto", "fuentes", "cv_id", "activa")
+CAMPOS = ("nombre", "palabras", "lugar", "pais", "radio_km", "remoto", "fuentes", "cv_id", "activa", "empresa_id")
 
 
 def _dict(r) -> dict:
@@ -35,10 +36,19 @@ def obtener(busqueda_id: int) -> dict:
     return _dict(fila)
 
 
-def listar(solo_activas: bool = False) -> list[dict]:
+def listar(solo_activas: bool = False, generales: bool = False) -> list[dict]:
+    """`generales`: solo las de Adzuna y Jooble, sin las de empresa (D89)."""
+    donde = [c for c, si in (("activa = 1", solo_activas), ("empresa_id IS NULL", generales)) if si]
     with db.lectura() as con:
-        filas = con.execute("SELECT * FROM busquedas" + (" WHERE activa = 1" if solo_activas else "") +
+        filas = con.execute("SELECT * FROM busquedas" + (" WHERE " + " AND ".join(donde) if donde else "") +
                             " ORDER BY id").fetchall()
+    return [_dict(f) for f in filas]
+
+
+def de_empresa(empresa_id: int) -> list[dict]:
+    """Las búsquedas propias de una empresa vigilada (D89)."""
+    with db.lectura() as con:
+        filas = con.execute("SELECT * FROM busquedas WHERE empresa_id = ? ORDER BY id", (empresa_id,)).fetchall()
     return [_dict(f) for f in filas]
 
 

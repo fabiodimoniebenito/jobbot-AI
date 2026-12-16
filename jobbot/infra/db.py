@@ -145,6 +145,39 @@ MIGRACIONES = [
         actualizado TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     );
     """,
+    # 8: rondas Pre-Seed y Seed de Tech.eu Funding Explorer (fase Semilla, D87)
+    """
+    CREATE TABLE IF NOT EXISTS rondas (
+        id              TEXT PRIMARY KEY,         -- id de la ronda en Tech.eu
+        fecha           TEXT NOT NULL,            -- AAAA-MM-DD
+        etapa           TEXT NOT NULL,            -- Pre-Seed | Seed
+        importe_eur     INTEGER,                  -- NULL = no publicado
+        importe         INTEGER,                  -- en la moneda original
+        moneda          TEXT,
+        inversores      TEXT,                     -- JSON: lista de nombres
+        empresa_id      TEXT NOT NULL,            -- id de la empresa en Tech.eu
+        empresa         TEXT NOT NULL,
+        pais            TEXT,                     -- como lo escribe Tech.eu (Spain, UK…)
+        ciudad          TEXT,
+        sectores        TEXT,                     -- JSON
+        url             TEXT NOT NULL,            -- página de la ronda en Tech.eu (atribución CC BY)
+        empresa_url     TEXT,                     -- página de la empresa en Tech.eu
+        web             TEXT,                     -- web de la empresa, al buscar su página de empleo
+        ats             TEXT,                     -- greenhouse | lever | ashby | personio | teamtailor, si se encontró
+        ats_token       TEXT,
+        empleo_buscado  TEXT,                     -- cuándo se buscó su página de empleo (NULL = nunca)
+        estado          TEXT NOT NULL DEFAULT 'nueva',  -- nueva | descartada
+        alta            TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    );
+    CREATE INDEX IF NOT EXISTS rondas_fecha ON rondas(fecha);
+    CREATE INDEX IF NOT EXISTS rondas_empresa ON rondas(empresa_id);
+    """,
+    # 9: la búsqueda propia de una empresa vigilada (D89): con ella, sus ofertas ya no dependen de las búsquedas
+    # generales. NULL en las búsquedas de Adzuna y Jooble
+    """
+    ALTER TABLE busquedas ADD COLUMN empresa_id INTEGER REFERENCES empresas(id);
+    CREATE INDEX IF NOT EXISTS busquedas_empresa ON busquedas(empresa_id);
+    """,
 ]
 VERSION = len(MIGRACIONES)
 

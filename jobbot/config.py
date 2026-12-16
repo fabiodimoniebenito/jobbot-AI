@@ -66,6 +66,8 @@ AJUSTES: dict[str, Ajuste] = {
     "ADZUNA_APP_KEY": Ajuste("fuentes", secreto=True),
     # Jooble (D59): una clave por país, gratis en <país>.jooble.org/api/about. Formato "es:CLAVE,ie:CLAVE"
     "JOOBLE_CLAVES": Ajuste("fuentes", secreto=True, tipo="jooble"),
+    # Semilla (D87): países de las rondas de Tech.eu, en inglés como los escribe Tech.eu ("Spain, Portugal, UK")
+    "SEMILLA_PAISES": Ajuste("fuentes", "Spain", tipo="lista"),
     "GMAIL_USER": Ajuste("gmail", tipo="correo"),
     "GMAIL_APP_PASSWORD": Ajuste("gmail", secreto=True),  # contraseña de aplicación, no la de la cuenta
     "ALERT_LABEL": Ajuste("gmail", "ofertas"),
@@ -112,6 +114,10 @@ def min_score() -> int:
 
 def excluir_titulos() -> list[str]:
     return [x.strip().lower() for x in ajuste("EXCLUIR_TITULOS").split(",") if x.strip()]
+
+
+def semilla_paises() -> list[str]:
+    return [x.strip() for x in ajuste("SEMILLA_PAISES").split(",") if x.strip()]
 
 
 def jooble_claves() -> dict[str, str]:

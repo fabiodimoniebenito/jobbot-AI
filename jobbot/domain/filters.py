@@ -65,12 +65,17 @@ def _palabras(texto: str | None) -> list[str]:
 def cumple_busqueda(o: dict, b: dict) -> bool:
     """Si una oferta de la página de empleo de una empresa (que trae todas las suyas, de todo el mundo) entra en una
     búsqueda (D61). Palabras: todas en el puesto o la descripción y al menos una en el puesto. Lugar: con ciudad, la
-    misma ciudad o remota en ese país (sin radio: no hay coordenadas); sin ciudad, el país; "solo remoto", remotas."""
+    misma ciudad o remota en ese país (sin radio: no hay coordenadas); sin ciudad, el país; "solo remoto", remotas.
+    La búsqueda propia de una empresa (D89) puede no llevar palabras (todas sus ofertas) ni país (cualquiera)."""
     buscadas = _palabras(b.get("palabras"))
     titulo, todo = set(_palabras(o.get("puesto"))), set(_palabras(f'{o.get("puesto")} {o.get("descripcion")}'))
-    if not buscadas or not set(buscadas) <= todo or not titulo & set(buscadas):
+    if not buscadas and not b.get("empresa_id"):  # una búsqueda general sin palabras no deja pasar nada
+        return False
+    if buscadas and (not set(buscadas) <= todo or not titulo & set(buscadas)):
         return False
     remota = o.get("modalidad") == lugares.REMOTO
+    if not b.get("pais"):
+        return remota if b.get("remoto") else True
     pais_ok = o.get("pais") in (None, b.get("pais"))
     if b.get("remoto"):
         return remota and pais_ok

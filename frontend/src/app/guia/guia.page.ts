@@ -138,6 +138,12 @@ import { colorEncaje } from '../nucleo/encaje';
           CVs</a> y crear una búsqueda. En <a routerLink="/herramientas" class="enlace">Herramientas</a> están las
           búsquedas, las páginas de empleo de empresas, las alertas de Gmail, la adaptación rápida y los ajustes.
         </p>
+        <p class="mt-2 max-w-prose text-sm text-grafito" i18n>
+          En <a routerLink="/semilla" class="enlace">Semilla</a> están las empresas que acaban de cerrar una ronda Pre-Seed
+          o Seed: «Actualizar» trae las nuevas, «Buscar su página de empleo» lee su web y «Vigilar todas sus ofertas» la
+          añade a Empresas con su propio filtro, sin depender de tus búsquedas. Con «Elegir cuáles» lo acotas por
+          palabras, país o remoto.
+        </p>
       </section>
     </article>
   `,
