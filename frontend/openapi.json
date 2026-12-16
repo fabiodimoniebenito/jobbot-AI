@@ -1504,7 +1504,7 @@
       },
       "post": {
         "summary": "Crear Empresa",
-        "description": "La plataforma y el identificador salen de la URL; el nombre, si no se da, del identificador.",
+        "description": "La plataforma y el identificador salen de la URL (o de la página, si es de Teamtailor con dominio propio, D88);\nel nombre, si no se da, del identificador.",
         "operationId": "crear_empresa",
         "requestBody": {
           "content": {
@@ -1605,6 +1605,94 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/empresas/{empresa_id}/filtro": {
+      "put": {
+        "summary": "Filtrar Empresa",
+        "description": "Su búsqueda propia (D89): sus ofertas ya no dependen de tus búsquedas generales.",
+        "operationId": "filtrar_empresa",
+        "parameters": [
+          {
+            "name": "empresa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Empresa Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FiltroEmpresa"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empresa"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Quitar Filtro Empresa",
+        "description": "Sin búsqueda propia: vuelve a filtrarse con tus búsquedas activas (D61).",
+        "operationId": "quitar_filtro_empresa",
+        "parameters": [
+          {
+            "name": "empresa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Empresa Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empresa"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1725,6 +1813,289 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResumenRadar"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/semilla/rondas": {
+      "get": {
+        "summary": "Listar Rondas",
+        "description": "Rondas Pre-Seed y Seed guardadas, de la más reciente a la más antigua. Datos de Tech.eu Funding Explorer\n(CC BY 4.0): al mostrarlas, enlazar la `url` de cada ronda.",
+        "operationId": "listar_rondas",
+        "parameters": [
+          {
+            "name": "etapa",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "Pre-Seed",
+                    "Seed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Etapa"
+            }
+          },
+          {
+            "name": "pais",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pais"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "descartadas",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Descartadas"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "desplazamiento",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Desplazamiento"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaRondas"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/semilla/sincronizar": {
+      "post": {
+        "summary": "Sincronizar Semilla",
+        "description": "Trae de Tech.eu las rondas nuevas de los países de SEMILLA_PAISES. Resultado: {nuevas, leidas, avisos}.",
+        "operationId": "sincronizar_semilla",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/semilla/rondas/{ronda_id}/empleo": {
+      "post": {
+        "summary": "Buscar Empleo Ronda",
+        "description": "Busca la web de la empresa y, en ella, su página de empleo. Resultado de la tarea: la `Ronda` actualizada.",
+        "operationId": "buscar_empleo_ronda",
+        "parameters": [
+          {
+            "name": "ronda_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ronda Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaLanzada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/semilla/rondas/{ronda_id}/vigilar": {
+      "post": {
+        "summary": "Vigilar Ronda",
+        "description": "Pasa su página de empleo a Empresas vigiladas (D61) con su propia búsqueda (D89): sin cuerpo, todas sus\nofertas; con él, las que cumplan esas palabras, país o remoto.",
+        "operationId": "vigilar_ronda",
+        "parameters": [
+          {
+            "name": "ronda_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ronda Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FiltroEmpresa"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Filtro"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empresa"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/semilla/rondas/{ronda_id}/estado": {
+      "post": {
+        "summary": "Cambiar Estado Ronda",
+        "operationId": "cambiar_estado_ronda",
+        "parameters": [
+          {
+            "name": "ronda_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ronda Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioEstadoRonda"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ronda"
                 }
               }
             }
@@ -2619,23 +2990,22 @@
       },
       "Busqueda": {
         "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
           "nombre": {
             "type": "string",
-            "maxLength": 80,
-            "minLength": 1,
             "title": "Nombre"
           },
           "palabras": {
             "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
             "title": "Palabras"
           },
           "lugar": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 120
+                "type": "string"
               },
               {
                 "type": "null"
@@ -2644,16 +3014,20 @@
             "title": "Lugar"
           },
           "pais": {
-            "type": "string",
-            "title": "Pais",
-            "default": "es"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pais"
           },
           "radio_km": {
             "anyOf": [
               {
-                "type": "integer",
-                "maximum": 200.0,
-                "minimum": 0.0
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -2663,8 +3037,7 @@
           },
           "remoto": {
             "type": "boolean",
-            "title": "Remoto",
-            "default": false
+            "title": "Remoto"
           },
           "fuentes": {
             "items": {
@@ -2675,11 +3048,7 @@
               ]
             },
             "type": "array",
-            "minItems": 1,
-            "title": "Fuentes",
-            "default": [
-              "adzuna"
-            ]
+            "title": "Fuentes"
           },
           "cv_id": {
             "anyOf": [
@@ -2694,12 +3063,18 @@
           },
           "activa": {
             "type": "boolean",
-            "title": "Activa",
-            "default": true
+            "title": "Activa"
           },
-          "id": {
-            "type": "integer",
-            "title": "Id"
+          "empresa_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Empresa Id"
           },
           "ultima_ejecucion": {
             "anyOf": [
@@ -2719,12 +3094,16 @@
         },
         "type": "object",
         "required": [
+          "id",
           "nombre",
           "palabras",
-          "id",
+          "remoto",
+          "fuentes",
+          "activa",
           "creada"
         ],
-        "title": "Busqueda"
+        "title": "Busqueda",
+        "description": "Una búsqueda guardada. Las de una empresa (`empresa_id`, D89) pueden no tener palabras (todas sus ofertas) ni\npaís (cualquiera), y no van a ninguna fuente: filtran lo que publica esa empresa."
       },
       "BusquedaCambio": {
         "properties": {
@@ -2977,6 +3356,23 @@
         ],
         "title": "CambioEstado"
       },
+      "CambioEstadoRonda": {
+        "properties": {
+          "accion": {
+            "type": "string",
+            "enum": [
+              "descartar",
+              "recuperar"
+            ],
+            "title": "Accion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accion"
+        ],
+        "title": "CambioEstadoRonda"
+      },
       "Carta": {
         "properties": {
           "texto": {
@@ -3057,6 +3453,14 @@
             },
             "type": "array",
             "title": "Paises Jooble"
+          },
+          "semilla_paises": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Semilla Paises",
+            "default": []
           }
         },
         "type": "object",
@@ -3267,7 +3671,8 @@
               "greenhouse",
               "lever",
               "ashby",
-              "personio"
+              "personio",
+              "teamtailor"
             ],
             "title": "Ats"
           },
@@ -3293,6 +3698,16 @@
           "creada": {
             "type": "string",
             "title": "Creada"
+          },
+          "filtro": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FiltroDeEmpresa"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -3362,7 +3777,7 @@
           "url"
         ],
         "title": "EmpresaEntrada",
-        "description": "Una empresa a vigilar: la URL de su página de empleo (Greenhouse, Lever, Ashby o Personio, D61)."
+        "description": "Una empresa a vigilar: la URL de su página de empleo (Greenhouse, Lever, Ashby, Personio o Teamtailor, D61, D88)."
       },
       "Envio": {
         "properties": {
@@ -3406,6 +3821,77 @@
           "etiqueta"
         ],
         "title": "EstadoGmail"
+      },
+      "FiltroDeEmpresa": {
+        "properties": {
+          "palabras": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Palabras",
+            "default": ""
+          },
+          "pais": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pais"
+          },
+          "remoto": {
+            "type": "boolean",
+            "title": "Remoto",
+            "default": false
+          },
+          "busqueda_id": {
+            "type": "integer",
+            "title": "Busqueda Id"
+          },
+          "activa": {
+            "type": "boolean",
+            "title": "Activa"
+          }
+        },
+        "type": "object",
+        "required": [
+          "busqueda_id",
+          "activa"
+        ],
+        "title": "FiltroDeEmpresa"
+      },
+      "FiltroEmpresa": {
+        "properties": {
+          "palabras": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Palabras",
+            "default": ""
+          },
+          "pais": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pais"
+          },
+          "remoto": {
+            "type": "boolean",
+            "title": "Remoto",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "FiltroEmpresa",
+        "description": "La búsqueda propia de una empresa vigilada (D89): sus ofertas entran sin depender de tus búsquedas generales."
       },
       "HTTPValidationError": {
         "properties": {
@@ -4069,6 +4555,27 @@
         ],
         "title": "PaginaOfertas"
       },
+      "PaginaRondas": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "elementos": {
+            "items": {
+              "$ref": "#/components/schemas/Ronda"
+            },
+            "type": "array",
+            "title": "Elementos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "elementos"
+        ],
+        "title": "PaginaRondas"
+      },
       "PaisContado": {
         "properties": {
           "pais": {
@@ -4296,6 +4803,192 @@
           "remotas"
         ],
         "title": "ResumenRadar"
+      },
+      "Ronda": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "fecha": {
+            "type": "string",
+            "title": "Fecha"
+          },
+          "etapa": {
+            "type": "string",
+            "title": "Etapa"
+          },
+          "importe_eur": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe Eur"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "moneda": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moneda"
+          },
+          "inversores": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Inversores"
+          },
+          "empresa_id": {
+            "type": "string",
+            "title": "Empresa Id"
+          },
+          "empresa": {
+            "type": "string",
+            "title": "Empresa"
+          },
+          "pais": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pais"
+          },
+          "ciudad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ciudad"
+          },
+          "sectores": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sectores"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "empresa_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Empresa Url"
+          },
+          "web": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Web"
+          },
+          "ats": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "greenhouse",
+                  "lever",
+                  "ashby",
+                  "personio",
+                  "teamtailor"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ats"
+          },
+          "ats_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ats Token"
+          },
+          "empleo_buscado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Empleo Buscado"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "nueva",
+              "descartada"
+            ],
+            "title": "Estado"
+          },
+          "vigilada": {
+            "type": "boolean",
+            "title": "Vigilada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "fecha",
+          "etapa",
+          "inversores",
+          "empresa_id",
+          "empresa",
+          "sectores",
+          "url",
+          "estado",
+          "vigilada"
+        ],
+        "title": "Ronda",
+        "description": "Una ronda Pre-Seed o Seed de Tech.eu Funding Explorer (fase Semilla, D87). `url` es su página en Tech.eu: hay\nque enlazarla al mostrarla (CC BY 4.0)."
       },
       "Salud": {
         "properties": {

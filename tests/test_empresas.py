@@ -63,14 +63,118 @@ PERSONIO = """<?xml version="1.0" encoding="UTF-8"?>
     ("https://jobs.ashbyhq.com/Gamma", ("ashby", "Gamma")),
     ("https://delta.jobs.personio.de/job/555?language=es", ("personio", "delta.jobs.personio.de")),
     ("https://delta.jobs.personio.com", ("personio", "delta.jobs.personio.com")),
+    ("https://epsilon.teamtailor.com/jobs/123-java", ("teamtailor", "epsilon.teamtailor.com")),
+    ("epsilon.na.teamtailor.com", ("teamtailor", "epsilon.na.teamtailor.com")),
 ])
 def test_detectar_plataforma(url, esperado):
     assert ats.detectar(url) == esperado
 
 
-def test_url_desconocida():
+@pytest.mark.parametrize("url", ["https://www.acme.com/careers", "https://app.teamtailor.com/login",
+                                 "https://www.teamtailor.com/es"])
+def test_url_desconocida(url):
     with pytest.raises(ValueError, match="No reconozco"):
-        ats.detectar("https://www.acme.com/careers")
+        ats.detectar(url)
+
+
+# la web de empleo de una empresa en Teamtailor con su propio dominio (D88)
+PAGINA_TEAMTAILOR = """<html><head><link rel="alternate" type="application/rss+xml" title="Jobs"
+href="https://careers.epsilon.example/jobs.rss" /><link rel="stylesheet"
+href="https://assets-aws.teamtailor-cdn.com/assets/app.css"></head><body>Trabaja con nosotros</body></html>"""
+
+
+def test_identificar_lee_la_pagina_si_la_url_no_dice_nada():
+    leidas = []
+    assert ats.identificar("careers.epsilon.example", lambda u: leidas.append(u) or PAGINA_TEAMTAILOR) == (
+        "teamtailor", "careers.epsilon.example")
+    assert leidas == ["https://careers.epsilon.example"]
+    assert ats.identificar("https://jobs.lever.co/beta", lambda u: pytest.fail("no hacía falta leer")) == (
+        "lever", "beta")
+    with pytest.raises(ValueError, match="No reconozco"):  # una web cualquiera: el error de siempre
+        ats.identificar("https://www.acme.com/careers", lambda u: "<html>Únete</html>")
+    # un RSS sin las marcas de Teamtailor no basta
+    assert ats.en_html(PAGINA_TEAMTAILOR.replace("teamtailor-cdn", "otro-cdn")) is None
+
+
+def test_nombre_sugerido_de_teamtailor():
+    assert ats.nombre_sugerido("teamtailor", "careers.epsilon-labs.example") == "Epsilon Labs"
+    assert ats.nombre_sugerido("teamtailor", "epsilon.teamtailor.com") == "Epsilon"
+
+
+TEAMTAILOR = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:tt="https://teamtailor.com/locations"><channel><title>Epsilon</title>
+<item><title>Junior Backend Developer (Java)</title>
+<description>&lt;p&gt;Java &amp;amp; Spring&lt;/p&gt;</description>
+<pubDate>Thu, 26 Nov 2026 12:08:10 +0100</pubDate>
+<link>https://careers.epsilon.example/jobs/88-junior-backend</link><remoteStatus>hybrid</remoteStatus>
+<guid>uuid-88</guid><tt:locations><tt:location><tt:name>Madrid HQ</tt:name><tt:city>Madrid</tt:city>
+<tt:country>Spain</tt:country></tt:location></tt:locations></item>
+<item><title>Remote QA</title><description></description><link>https://careers.epsilon.example/jobs/89-qa</link>
+<remoteStatus>fully</remoteStatus><guid>uuid-89</guid></item>
+<item><title>Sin enlace</title><link>javascript:alert(1)</link></item>
+</channel></rss>"""
+
+
+class RespStream:
+    """Respuesta para `red.get`: se usa como contexto y se lee por trozos."""
+
+    def __init__(self, status=200, texto=""):
+        self.status_code, self._cuerpo = status, texto.encode()
+        self.headers, self.is_redirect, self.encoding = {}, False, "utf-8"
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def iter_content(self, n):
+        yield self._cuerpo
+
+
+class SesionStream:
+    def __init__(self, resp):
+        self.resp, self.llamadas = resp, []
+
+    def get(self, url, **kw):
+        self.llamadas.append(url)
+        return self.resp
+
+
+@pytest.fixture
+def ip_publica(monkeypatch):
+    from jobbot.infra import red
+    monkeypatch.setattr(red, "comprobar_url", lambda url, resolver=None: None)  # sin DNS
+
+
+def test_teamtailor(ip_publica):
+    s = SesionStream(RespStream(texto=TEAMTAILOR))
+    mad, qa = ats.buscar("teamtailor", "careers.epsilon.example", "Epsilon", sesion=s)
+    assert s.llamadas == ["https://careers.epsilon.example/jobs.rss"]
+    assert (mad["fuente"], mad["id_externo"], mad["ciudad"], mad["pais"], mad["modalidad"], mad["publicada"]) == (
+        "teamtailor", "uuid-88", "Madrid", "es", "hibrido", "2026-11-26T11:08:10Z")
+    assert mad["descripcion"] == "Java & Spring" and mad["url"].endswith("/jobs/88-junior-backend")
+    assert (qa["modalidad"], qa["remoto"], qa["publicada"]) == ("remoto", 1, None)  # el enlace raro no entra
+
+
+def test_teamtailor_errores(ip_publica):
+    with pytest.raises(FuenteError, match="no tiene la página"):
+        ats.buscar("teamtailor", "careers.epsilon.example", "E", sesion=SesionStream(RespStream(404)))
+    with pytest.raises(FuenteError, match="no se puede leer"):  # una web que no es de Teamtailor
+        ats.buscar("teamtailor", "www.acme.example", "E", sesion=SesionStream(RespStream(texto="<html>hola")))
+    with pytest.raises(FuenteError, match="no es válida"):
+        ats.buscar("teamtailor", "acme.example/x?y", "E", sesion=SesionStream(RespStream()))
+
+
+def test_teamtailor_solo_abre_direcciones_publicas():
+    """El host sale de la web de una empresa (no confiable): uno interno no se abre (D83)."""
+    s = SesionStream(RespStream(texto=TEAMTAILOR))
+    for host in ("127.0.0.1", "192.168.1.1"):
+        with pytest.raises(FuenteError, match="dirección interna"):
+            ats.buscar("teamtailor", host, "E", sesion=s)
+    with pytest.raises(FuenteError, match="no es válida"):  # sin dominio: ni se intenta
+        ats.buscar("teamtailor", "localhost", "E", sesion=s)
+    assert s.llamadas == []
 
 
 def test_greenhouse():
@@ -125,6 +229,12 @@ B_MADRID = {"palabras": "java junior", "pais": "es", "lugar": "Madrid", "remoto"
     ({"puesto": "Junior C Developer", "pais": "es"}, {**B_MADRID, "palabras": "c", "lugar": None}, True),
     ({"puesto": "Data Analyst (R)", "pais": "es"}, {**B_MADRID, "palabras": "r", "lugar": None}, True),
     ({"puesto": "Junior C++ Developer", "pais": "es"}, {**B_MADRID, "palabras": "c", "lugar": None}, False),
+    # la búsqueda propia de una empresa (D89): sin palabras = todas sus ofertas; sin país = de cualquiera
+    ({"puesto": "Account Executive", "ciudad": "Berlin", "pais": "de"}, {"empresa_id": 1, "palabras": ""}, True),
+    ({"puesto": "Account Executive", "pais": "de"}, {"empresa_id": 1, "palabras": "", "remoto": True}, False),
+    ({"puesto": "QA", "pais": "de", "modalidad": "remoto"}, {"empresa_id": 1, "palabras": "", "remoto": True}, True),
+    ({"puesto": "Java Developer", "pais": "de"}, {"empresa_id": 1, "palabras": "java", "pais": "es"}, False),
+    ({"puesto": "Account Executive", "pais": "es"}, {"palabras": "", "pais": "es"}, False),  # general sin palabras
 ])
 def test_cumple_busqueda(oferta, busqueda, cumple):
     assert cumple_busqueda(oferta, busqueda) is cumple
@@ -151,6 +261,56 @@ def test_empresa_en_el_radar(base):
     assert radar.ejecutar_empresa(i, sesion=Sesion(Resp(datos=GREENHOUSE)))["nuevas"] == 0  # ya vista
 
 
+def test_filtro_propio_de_la_empresa_manda(base):
+    """D89: con su búsqueda propia, sus ofertas no dependen de las búsquedas generales (ni entran por ellas)."""
+    busquedas.crear({"nombre": "Java Madrid", "palabras": "java junior", "pais": "es", "lugar": "Madrid"})
+    i = empresas.crear({"nombre": "Acme", "ats": "greenhouse", "token": "acme"})
+    e = radar.filtrar_empresa(i, {"palabras": ""})  # todas sus ofertas
+    assert e["filtro"]["palabras"] == "" and e["filtro"]["pais"] is None and e["filtro"]["activa"]
+    res = radar.ejecutar_empresa(i, sesion=Sesion(Resp(datos=GREENHOUSE)))
+    # las 4 pasan su filtro; la de senior la descarta el filtro duro, como siempre
+    assert (res["de_tus_busquedas"], res["nuevas"], res["descartadas"]) == (4, 3, 1)
+    assert {o["busqueda_id"] for o in storage.consultar()[0]} == {e["filtro"]["busqueda_id"]}
+    # la búsqueda propia no aparece entre las generales ni se lanza contra Adzuna
+    assert [b["nombre"] for b in busquedas.listar(generales=True)] == ["Java Madrid"]
+
+
+def test_filtro_propio_con_palabras_y_pais(base):
+    i = empresas.crear({"nombre": "Acme", "ats": "greenhouse", "token": "acme"})
+    radar.filtrar_empresa(i, {"palabras": "java", "pais": "ES"})
+    res = radar.ejecutar_empresa(i, sesion=Sesion(Resp(datos=GREENHOUSE)))
+    assert (res["de_tus_busquedas"], res["nuevas"]) == (2, 1)  # 101 y la senior (descartada); Berlín y ventas, no
+    # cambiarlo no crea otra búsqueda, y quitarlo vuelve a las generales (aquí no hay: error de siempre)
+    radar.filtrar_empresa(i, {"palabras": "python"})
+    assert len(busquedas.de_empresa(i)) == 1 and empresas.obtener(i)["filtro"]["palabras"] == "python"
+    assert radar.filtrar_empresa(i, None)["filtro"] is None and busquedas.de_empresa(i) == []
+    with pytest.raises(FuenteError, match="No hay búsquedas activas"):
+        radar.ejecutar_empresa(i, sesion=Sesion(Resp(datos=GREENHOUSE)))
+
+
+def test_filtro_propio_en_pausa_y_en_buscar_nuevas(base):
+    i = empresas.crear({"nombre": "Acme", "ats": "greenhouse", "token": "acme"})
+    b = radar.filtrar_empresa(i, {"palabras": ""})["filtro"]["busqueda_id"]
+    # sin búsquedas generales, «Buscar ofertas nuevas» también consulta la empresa con su filtro
+    [r] = radar.ejecutar_activas(sesion=Sesion(Resp(datos=GREENHOUSE)))
+    assert (r["busqueda"], r["nuevas"]) == ("Empresa Acme", 3)
+    assert radar.ejecutar_busqueda(b, sesion=Sesion(Resp(datos=GREENHOUSE)))["repetidas"] == 4  # su «Buscar ahora»
+    busquedas.actualizar(b, {"activa": False})
+    assert radar.ejecutar_activas(sesion=Sesion(Resp(datos=GREENHOUSE))) == []
+    with pytest.raises(FuenteError, match="en pausa"):
+        radar.ejecutar_empresa(i, sesion=Sesion(Resp(datos=GREENHOUSE)))
+
+
+def test_dejar_de_vigilar_borra_su_busqueda(base):
+    i = empresas.crear({"nombre": "Acme", "ats": "greenhouse", "token": "acme"})
+    radar.filtrar_empresa(i, {"palabras": ""})
+    radar.ejecutar_empresa(i, sesion=Sesion(Resp(datos=GREENHOUSE)))
+    empresas.borrar(i)
+    assert busquedas.listar() == []
+    ofertas = storage.consultar()[0]
+    assert len(ofertas) == 4 and all(o["busqueda_id"] is None for o in ofertas)  # las ofertas se quedan
+
+
 def test_sin_busquedas_activas_no_trae_nada(base):
     i = empresas.crear({"nombre": "Acme", "ats": "greenhouse", "token": "acme"})
     with pytest.raises(FuenteError, match="No hay búsquedas activas"):
@@ -167,8 +327,29 @@ def test_buscar_nuevas_incluye_empresas_y_un_fallo_no_para(base):
     assert "error" in por["Empresa Rota"]  # Lever no entiende la respuesta de Greenhouse
 
 
-def test_api_empresas(base):
+def test_api_empresas(base, monkeypatch):
+    # una URL que no se reconoce se lee una vez (D88): aquí, sin red
+    paginas = {"https://www.acme.com/jobs": "<html>Únete</html>", "https://careers.epsilon.example": PAGINA_TEAMTAILOR}
+    monkeypatch.setattr(ats, "_leer", lambda url: paginas[url])
     with TestClient(web.app) as c:
+        r = c.post("/api/empresas", json={"url": "https://careers.epsilon.example"})
+        assert r.status_code == 201, r.text
+        assert (r.json()["nombre"], r.json()["ats"], r.json()["token"]) == ("Epsilon", "teamtailor",
+                                                                           "careers.epsilon.example")
+        assert c.delete(f"/api/empresas/{r.json()['id']}").status_code == 204
+        # su búsqueda propia (D89)
+        i = c.post("/api/empresas", json={"url": "https://jobs.lever.co/zeta"}).json()["id"]
+        r = c.put(f"/api/empresas/{i}/filtro", json={"palabras": "java", "pais": "es", "remoto": True})
+        assert r.status_code == 200, r.text
+        assert {k: r.json()["filtro"][k] for k in ("palabras", "pais", "remoto")} == {
+            "palabras": "java", "pais": "es", "remoto": True}
+        assert c.put(f"/api/empresas/{i}/filtro", json={"pais": "España"}).status_code == 422
+        [b] = c.get("/api/busquedas").json()
+        assert (b["empresa_id"], b["nombre"], b["fuentes"]) == (i, "Zeta", [])
+        assert c.delete(f"/api/empresas/{i}/filtro").json()["filtro"] is None
+        assert c.get("/api/busquedas").json() == []
+        assert c.put("/api/empresas/999/filtro", json={}).status_code == 404
+        assert c.delete(f"/api/empresas/{i}").status_code == 204
         r = c.post("/api/empresas", json={"url": "https://jobs.lever.co/beta-labs"})
         assert r.status_code == 201, r.text
         e = r.json()

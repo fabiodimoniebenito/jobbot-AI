@@ -3,7 +3,7 @@
 
 
 /**
- * Una empresa a vigilar: la URL de su página de empleo (Greenhouse, Lever, Ashby o Personio, D61).
+ * Una empresa a vigilar: la URL de su página de empleo (Greenhouse, Lever, Ashby, Personio o Teamtailor, D61, D88).
  */
 export interface EmpresaEntrada {
   nombre?: (string | null);

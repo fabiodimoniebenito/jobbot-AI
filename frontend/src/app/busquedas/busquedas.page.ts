@@ -80,7 +80,8 @@ export class BusquedasPage implements OnInit {
   }
 
   private async recargar() {
-    this.lista.set(await this.api.invoke(listarBusquedas));
+    // las de una empresa (D89) se ven y se cambian en Empresas
+    this.lista.set((await this.api.invoke(listarBusquedas)).filter((b) => !b.empresa_id));
   }
 
   protected campo<K extends keyof BusquedaEntrada>(clave: K, valor: BusquedaEntrada[K]) {
@@ -90,7 +91,7 @@ export class BusquedasPage implements OnInit {
   protected editar(b: Busqueda) {
     this.editando.set(b.id);
     const { nombre, palabras, lugar, pais, radio_km, remoto, activa, fuentes } = b;
-    this.form.set({ nombre, palabras, lugar, pais, radio_km, remoto, activa, fuentes });
+    this.form.set({ nombre, palabras, lugar, pais: pais ?? 'es', radio_km, remoto, activa, fuentes });
     this.error.set(null);
   }
 

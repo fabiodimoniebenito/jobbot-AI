@@ -1,19 +1,28 @@
-"""Páginas de empleo de empresas en Greenhouse, Lever, Ashby y Personio (D61). Son APIs públicas sin clave, hechas
-para que cada empresa enseñe sus ofertas en su web: se lee la lista entera de una vez (una petición por empresa)."""
+"""Páginas de empleo de empresas en Greenhouse, Lever, Ashby, Personio (D61) y Teamtailor (D88). Son APIs o feeds
+públicos sin clave, hechos para que cada empresa enseñe sus ofertas en su web: se lee la lista entera de una vez (una
+petición por empresa)."""
 import datetime as dt
 import re
 import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
 from html import unescape
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import requests
 
 from jobbot.domain import lugares
 from jobbot.domain.text import html_to_text
+from jobbot.infra import red
 from jobbot.infra.fuentes import FuenteError
 
-PLATAFORMAS = ("greenhouse", "lever", "ashby", "personio")
-_NOMBRES = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "personio": "Personio"}
+PLATAFORMAS = ("greenhouse", "lever", "ashby", "personio", "teamtailor")
+_NOMBRES = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "personio": "Personio",
+            "teamtailor": "Teamtailor"}
+# subdominios de teamtailor.com que son de Teamtailor y no la página de empleo de una empresa
+_TT_PROPIOS = {"www", "app", "api", "assets", "support", "partner", "partners", "docs", "status", "blog", "help",
+               "career", "careers"}
+_HOST = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+")
+MAX_RSS = 5 * 1024 * 1024  # el feed lleva la descripción entera de cada oferta: unos 7 KB por oferta
 
 
 class AtsError(FuenteError):
@@ -36,12 +45,70 @@ def detectar(url: str) -> tuple[str, str]:
         return "ashby", partes[0]  # el nombre de Ashby puede distinguir mayúsculas
     if re.fullmatch(r"[a-z0-9-]+\.jobs\.personio\.(de|com)", host):
         return "personio", host
+    if (m := re.fullmatch(r"([a-z0-9-]+)\.(?:na\.)?teamtailor\.com", host)) and m.group(1) not in _TT_PROPIOS:
+        return "teamtailor", host
     raise ValueError("No reconozco esa página de empleo. Pega la URL de Greenhouse (boards.greenhouse.io/…), "
-                     "Lever (jobs.lever.co/…), Ashby (jobs.ashbyhq.com/…) o Personio (empresa.jobs.personio.de).")
+                     "Lever (jobs.lever.co/…), Ashby (jobs.ashbyhq.com/…), Personio (empresa.jobs.personio.de) "
+                     "o Teamtailor (empresa.teamtailor.com o la web de empleo de la empresa hecha con Teamtailor).")
+
+
+def _leer(url: str) -> str:
+    try:
+        r = red.get(url, headers={"User-Agent": "Mozilla/5.0"}, max_bytes=1024 * 1024)
+    except (requests.RequestException, red.UrlNoPermitida):
+        return ""
+    return r.text if r.status_code == 200 else ""
+
+
+def identificar(url: str, leer=None) -> tuple[str, str]:
+    """Como `detectar`, pero si la URL no se reconoce lee la página una vez: una web de empleo de Teamtailor con
+    dominio propio (careers.acme.com) solo se reconoce por dentro (D88)."""
+    try:
+        return detectar(url)
+    except ValueError:
+        texto = (url or "").strip()
+        if encontrado := en_html((leer or _leer)(texto if "://" in texto else f"https://{texto}")):
+            return encontrado
+        raise
+
+
+# Enlaces a una página de empleo dentro del HTML de la web de una empresa (fase Semilla, D87)
+_ENLACE_ATS = re.compile(
+    r"""https?://(?:(?:boards|job-boards(?:\.eu)?|boards-api)\.greenhouse\.io|jobs(?:\.eu)?\.lever\.co"""
+    r"""|jobs\.ashbyhq\.com|[a-z0-9-]+\.jobs\.personio\.(?:de|com)|[a-z0-9-]+\.(?:na\.)?teamtailor\.com)"""
+    r"""[^\s"'<>\\)]*""", re.I)
+# una web de empleo de Teamtailor con dominio propio: sus recursos vienen de teamtailor-cdn.com y anuncia su feed
+_RSS_TEAMTAILOR = re.compile(r"""<link\b[^>]*\bhref=["']https?://([^"'/\s:?#]+)/jobs\.rss["']""", re.I)
+
+
+def en_html(html: str) -> tuple[str, str] | None:
+    """(plataforma, token) del primer enlace a una plataforma de empleo que haya en el HTML; si no hay ninguno y la
+    propia página es una web de empleo de Teamtailor, esa (D88). None si no hay nada."""
+    texto = unescape(html or "")
+    for m in _ENLACE_ATS.finditer(texto):
+        p = urlsplit(m.group(0))
+        if p.netloc.lower().endswith("greenhouse.io") and p.path.startswith("/embed"):
+            # el widget de Greenhouse: boards.greenhouse.io/embed/job_board?for=acme
+            if token := (parse_qs(p.query).get("for") or [""])[0].strip().lower():
+                return "greenhouse", token
+            continue
+        try:
+            return detectar(m.group(0))
+        except ValueError:  # p. ej. el dominio de la plataforma sin empresa
+            continue
+    if "teamtailor-cdn.com" in texto and (m := _RSS_TEAMTAILOR.search(texto)):
+        host = m.group(1).lower()
+        if _HOST.fullmatch(host):
+            return "teamtailor", host
+    return None
 
 
 def nombre_sugerido(ats: str, token: str) -> str:
-    base = token.split(":")[-1].split(".")[0]
+    partes = token.split(":")[-1].split(".")
+    if ats == "teamtailor" and not token.endswith("teamtailor.com"):
+        # careers.acme.com -> Acme
+        partes = [p for p in partes if p not in ("www", "careers", "career", "jobs", "join", "work", "empleo")]
+    base = partes[0]
     return base.replace("-", " ").replace("_", " ").title()
 
 
@@ -126,6 +193,40 @@ def _personio(xml: str, empresa: str, host: str) -> list[dict]:
     return ofertas
 
 
+_MODALIDAD_TT = {"fully": lugares.REMOTO, "hybrid": lugares.HIBRIDO, "none": lugares.PRESENCIAL}
+_TT = "{https://teamtailor.com/locations}"
+
+
+def _fecha_rss(texto: str) -> str | None:
+    """"Thu, 26 Nov 2026 12:08:10 +0100" -> "2026-11-26T11:08:10Z"."""
+    try:
+        return parsedate_to_datetime(texto).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (TypeError, ValueError):
+        return None
+
+
+def _teamtailor(xml: str, empresa: str) -> list[dict]:
+    try:
+        raiz = ET.fromstring(xml)
+    except ET.ParseError as ex:
+        raise AtsError(f"Teamtailor devolvió un feed que no se puede leer: {ex}") from ex
+    ofertas = []
+    for it in raiz.iter("item"):
+        def t(etiqueta, nodo=it):
+            return (nodo.findtext(etiqueta) or "").strip()
+        enlace = t("link")
+        if not enlace.startswith(("https://", "http://")):
+            continue
+        lugar = it.find(f"{_TT}locations/{_TT}location")
+        ciudad, pais = (t(f"{_TT}city", lugar), t(f"{_TT}country", lugar)) if lugar is not None else ("", "")
+        ubicacion = ", ".join(x for x in (ciudad, pais) if x)
+        ofertas.append(_oferta(
+            "teamtailor", empresa, t("guid") or enlace, t("title"), ubicacion, enlace,
+            _texto(it.findtext("description")), _fecha_rss(t("pubDate")), lugares.pais_de(pais) if pais else None,
+            _MODALIDAD_TT.get(t("remoteStatus").lower())))
+    return ofertas
+
+
 def buscar(ats: str, token: str, empresa: str, sesion=requests) -> list[dict]:
     """Todas las ofertas publicadas de la página de empleo de esa empresa, normalizadas."""
     if ats == "greenhouse":
@@ -137,12 +238,20 @@ def buscar(ats: str, token: str, empresa: str, sesion=requests) -> list[dict]:
         url, params = f"https://api.ashbyhq.com/posting-api/job-board/{token}", {"includeCompensation": "true"}
     elif ats == "personio":
         url, params = f"https://{token}/xml", {}
+    elif ats == "teamtailor":
+        if not _HOST.fullmatch(token or ""):
+            raise AtsError(f"La página de Teamtailor '{token}' no es válida.")
+        url, params = f"https://{token}/jobs.rss", {}
     else:
         raise AtsError(f"Plataforma desconocida: {ats}.")
     nombre = _NOMBRES[ats]
     try:
-        r = sesion.get(url, params=params, timeout=30)
-    except requests.RequestException as ex:
+        if ats == "teamtailor":
+            # el host puede ser el dominio propio de la empresa, sacado de su web: solo IP públicas (D83)
+            r = red.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=30, max_bytes=MAX_RSS, sesion=sesion)
+        else:
+            r = sesion.get(url, params=params, timeout=30)
+    except (requests.RequestException, red.UrlNoPermitida) as ex:
         raise AtsError(f"No pude conectar con {nombre}: {ex}") from ex
     if r.status_code == 404:
         raise AtsError(f"{nombre} no tiene la página de empleo '{token}' (¿la URL es correcta?).")
@@ -153,6 +262,8 @@ def buscar(ats: str, token: str, empresa: str, sesion=requests) -> list[dict]:
     try:
         if ats == "personio":
             return _personio(r.text, empresa, token)
+        if ats == "teamtailor":
+            return _teamtailor(r.text, empresa)
         return {"greenhouse": _greenhouse, "lever": _lever, "ashby": _ashby}[ats](r.json(), empresa)
     except (ValueError, TypeError, AttributeError, KeyError) as ex:  # la plataforma cambió su formato
         raise AtsError(f"{nombre} devolvió una respuesta que no entiendo ({type(ex).__name__}).") from ex
