@@ -6,7 +6,7 @@ export interface Paso {
   enlace: string;
   esencial: boolean;
   hecho: boolean;
-  id: 'modelo' | 'cv' | 'fuente' | 'busqueda' | 'ofertas';
+  id: 'modelo' | 'cv' | 'navegador' | 'fuente' | 'busqueda' | 'ofertas';
   titulo: string;
   valores: {
 [key: string]: string;

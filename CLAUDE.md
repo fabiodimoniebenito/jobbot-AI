@@ -7,10 +7,12 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 ## Comandos (Windows; usar `py`, `python` puede no estar en el PATH)
 - `py -m pip install -r requirements.txt` (versiones fijas con hashes, D85; tras cambiar la de Playwright,
   `py -m playwright install chromium`)
-- Dependencias (D85): las directas van en `requirements.in` y `requirements-dev.in`; los `.txt` se generan con
-  `py -m uv pip compile … --universal --python-version 3.13 --generate-hashes` (comando exacto en la cabecera de
-  cada `.in`) y no se editan a mano. `py -m pip_audit --skip-editable` busca vulnerabilidades conocidas (también en el CI).
-- `py jobbot.py scan [--todos]`, `preparar <id>… | --todas [--forzar]`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … [--fuentes adzuna jooble] | --empresa URL [--nombre N] | --ubicar]`, `web [--puerto]` (también `py -m jobbot ...`)
+- Dependencias (D85, D91): las directas van en `pyproject.toml` (núcleo y extra `[web]`) y `requirements-dev.in`; los
+  `.txt` se generan con `py -m uv pip compile … --universal --python-version 3.13 --generate-hashes` (comando exacto en
+  la cabecera de `pyproject.toml` y de `requirements-dev.in`) y no se editan a mano. `py -m pip_audit --skip-editable` busca vulnerabilidades conocidas (también en el CI).
+- `py jobbot.py scan [--todos]`, `preparar <id>… | --todas [--forzar]`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … [--fuentes adzuna jooble] | --empresa URL [--nombre N] | --ubicar]`, `web [--puerto]`, `instalar [--si]` (descarga el Chromium del PDF, D91) (también `py -m jobbot ...`).
+  Como paquete (D91): `py -m pip install .` o `".[web]"` da el comando `jobbot`; instalado, los datos van a
+  `%LOCALAPPDATA%\jobbot` (o `~/.local/share/jobbot`) salvo `JOBBOT_DATA`. Nunca crear datos de prueba ahí.
 - Web: `py jobbot.py web` → http://127.0.0.1:8000 (interfaz) y `/docs` (API); solo en este equipo y sin login (D72: solo se despliega la demo; el uso real será de escritorio).
 - Demo en Docker (D75): `docker build -t jobbot-demo .` y `docker run --rm -p 8000:8000 jobbot-demo`. Escuchar fuera
   de `127.0.0.1` (`web --host 0.0.0.0`) exige `JOBBOT_DEMO=1`; `JOBBOT_HOSTS` añade el dominio público y `PORT` el
@@ -51,14 +53,14 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
 
 ## Arquitectura (paquete `jobbot/`)
 Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `domain` → `config`. `domain` es lógica pura
-(sin red ni escribir en disco; solo lee `cv_base.json` al importar) y es lo que cubren los tests.
-- `config.py`: rutas (`data/`, o `JOBBOT_DATA`) y variables de entorno del equipo (`CV_FILE`, que los tests apuntan al CV de ejemplo,
+(sin red ni escribir en disco; solo lee `cv_base.json` al importar, si existe) y es lo que cubren los tests.
+- `config.py`: rutas (`carpeta_datos`: `JOBBOT_DATA`, o `data/` si `EN_REPO`, o la carpeta del usuario si está instalado, D91) y variables de entorno del equipo (`CV_FILE`, que los tests apuntan al CV de ejemplo,
   `MASTER_CV`, `TESSERACT_CMD`, `JOOBLE_URL`, `JOBBOT_DEMO`/`JOBBOT_HOSTS` de la demo, D75…). Lo que el usuario configura (modelo y su clave, `MIN_SCORE`,
   `EXCLUIR_TITULOS`, claves de Adzuna/Jooble/Gmail, mapa) está en `AJUSTES` y se lee **al usarlo** con
   `config.ajuste(clave)` (o `min_score()`, `excluir_titulos()`, `jooble_claves()`): Ajustes de la web > `.env` >
   defecto (D62). Nunca `from jobbot.config import` de un ajuste: se quedaría con el valor del arranque. `config` no
   importa `infra`: `infra/ajustes.py` se registra como fuente (`registrar_fuente`) al importar `jobbot.infra`.
-- `domain/`: `cv.py` (`CV` = maestro; `adjacent_skills`, `main_skills`, `cv_for_tailor`, `valid_skills`, `valid_adjacent`,
+- `domain/`: `cv.py` (`CV` = maestro, o `None` sin `cv_base.json` (D91): sin CV, `ValueError`; `adjacent_skills`, `main_skills`, `cv_for_tailor`, `valid_skills`, `valid_adjacent`,
   `compose_perfil` aceptan un `cv` opcional, D46), `cv_import.py` (`normalizar`: CV subido -> formato `cv_base.json` sin lo que no esté en el texto, D47),
   `filters.py` (`hard_reject`, `titulo_excluido`, `nivel_info`, `empresa_en_texto`), `encaje.py` (`encaje_rapido`: 0-100
   sin modelo, colorea el radar; `coincidencias`: competencias del CV en la oferta), `lugares.py` (`normalizar_ciudad`,
@@ -66,7 +68,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `disponibilidad.py` (`veredicto`: abierta, cerrada o desconocido por el código HTTP y frases de "ya no disponible", D71), `links.py` (`job_id`, `extract_job_links`,
   `extract_job_cards`), `text.py` (`html_to_text`, `slug`, `huella`, `envolver_no_confiable`; `email_unico`: el contacto
   solo vale si es exactamente una dirección, D84).
-- `llm/`: `demo.py` (el "modelo" de la demo pública, D77), `prompts.py` (`SYSTEM_SCORE`, construido desde `cv_base.json`; `SYSTEM_CV` y `SYSTEM_CARTA`, D68), `client.py`
+- `llm/`: `demo.py` (el "modelo" de la demo pública, D77), `prompts.py` (`system_score(cv)`, con el CV predeterminado al usarlo y su perfil de `cv.perfil_para_puntuar`, y `es_puntuar(system)`, D91; `SYSTEM_CV` y `SYSTEM_CARTA`, D68), `client.py`
   (`claude_json()` sobre `_llm_text()`, que elige Anthropic u Ollama) y `cola.py` (`turno()`: una llamada a Ollama a la
   vez, también entre la web y la CLI, con cerrojo en `data/ollama.lock`; quien espera lo dice por `cola.aviso`, que
   `services.tareas.lanzar` apunta al `informar` de la tarea, y puede cancelarse; D66).
@@ -78,7 +80,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   esquema), `migracion.py` (`migrar`, `falta_migrar`), `cvs.py` (tabla `cvs`; `sincronizar_maestro`, `maestro_id`),
   `ajustes.py` (tabla `ajustes`: `validar`, `guardar`, `listar`; nunca devuelve un secreto), `cifrado.py` (Fernet con
   `JOBBOT_SECRET` o `data/clave_ajustes`; `descifrar` da `None` si la clave cambió),
-  `tareas.py` (tabla `tareas`: progreso de tareas largas), `cv_archivo.py` (texto de un CV subido: txt, PDF, DOCX; OCR con Tesseract si no hay texto, D49), `busquedas.py` (búsquedas del radar), `empresas.py` (empresas vigiladas, D61), `geo.py`
+  `tareas.py` (tabla `tareas`: progreso de tareas largas; cada una con su `instancia`), `instancia.py` (D91: id
+  y cerrojo de archivo de cada proceso en `procesos/`; `viva(id)`), `reservas.py` (tabla `reservas`: la oferta
+  que prepara cada proceso; la de uno muerto se puede tomar), `cerrojo.py` (`bloquear`/`soltar`, también de la cola), `cv_archivo.py` (texto de un CV subido: txt, PDF, DOCX; OCR con Tesseract si no hay texto, D49), `busquedas.py` (búsquedas del radar), `empresas.py` (empresas vigiladas, D61), `geo.py`
   (`geocodificar`: Nominatim ≤ 1 petición/s con caché en `geocache`), `fuentes/adzuna.py` (API oficial de Adzuna,
   `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`), `fuentes/jooble.py` (API de Jooble, una clave por país en `JOOBLE_CLAVES`, D59;
   `fuentes.FuenteError` es el error común: 502), `fuentes/ats.py` (Greenhouse, Lever, Ashby, Personio y Teamtailor sin clave;
@@ -90,7 +94,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `db.NoEncontrado` (la API lo devuelve como 404),
   `storage.py` (`log`, `record_offer`, `ya_vista`, `ofertas`, `pendientes`, `ofertas.html`; cada oferta con borrador guarda `carpeta` y el HTML enlaza y despliega su CV y carta; `fila_oferta` rellena
   ciudad/país/modalidad con `lugares.ubicar`; `Filtros` + `construir_filtro` son el **único** sitio donde los filtros
-  de la lista pasan a SQL, y los usan `listar`, `ubicaciones` y `consultar`, D54), `pdf.py` (`render_cv`: `plantilla/cv.html.j2` + Playwright; como mucho 2 PDF a la vez, D84).
+  de la lista pasan a SQL, y los usan `listar`, `ubicaciones` y `consultar`, D54), `pdf.py` (`render_cv`: `jobbot/plantilla/cv.html.j2` + Playwright; como mucho 2 PDF a la vez, D84; `cv` obligatorio; `chromium_disponible()` y `FALTA_CHROMIUM`, D91).
 - `services/`: `pipeline.py` (`process_text`, `procesar_oferta`, `preparar`, `completar`), `cvs.py`
   (`importar`, `importar_archivo`, `convertir`: el modelo convierte, el usuario confirma), `rapido.py` (`adaptar`: CV + oferta
   sin guardar nada, D51), `acciones.py`
@@ -101,7 +105,13 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `gmail.py` (`estado`, `probar`, `leer_alertas`: el `scan` de la CLI y de la web, con ofertas nuevas y aptas) y
   `demo.py` (`cargar`: las ofertas y las rondas de la demo, D77) y `semilla.py` (D87: `sincronizar` con Tech.eu,
   `buscar_empleo` bajo demanda con `red.get` y `ats.en_html`, `vigilar` → empresa vigilada; nada sale a la red en la
-  demo) y `primeros_pasos.py` (`comprobar`: modelo, CV propio, fuente, búsqueda y ofertas; solo mira config y base).
+  demo) y `primeros_pasos.py` (`comprobar`: modelo, CV propio, Chromium, fuente, búsqueda y ofertas; solo mira config y base)
+  y `agente.py` (D91: la **fachada** de `jobbot-mcp`, lo único que usa el MCP: valida la entrada, delega en los
+  servicios y devuelve `TypedDict`; `contexto_adaptacion` + `guardar_adaptacion` (el agente redacta, jobbot valida
+  con `pipeline.aplicar_adaptacion`), `importar_cv` (solo con la `lectura` de `texto_de_archivo`: el texto lo lee
+  jobbot, nunca lo manda el agente) y `confirmar_cv` con huella; `vigilar_empresa` sin red; ≤ 3 tareas a la vez; nada de enviar, borrar, Gmail,
+  Ajustes ni el maestro. Cambiar una firma o una clave obliga a tocar `tests/test_contrato_agente.py` y, si rompe
+  al MCP, a subir `VERSION_CONTRATO`).
 - `web/`: `app.py` (FastAPI; rutas en `/api`, errores 404/400/422/502) y `esquemas.py` (Pydantic; `Envio.confirmar` es
   `StrictBool`). La web no lleva lógica: llama a `services/`. `openapi.py` vuelca el esquema; el `operationId` de cada ruta
   es el nombre de su función (no renombrarlas sin regenerar el cliente). Sirve la interfaz compilada de `web/static/` y
@@ -126,7 +136,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - `domain/master.py` + `infra/master_cv.py`: el PDF maestro (`MASTER_CV`) es la fuente de verdad; `sync-cv` lo vuelca en
   `cv_base.json` (conserva adyacentes, proyectos y lo que el PDF no tiene; logros viejos -> `logros_extra`, solo para la carta).
 - `cli.py`: argparse. `jobbot.py` en la raíz es solo un wrapper.
-- **Prompts**: `SYSTEM_SCORE` puntúa; `SYSTEM_CV` devuelve perfil, competencias y huecos, y `SYSTEM_CARTA` la carta
+- **Prompts**: `system_score(cv)` puntúa; `SYSTEM_CV` devuelve perfil, competencias y huecos, y `SYSTEM_CARTA` la carta
   (valen para cualquier CV: nombre e idioma salen del CV); `SYSTEM_IMPORT` pasa un CV subido a JSON. Dos llamadas (D68):
   `pipeline.adaptar_cv()` (PDF, con `SCORE_MODEL`) y `escribir_carta()` (`carta.txt`, con `CLAUDE_MODEL`), con el mismo
   mensaje (`_mensaje`: CV y luego oferta, para la caché de Ollama); `generar()` hace las dos seguidas (la CLI). En la web,
@@ -165,7 +175,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `geocache`, `tareas`. **v4-v5** (D54): `modalidad` (presencial/hibrido/remoto; `remoto` se mantiene a juego),
   `encaje_competencias` (JSON), índices de ciudad, encaje y `publicada`, y relleno de ciudad/país/modalidad de las
   ofertas anteriores. "El encaje" es `COALESCE(puntuacion, encaje_rapido)` (`storage.ENCAJE`) en filtro, orden y
-  contadores; niveles en `storage.NIVELES` (alto ≥ 70, medio 40-69, bajo < 40). **v6** (D61): tabla `empresas`. **v7** (D62): tabla `ajustes` (secretos cifrados). **v8** (D87): tabla `rondas` (Semilla; estado `nueva` o `descartada`). **v9** (D89): `busquedas.empresa_id` (la búsqueda propia de una empresa vigilada). Ningún comentario SQL de `MIGRACIONES` puede llevar `;` (se separan sentencias por `;`; hay test).
+  contadores; niveles en `storage.NIVELES` (alto ≥ 70, medio 40-69, bajo < 40). **v6** (D61): tabla `empresas`. **v7** (D62): tabla `ajustes` (secretos cifrados). **v8** (D87): tabla `rondas` (Semilla; estado `nueva` o `descartada`). **v9** (D89): `busquedas.empresa_id` (la búsqueda propia de una empresa vigilada). **v10** (D91): `tareas.instancia` y tabla `reservas`. Ningún comentario SQL de `MIGRACIONES` puede llevar `;` (se separan sentencias por `;`; hay test).
 - **Base**: tabla `ofertas` (clave `huella` = sha1 de empresa|puesto|url, `domain.text.huella`; los pendientes son
   `estado = 'pendiente'` con `pdf`) y tabla `vistas`. `upsert_oferta()` conserva la fecha de alta y no pisa un campo
   con un valor vacío.
@@ -231,6 +241,9 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 ## Workflows
 - **Registrar en `DECISIONES.md` toda decisión de diseño importante** (qué, por qué —recursos, tiempo, escalabilidad,
   coste—, qué se descartó y qué cuesta), en el mismo cambio que la implementa. Las nuevas van al final con su número.
+- **El plan aprobado de cada fase se guarda en `docs/planes/`** (`PLAN-<fase>.md`, p. ej. `PLAN-M0.md`), con su estado
+  arriba (aprobado, en curso en la rama…, hecho) y al día si el plan cambia por el camino. Va en git (excepción en
+  `.gitignore`). Los planes anteriores siguen en `docs/` (`PLAN_WEB.md`, `PLAN-W4.md`, `PLAN-LISTA-RADAR.md`).
 - **Al terminar una fase o un cambio significativo**, con las pruebas en verde y antes de proponer el commit, pasar la
   revisión de CodeRabbit con la skill `revision-coderabbit` (`.claude/skills/`) y tratar sus hallazgos.
 - **No hacer commits por iniciativa propia** (tampoco merges ni rebases): deja los cambios sin

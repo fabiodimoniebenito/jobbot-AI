@@ -6,7 +6,6 @@ from email.message import EmailMessage
 from pathlib import Path
 
 from jobbot import config
-from jobbot.domain.cv import CV
 from jobbot.infra import cvs
 from jobbot.domain.links import extract_job_cards
 from jobbot.domain.text import email_unico, html_to_text
@@ -152,7 +151,7 @@ def send_mail(p: dict):
     user, pw = _credenciales()
     en = p.get("idioma") == "en"
     # los datos de contacto son los del CV con el que se preparó el borrador, no siempre los del maestro
-    datos = (cvs.obtener(p["cv_id"])["datos"] if p.get("cv_id") else CV)["datos"]
+    datos = (cvs.obtener(p["cv_id"])["datos"] if p.get("cv_id") else cvs.para_preparar(None)["datos"])["datos"]
     subject = (f'Application – {p["puesto"]} – ' if en else f'Candidatura {p["puesto"]} – ') + datos["nombre"]
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = user, p["email_contacto"], subject

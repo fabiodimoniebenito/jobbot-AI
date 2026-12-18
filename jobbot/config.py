@@ -1,17 +1,45 @@
-"""Configuración: rutas y variables de entorno. Los datos generados viven en data/."""
+"""Configuración: rutas y variables de entorno. Desde el repositorio los datos viven en data/; instalado como paquete,
+en la carpeta del usuario (D91)."""
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Mapping
 
 from dotenv import load_dotenv
 
 BASE = Path(__file__).resolve().parent.parent
-load_dotenv(BASE / ".env")
+# Desde el repositorio (también con `pip install -e .`) está el wrapper jobbot.py de la raíz, que no va en el paquete
+# instalado: así se distingue una copia del repo de un `pip install jobbot` (cuyo BASE es site-packages).
+EN_REPO = (BASE / "jobbot.py").is_file()
 
-CV_FILE = Path(os.getenv("CV_FILE", BASE / "cv_base.json"))
-TEMPLATE_DIR = BASE / "plantilla"
-MASTER_CV = Path(os.getenv("MASTER_CV", BASE / "cv_maestro.pdf"))  # CV maestro: manda sobre cv_base.json
+
+def carpeta_datos(en_repo: bool, entorno: Mapping[str, str], sistema: str = sys.platform,
+                  inicio: Path | None = None) -> Path:
+    """Dónde guarda jobbot sus datos: JOBBOT_DATA si está; si no, data/ del repo o, instalado, la carpeta de datos
+    del usuario (la misma que usará el escritorio, W6)."""
+    if entorno.get("JOBBOT_DATA", "").strip():
+        return Path(entorno["JOBBOT_DATA"].strip())
+    if en_repo:
+        return BASE / "data"
+    inicio = inicio or Path.home()
+    if sistema == "win32":
+        return Path(entorno.get("LOCALAPPDATA") or inicio / "AppData" / "Local") / "jobbot"
+    return Path(entorno.get("XDG_DATA_HOME") or inicio / ".local" / "share") / "jobbot"
+
+
+# .env: el del repo antes de nada (puede poner JOBBOT_DATA); instalado, uno opcional en la carpeta de datos. Lo
+# normal fuera del repo es configurar jobbot desde Ajustes, que va en la base.
+if EN_REPO:
+    load_dotenv(BASE / ".env")
+DATA_DIR = carpeta_datos(EN_REPO, os.environ)
+if not EN_REPO:
+    load_dotenv(DATA_DIR / ".env")
+
+_CASA_CV = BASE if EN_REPO else DATA_DIR  # dónde se busca por defecto el CV (puede no existir: D91)
+CV_FILE = Path(os.getenv("CV_FILE", _CASA_CV / "cv_base.json"))
+TEMPLATE_DIR = Path(__file__).resolve().parent / "plantilla"
+MASTER_CV = Path(os.getenv("MASTER_CV", _CASA_CV / "cv_maestro.pdf"))  # CV maestro: manda sobre cv_base.json
 
 # Demo pública (D72, D75): sin login, así que solo en este modo la web admite nombres de host que no son de este
 # equipo (JOBBOT_HOSTS, separados por comas: el dominio donde se publica).
@@ -130,8 +158,7 @@ def jooble_claves() -> dict[str, str]:
 GEOCODER_URL = os.getenv("GEOCODER_URL", "https://nominatim.openstreetmap.org/search")
 GEOCODER_USER_AGENT = os.getenv("GEOCODER_USER_AGENT", "jobbot/0.1 (+https://github.com/fabiodimoniebenito/jobbot-AI)")
 
-# Datos generados: data/ junto al código o, si se indica, otra carpeta (en el contenedor de la demo, /data; D75)
-DATA_DIR = Path(os.getenv("JOBBOT_DATA", BASE / "data"))
+# Datos generados, en DATA_DIR (arriba: data/ del repo, la carpeta del usuario o JOBBOT_DATA; en la demo, /data, D75)
 OUT_DIR = DATA_DIR / "salidas"
 DB_FILE = DATA_DIR / "jobbot.db"  # ofertas, borradores y huellas
 LOG_FILE = DATA_DIR / "registro.csv"

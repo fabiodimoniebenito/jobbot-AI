@@ -1,7 +1,6 @@
 """Pipeline: puntuar -> filtro duro -> ¿hay descripción? -> apta. La carta y el PDF se preparan bajo demanda."""
 import datetime as dt
 import json
-import threading
 from pathlib import Path
 
 from jobbot import config
@@ -11,19 +10,21 @@ from jobbot.domain.filters import empresa_en_texto, hard_reject, nivel_info, tit
 from jobbot.domain.links import job_id
 from jobbot.domain.text import email_unico, envolver_no_confiable, huella, slug
 from jobbot.domain.disponibilidad import CERRADA, DESCONOCIDO
-from jobbot.infra import cvs, disponibilidad
+from jobbot.infra import cvs, disponibilidad, reservas
 from jobbot.infra.pdf import render_cv
 from jobbot.infra.storage import buscar, log, ya_vista
 from jobbot.infra.web import fetch_page
 from jobbot.llm.client import claude_json
-from jobbot.llm.prompts import SYSTEM_CARTA, SYSTEM_CV, SYSTEM_SCORE
+from jobbot.llm.prompts import SYSTEM_CARTA, SYSTEM_CV, system_score
 
 SIN_DESCRIPCION = "falta descripción"
 APTA = "apta"  # pasa los filtros y tiene descripción: lista para `preparar`
 
 
 def _puntuar(texto: str, max_tokens: int = 8000) -> list[dict]:
-    return claude_json(SYSTEM_SCORE, envolver_no_confiable("oferta_no_confiable", texto),
+    """Puntúa con el CV predeterminado (el que se usa al preparar), no siempre el maestro (D91)."""
+    cv = cvs.para_preparar(None)["datos"]
+    return claude_json(system_score(cv), envolver_no_confiable("oferta_no_confiable", texto),
                        max_tokens=max_tokens, model=config.ajuste("SCORE_MODEL")).get("ofertas", [])
 
 
@@ -122,9 +123,14 @@ def preparar(prefijo: str, cv_id: int | None = None, forzar: bool = False):
     oferta siga abierta, salvo con `forzar` (D71)."""
     cv_usado = cvs.para_preparar(cv_id)  # falla antes de gastar el modelo si el CV no existe o no está confirmado
     o = _preparable(prefijo)
-    avisos = [] if forzar else _comprobar_abierta(o)
-    o = {**o, "avisos": list(dict.fromkeys((o.get("avisos") or []) + avisos))}
-    _adaptar(o, o["descripcion"], o.get("puntuacion"), cv_usado)  # sin puntuación (radar sin analizar), sigue sin ella
+    reservas.reservar(o["huella"])  # que la web o el MCP no la preparen a la vez (D91)
+    try:
+        avisos = [] if forzar else _comprobar_abierta(o)
+        o = {**o, "avisos": list(dict.fromkeys((o.get("avisos") or []) + avisos))}
+        # sin puntuación (radar sin analizar), sigue sin ella
+        _adaptar(o, o["descripcion"], o.get("puntuacion"), cv_usado)
+    finally:
+        reservas.liberar(o["huella"])
 
 
 def preparar_cv(prefijo: str, cv_id: int | None = None, informar=None, avisos: list[str] | None = None) -> dict:
@@ -157,21 +163,9 @@ def preparar_carta(prefijo: str, informar=None) -> dict:
     return buscar(o["huella"])
 
 
-# ofertas con una preparación en curso en este proceso (CV y luego carta): dos a la vez mezclarían el CV de una con
-# la carta de otra
-_preparando: set[str] = set()
-_cerrojo_preparando = threading.Lock()
-
-
 def preparando(huella_oferta: str) -> bool:
-    return huella_oferta in _preparando
-
-
-def _reservar(huella_oferta: str):
-    with _cerrojo_preparando:
-        if huella_oferta in _preparando:
-            raise ValueError("Esta oferta ya se está preparando: espera a que termine.")
-        _preparando.add(huella_oferta)
+    """Si algún proceso (esta web, la CLI o el MCP) la está preparando: la reserva va en la base (D91)."""
+    return reservas.reservada(huella_oferta)
 
 
 def preparar_en_segundo_plano(prefijo: str, cv_id: int | None = None, informar=None, forzar: bool = False) -> dict:
@@ -181,24 +175,24 @@ def preparar_en_segundo_plano(prefijo: str, cv_id: int | None = None, informar=N
     from jobbot.services import tareas  # aquí: tareas no es parte del pipeline de la CLI
 
     h = buscar(prefijo)["huella"]
-    _reservar(h)
+    reservas.reservar(h)
 
     def carta(huella_oferta, informar):
         try:
             return preparar_carta(huella_oferta, informar)
         finally:
-            _preparando.discard(huella_oferta)
+            reservas.liberar(huella_oferta)
 
     try:
         try:
             avisos = [] if forzar else _comprobar_abierta(buscar(h), informar)
         except OfertaCerrada as ex:
-            _preparando.discard(h)
+            reservas.liberar(h)
             return {"tarea_carta": None, "aviso": None, "cerrada": str(ex)}
         preparar_cv(h, cv_id, informar, avisos)
         return {"tarea_carta": tareas.lanzar("carta", carta, h), "aviso": None, "cerrada": None}
     except BaseException:
-        _preparando.discard(h)
+        reservas.liberar(h)
         raise
 
 
@@ -306,6 +300,12 @@ def adaptar_cv(cv: dict, idioma_cv: str, empresa: str | None, puesto: str | None
     Lo que destaca el modelo pasa por los filtros anti-invención del CV (valid_skills, compose_perfil...)."""
     t = claude_json(SYSTEM_CV, _mensaje(cv, idioma_cv, empresa, puesto, desc), max_tokens=600,
                     model=config.ajuste("SCORE_MODEL"))
+    return aplicar_adaptacion(cv, t, carpeta)
+
+
+def aplicar_adaptacion(cv: dict, t: dict, carpeta: Path) -> dict:
+    """Lo que propone quien adapta (el modelo o el agente, D91) pasa por los filtros anti-invención y se hace el PDF.
+    `t`: perfil_cierre, competencias_destacadas, competencias_adyacentes_destacadas, huecos, avisos."""
     carpeta.mkdir(parents=True, exist_ok=True)
     pdf = carpeta / f"CV_{slug(cv.get('datos', {}).get('nombre'))}.pdf"
     skills = valid_skills(t.get("competencias_destacadas", []), cv)
@@ -321,9 +321,14 @@ def escribir_carta(cv: dict, idioma_cv: str, empresa: str | None, puesto: str | 
                    carpeta: Path) -> dict:
     """La carta, en `carpeta`/carta.txt, con el modelo de redacción (CLAUDE_MODEL)."""
     t = claude_json(SYSTEM_CARTA, _mensaje(cv, idioma_cv, empresa, puesto, desc), max_tokens=1000)
-    carpeta.mkdir(parents=True, exist_ok=True)
-    (carpeta / "carta.txt").write_text(t["carta"], encoding="utf-8")
+    guardar_carta_en(carpeta, t["carta"])
     return {"carta": t["carta"], "idioma": t.get("idioma", "es"), "avisos": t.get("avisos", [])}
+
+
+def guardar_carta_en(carpeta: Path, carta: str):
+    """La carta junto a su CV (`carpeta`/carta.txt): lo que ves en «Para enviar» es lo que se envía."""
+    carpeta.mkdir(parents=True, exist_ok=True)
+    (carpeta / "carta.txt").write_text(carta, encoding="utf-8")
 
 
 def generar(cv: dict, idioma_cv: str, empresa: str | None, puesto: str | None, desc: str, carpeta: Path) -> dict:

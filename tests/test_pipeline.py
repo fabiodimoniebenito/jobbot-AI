@@ -3,6 +3,7 @@ import pytest
 
 from jobbot.domain.links import extract_job_cards
 from jobbot.infra import db, storage
+from jobbot.llm.prompts import es_puntuar
 from jobbot.services import pipeline
 
 LI = "https://www.linkedin.com/jobs/view/{}/"
@@ -29,7 +30,7 @@ def modelo(monkeypatch, tmp_path):
         textos: list[str] = []
 
     def fake(system, user, **kw):
-        if system is pipeline.SYSTEM_SCORE:
+        if es_puntuar(system):
             Modelo.puntuar += 1
             Modelo.textos.append(user)
             return {"ofertas": [dict(o) for o in Modelo.ofertas]}

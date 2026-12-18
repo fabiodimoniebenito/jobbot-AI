@@ -1,0 +1,47 @@
+# Paquete instalable (M0, D91). Las dependencias directas viven aquí: requirements.txt se genera desde este archivo
+# con versiones fijas y hashes (D85), no se edita a mano:
+#   py -m uv pip compile pyproject.toml --extra web --universal --python-version 3.13 --generate-hashes -o requirements.txt
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jobbot"
+version = "0.1.0"
+description = "Radar de ofertas de empleo y CV y carta adaptados que no mienten, para revisar y enviar tú."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.13"
+# rangos: la versión probada hoy y hasta la siguiente mayor (en 0.x, hasta 1.0)
+dependencies = [
+    "anthropic>=2.21.0,<3",
+    "cryptography>=51.0.1,<52",
+    "jinja2>=3.1.6,<4",
+    "playwright>=1.66.0,<2",
+    "pypdf>=7.4.0,<8",
+    "pillow>=13.0.0,<14",  # pypdfium2 la usa para el OCR de un CV escaneado (to_pil, D49)
+    "pypdfium2>=5.15.2,<6",
+    "python-dotenv>=1.2.4,<2",
+    "requests>=2.34.2,<3",
+]
+
+[project.optional-dependencies]
+# la interfaz web y su API (`jobbot web`)
+web = [
+    "fastapi>=0.168.1,<1",
+    "uvicorn>=0.57.0,<1",
+]
+
+[project.scripts]
+jobbot = "jobbot.cli:main"
+
+[project.urls]
+Repository = "https://github.com/fabiodimoniebenito/jobbot-AI"
+
+[tool.setuptools.packages.find]
+include = ["jobbot*"]
+
+[tool.setuptools.package-data]
+# la plantilla del PDF, los datos inventados de la demo y la interfaz compilada (si se ha hecho `npm run build`)
+jobbot = ["plantilla/*", "datos_demo/*.json", "web/static/**/*"]

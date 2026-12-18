@@ -414,7 +414,7 @@ class ResultadoGmail(BaseModel):
 
 
 class Paso(BaseModel):
-    id: Literal["modelo", "cv", "fuente", "busqueda", "ofertas"]
+    id: Literal["modelo", "cv", "navegador", "fuente", "busqueda", "ofertas"]
     variante: str  # cuál de los textos del paso toca (la interfaz lo escribe en su idioma, D64)
     valores: dict[str, str]  # lo que va dentro del texto: url, nombre, n
     titulo: str  # en español

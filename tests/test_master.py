@@ -95,8 +95,7 @@ def test_cv_generado_coincide_con_el_pdf_maestro(tmp_path, monkeypatch):
     from pypdf import PdfReader
 
     real = json.loads(REAL_CV.read_text(encoding="utf-8"))
-    monkeypatch.setattr(pdf, "CV", real)
     out = tmp_path / "cv.pdf"
-    pdf.render_cv(out, real["perfil_base"], [], [])
+    pdf.render_cv(out, real["perfil_base"], [], [], real)
     norm = lambda p: re.sub(r"[\s•]+", "", unicodedata.normalize("NFKC", " ".join(pg.extract_text() for pg in PdfReader(str(p)).pages)))
     assert norm(out) == norm(MASTER_CV)

@@ -58,7 +58,7 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
 ```
 
 ## Instalación (Windows)
-1. Python 3.10 o superior. En Windows se usa el lanzador `py` (o `python` si está en el PATH).
+1. Python 3.13 o superior. En Windows se usa el lanzador `py` (o `python` si está en el PATH).
 2. `py -m pip install -r requirements.txt`
 3. Copia `.env.example` a `.env` y rellénalo (o, con la web, ponlo en **Herramientas > Ajustes**, que manda sobre
    `.env` y guarda las claves cifradas):
@@ -73,6 +73,13 @@ Gmail (etiqueta "ofertas")        scan / add (URL, .txt o texto)
 
 6. **Web (opcional):** instala Node.js 20 o superior y compila la interfaz una vez (y tras cada cambio en `frontend/`):
    `cd frontend`, `npm install` y `npm run build`. Deja el resultado en `jobbot/web/static/`, que sirve `py jobbot.py web`.
+
+### Como paquete (sin el repositorio, D91)
+`py -m pip install .` instala el comando `jobbot` (con la web: `py -m pip install ".[web]"`, tras compilar la
+interfaz). Después, `jobbot instalar` descarga el Chromium del PDF (unos 150 MB). Instalado, jobbot guarda sus datos en
+`%LOCALAPPDATA%\jobbot` (Windows) o `~/.local/share/jobbot`, o donde diga `JOBBOT_DATA`; el `.env` es opcional y se
+busca en esa carpeta, y no hace falta `cv_base.json`: el CV se da de alta en la web (Mis CVs) o desde tu agente. Desde
+el repositorio todo sigue como arriba (`data/`, `.env`, `cv_base.json`).
 
 ## Uso
 
@@ -182,7 +189,7 @@ Programador de tareas de Windows: tarea diaria que ejecute `py jobbot.py scan` e
 El **PDF maestro** (`cv_maestro.pdf` en la raíz, u otra ruta en `MASTER_CV`) manda. `py jobbot.py sync-cv` muestra
 qué cambiaría en `cv_base.json`; con `--aplicar` lo escribe (antes copia `cv_base.json.bak`). Los logros de
 `cv_base.json` que el PDF ya no tiene pasan a `logros_extra`: no salen en el CV, pero la carta puede usarlos.
-El PDF se genera desde `plantilla/cv.html.j2` + `plantilla/cv.css` (Jinja2 + Playwright/Chromium). Por oferta solo varía:
+El PDF se genera desde `jobbot/plantilla/cv.html.j2` + `jobbot/plantilla/cv.css` (Jinja2 + Playwright/Chromium). Por oferta solo varía:
 1. el **orden de las competencias** dentro de cada línea, y
 2. la **última frase del perfil** (`perfil_cierre`): una frase en español, sin nombrar empresa ni tecnologías ajenas al
    CV. Si no cumple, se usa la del maestro. El resto del perfil (`perfil_cuerpo`) es fijo.
