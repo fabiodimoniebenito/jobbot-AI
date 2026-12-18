@@ -28,7 +28,8 @@ from jobbot.web import esquemas as e
 @asynccontextmanager
 async def _vida(app: FastAPI):
     tareas.cerrar_interrumpidas()
-    cvs.sincronizar_maestro(CV)
+    if CV is not None:  # sin cv_base.json (instalado, D91) el CV llega por Mis CVs o el agente
+        cvs.sincronizar_maestro(CV)
     if config.MODO_DEMO:
         demo.cargar()
     yield

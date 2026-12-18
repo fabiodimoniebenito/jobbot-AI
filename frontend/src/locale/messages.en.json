@@ -298,7 +298,6 @@
     "8960341961760968165": "Anthropic key set.",
     "1742172998003614929": "The Anthropic key is missing (or choose Ollama, free and on your computer).",
     "6704227222693495556": "Have your CV",
-    "5148906389289813920": "There is no confirmed default CV: upload yours, review it and confirm it.",
     "2024590194240870016": "“{$nombre}” is the example CV: put yours in cv_base.json or upload one in My CVs.",
     "4921728781526413930": "“{$nombre}” is used when preparing.",
     "8543801705143264644": "Connect an offer source",
@@ -501,6 +500,10 @@
     "5685127142614596998": "Filter: your active searches",
     "3742524246547524230": "all their offers",
     "4489516269440174661": " Companies that have just closed a Pre-Seed or Seed round: they often hire their first people. If jobbot finds their careers page, you can watch it with its own filter (all their offers or the ones you choose) and it will go to {$START_LINK}Companies{$CLOSE_LINK}, without depending on your active searches. ",
-    "3025973054050797742": "{$empresa} is now in Watched companies with its own filter: {$filtro}. Their offers are checked with “Find new offers”."
+    "3025973054050797742": "{$empresa} is now in Watched companies with its own filter: {$filtro}. Their offers are checked with “Find new offers”.",
+    "8455908244647903172": "There is no confirmed default CV: upload yours (or give it to your agent), review it and confirm it.",
+    "7452494749280091938": "Browser for the PDF",
+    "737854615331295023": "Chromium installed: jobbot can build the CV PDF.",
+    "4810120316949799367": "Chromium is missing (about 150 MB): run «jobbot instalar» (or «py -m playwright install chromium»)."
   }
 }

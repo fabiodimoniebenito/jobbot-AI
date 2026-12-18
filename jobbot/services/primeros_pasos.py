@@ -3,7 +3,7 @@ llama al modelo ni a ninguna fuente (para eso están los botones "Probar" de Aju
 import json
 
 from jobbot import config
-from jobbot.infra import busquedas, cvs, empresas, storage
+from jobbot.infra import busquedas, cvs, empresas, pdf, storage
 from jobbot.infra.fuentes import adzuna, jooble
 
 EJEMPLO = config.BASE / "cv_base.example.json"
@@ -48,7 +48,8 @@ def comprobar() -> dict:
     de_ejemplo = defecto is not None and defecto["datos"].get("datos", {}).get("nombre") == _nombre_de_ejemplo()
     nombre = defecto["nombre"] if defecto else ""
     if defecto is None:
-        variante, detalle = "sin_cv", "No hay un CV confirmado y predeterminado: sube el tuyo, revísalo y confírmalo."
+        variante, detalle = "sin_cv", ("No hay un CV confirmado y predeterminado: sube el tuyo (o dáselo a tu agente), "
+                                     "revísalo y confírmalo.")
     elif de_ejemplo:
         variante = "ejemplo"
         detalle = f"«{nombre}» es el CV de ejemplo: pon el tuyo en cv_base.json o sube uno en Mis CVs."
@@ -56,6 +57,12 @@ def comprobar() -> dict:
         variante, detalle = "propio", f"Se usa «{nombre}» al preparar."
     pasos.append(_paso("cv", variante, "Tener tu CV", variante == "propio", detalle, "/cvs", esencial=True,
                        nombre=nombre))
+
+    chromium = pdf.chromium_disponible()  # sin él no sale el PDF del CV (D91)
+    pasos.append(_paso("navegador", "hay" if chromium else "falta", "Navegador para el PDF", chromium,
+                       "Chromium instalado: jobbot puede hacer el PDF del CV." if chromium else
+                       "Falta Chromium (unos 150 MB): ejecuta `jobbot instalar` (o `py -m playwright install chromium`).",
+                       "/guia", esencial=True))
 
     hay_fuente = adzuna.configurada() or jooble.configurada() or bool(
         config.ajuste("GMAIL_USER") and config.ajuste("GMAIL_APP_PASSWORD")) or bool(empresas.listar(solo_activas=True))

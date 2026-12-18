@@ -100,9 +100,14 @@ def test_tarea_que_falla_queda_en_error(base):
 
 
 def test_cerrar_interrumpidas(base):
-    i = tareas.crear("scan")
-    assert tareas.cerrar_interrumpidas() == 1
-    assert tareas.obtener(i)["estado"] == "error"
+    """Solo se cierran las de procesos que ya no existen (D91): las de este proceso siguen en curso."""
+    mia, vieja, muerta = tareas.crear("scan"), tareas.crear("radar"), tareas.crear("carta")
+    with db.transaccion() as con:
+        con.execute("UPDATE tareas SET instancia = NULL WHERE id = ?", (vieja,))  # de antes de la v10
+        con.execute("UPDATE tareas SET instancia = '0123456789abcdef' WHERE id = ?", (muerta,))  # sin cerrojo
+    assert tareas.cerrar_interrumpidas() == 2
+    assert tareas.obtener(mia)["estado"] == "en_curso"
+    assert tareas.obtener(vieja)["estado"] == tareas.obtener(muerta)["estado"] == "error"
 
 
 # --- acciones sobre borradores -----------------------------------------------------------------------------------

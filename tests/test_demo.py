@@ -9,7 +9,8 @@ from jobbot import config
 from jobbot.domain.cv import CV, main_skills
 from jobbot.infra import disponibilidad, rondas, storage, web as infra_web
 from jobbot.llm import demo as modelo_demo
-from jobbot.llm.prompts import SYSTEM_CARTA, SYSTEM_CV, SYSTEM_IMPORT, SYSTEM_SCORE
+from jobbot.domain.cv import CV
+from jobbot.llm.prompts import SYSTEM_CARTA, SYSTEM_CV, SYSTEM_IMPORT, system_score
 from jobbot.services import demo, pipeline
 from jobbot.web import app as web
 
@@ -59,7 +60,7 @@ def test_huecos_y_carta_en_ingles():
     assert "Kubernetes" in cv["huecos"] and "Java" not in cv["huecos"]
     assert cv["competencias_destacadas"][0] == "Java"
     assert json.loads(modelo_demo.responder(SYSTEM_CARTA, mensaje))["idioma"] == "en"
-    nota = json.loads(modelo_demo.responder(SYSTEM_SCORE, oferta))["ofertas"][0]
+    nota = json.loads(modelo_demo.responder(system_score(CV), oferta))["ofertas"][0]
     assert nota["empresa"] == "Harbour Fintech" and 0 <= nota["puntuacion"] <= 100
     with pytest.raises(ValueError):
         modelo_demo.responder(SYSTEM_IMPORT, "un CV")

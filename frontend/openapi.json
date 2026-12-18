@@ -4601,6 +4601,7 @@
             "enum": [
               "modelo",
               "cv",
+              "navegador",
               "fuente",
               "busqueda",
               "ofertas"

@@ -178,6 +178,17 @@ MIGRACIONES = [
     ALTER TABLE busquedas ADD COLUMN empresa_id INTEGER REFERENCES empresas(id);
     CREATE INDEX IF NOT EXISTS busquedas_empresa ON busquedas(empresa_id);
     """,
+    # 10: varios procesos sobre la misma base (D91): la web, la CLI y el MCP. Cada tarea guarda la instancia que la
+    # lanzó (al arrancar, un proceso solo cierra las de instancias muertas) y una oferta en preparación se reserva
+    # aquí y no en la memoria de un proceso
+    """
+    ALTER TABLE tareas ADD COLUMN instancia TEXT;
+    CREATE TABLE IF NOT EXISTS reservas (
+        huella     TEXT PRIMARY KEY,                       -- la oferta que se está preparando
+        instancia  TEXT NOT NULL,                          -- el proceso que la prepara
+        desde      TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    );
+    """,
 ]
 VERSION = len(MIGRACIONES)
 

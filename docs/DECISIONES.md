@@ -1164,3 +1164,56 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   público el código de `jobbot`, así que va después de decidir el repo público y S8; la primera vez hay que instalar
   Chromium para el PDF; los datos por defecto cambian de sitio para quien instala el paquete (la CLI y la web desde
   el repo siguen usando `data/`).
+
+### D91. M0 del MCP: jobbot instalable, varios procesos sobre la misma base y la fachada del agente (dic-2026)
+- **Decisión:** la fase M0 de D90 (plan en `docs/planes/PLAN-M0.md`). **Forma:**
+  - **Paquete:** `pyproject.toml` (setuptools, nombre `jobbot` en PyPI, MIT, Python ≥ 3.13, comando `jobbot`). El
+    núcleo no trae FastAPI ni uvicorn: van en el extra `[web]` (`jobbot web` sin él dice cómo instalarlo). Las
+    dependencias directas pasan a `pyproject.toml` (cambia D85: `requirements.in` desaparece y `requirements.txt` se
+    genera desde `pyproject.toml --extra web`, con hashes). Fuera `reportlab`, que ningún módulo importaba; `pillow`,
+    que llegaba con él, pasa a directa porque el OCR de un CV escaneado la usa (`to_pil`, D49). La plantilla
+    del PDF pasa a `jobbot/plantilla/` para que vaya dentro del paquete.
+  - **Rutas:** `config.EN_REPO` (existe `jobbot.py` junto al paquete). En el repo todo sigue igual (`data/`, `.env`,
+    `cv_base.json`). Instalado: `config.carpeta_datos` da `JOBBOT_DATA`, o `%LOCALAPPDATA%\jobbot` en Windows, o
+    `$XDG_DATA_HOME/jobbot` / `~/.local/share/jobbot`; el `.env` es opcional y se busca ahí. Sin `platformdirs`.
+  - **CV opcional:** `domain.cv.CV` es `None` si no hay `cv_base.json`; quien necesite un CV y no lo reciba da un
+    `ValueError` que explica cómo darlo de alta. Puntuar usa el CV **predeterminado** (`system_score(cv)`, construido
+    al usarlo), no siempre el maestro; igual el radar y el contacto de Gmail. `render_cv` exige el CV. El perfil del
+    candidato en ese prompt (ubicación, idiomas, formación, experiencia) sale del CV con `cv.perfil_para_puntuar`: antes
+    iba escrito a mano el del autor (puntuaba mal a cualquier otro y eran datos personales en un repo público). Lo de
+    ubicación pasa a una regla general (remoto y otros países valen: el usuario elige dónde busca) y la carta escribe
+    en inglés al nivel que diga el CV, no a un B2 fijo.
+  - **Varios procesos (web, CLI, MCP):** cada proceso tiene una instancia (`infra/instancia.py`): un id aleatorio y un
+    cerrojo de archivo en `procesos/<id>.lock` que tiene mientras vive. Migración **v10**: `tareas.instancia` y tabla
+    `reservas`. `cerrar_interrumpidas` solo cierra las tareas de procesos muertos (o sin instancia, de antes de v10).
+    La reserva de una oferta en preparación pasa de un conjunto en memoria a `reservas` (`infra/reservas.py`): la de
+    un proceso muerto se puede tomar. El cerrojo común (`bloquear`, `soltar`) pasa de `llm/cola.py` a `infra/cerrojo.py`.
+    El tope de 2 PDF a la vez sigue siendo por proceso (protege la memoria de cada uno).
+  - **Fachada del agente:** `services/agente.py` es lo único que usará `jobbot-mcp`. Valida la entrada (el MCP no
+    tiene los esquemas de la API), delega en los servicios y devuelve `TypedDict`. `contexto_adaptacion` da el CV sin
+    contacto, la oferta envuelta y las reglas; `guardar_adaptacion` pasa la propuesta por `aplicar_adaptacion` (el
+    mismo código que usa el modelo propio: `valid_skills`, `valid_adjacent`, `compose_perfil`), hace el PDF, guarda la
+    carta y deja la oferta `pendiente` con el aviso «redactado por tu agente»; devuelve lo que descartó. El CV del
+    agente entra con `importar_cv`, sin confirmar, comparado con `cv_import.normalizar` contra el texto que **leyó
+    jobbot** del archivo (`texto_de_archivo` devuelve una `lectura` de un solo uso que vale una hora), nunca contra uno
+    que mande el agente; se confirma con la huella del contenido que vio el usuario (`cvs.huella_datos`): si cambió,
+    no se confirma. `texto_de_archivo` solo abre rutas completas de este equipo (nada de rutas de red: en Windows,
+    mirarlas manda tu usuario a ese servidor). `vigilar_empresa` solo acepta URLs de las plataformas conocidas
+    (`ats.detectar`, sin red): descargar la URL del agente le daba un canal para sacar datos. Como mucho 3 tareas del
+    agente a la vez (`MAX_TAREAS_AGENTE`) y 60 000 caracteres de CV. Todo esto salió de la revisión de seguridad,
+    que reprodujo los ataques; cada uno tiene su prueba. Ninguna función envía, marca como
+    enviada, borra, toca Gmail, Ajustes ni el maestro. `VERSION_CONTRATO` y `tests/test_contrato_agente.py` (firmas,
+    claves de los resultados y nombres prohibidos) avisan de cualquier cambio.
+  - **Chromium:** `pdf.chromium_disponible()` mira la carpeta de navegadores de Playwright sin abrirlo; `render_cv` y
+    la fachada fallan antes de nada con «ejecuta `jobbot instalar`», un comando nuevo que avisa del tamaño (~150 MB) y
+    lanza `playwright install chromium`. Primeros pasos tiene el paso esencial «Navegador para el PDF».
+- **Por qué:** sin esto el MCP no se puede instalar (el paquete dependía de archivos de la raíz del repo y de
+  `cv_base.json`) ni convivir con la web: al arrancar, cada proceso daba por muertas las tareas de los demás y dos
+  procesos podían preparar la misma oferta a la vez. Una sola puerta para el MCP, versionada y con test, deja cambiar
+  el resto de jobbot sin romperlo y concentra en un sitio lo que el agente puede y no puede hacer.
+- **Descartado:** `platformdirs` (una dependencia para tres rutas); PID en vez de cerrojo (el sistema reutiliza PIDs);
+  reservas con caducidad por tiempo (una preparación lenta con Ollama la perdería); importar los esquemas Pydantic de
+  la web en la fachada (el núcleo no lleva Pydantic); que el MCP use los servicios directamente (cualquier cambio
+  interno lo rompería); dejar `requirements.in` junto a `pyproject.toml` (dos listas que se separan).
+- **Cuesta:** un paso de esquema (v10, con copia previa); un archivo por proceso en `procesos/`; las firmas de la
+  fachada no se pueden cambiar sin tocar el test del contrato; quien instale el paquete tiene que descargar Chromium.
