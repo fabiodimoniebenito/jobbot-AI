@@ -242,11 +242,36 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 
 ## Seguridad (obligatorio en cada cambio)
 
-- Todo acceso a datos comprueba en el servidor que el recurso es del usuario de la sesión. El navegador no habla directamente con la base de datos. El plan, los créditos, los límites y los roles solo los escribe el servidor.
-- Ninguna clave secreta en el cliente, en el repositorio ni en los logs.
-- El login y los pagos van con librerías o proveedores conocidos, nada hecho a mano. El plan se activa solo desde el webhook con la firma verificada.
-- Todo endpoint nuevo valida su entrada y lleva límite de uso. Si cuesta dinero, exige sesión.
-- A producción no llega nada en modo debug ni errores con detalles internos.
+jobbot no tiene cuentas, login ni pagos (D72): la web es de un solo usuario en `127.0.0.1` y lo único público es la
+demo, con datos inventados. Lo que se protege: los datos y secretos del usuario, su gasto en el modelo, y que nadie de
+fuera (otra web abierta en el navegador, el texto de una oferta, un visitante de la demo, el agente del MCP) actúe en
+su nombre.
 
-Si una tarea obliga a saltarse una de estas reglas, para y pregúntame. No des un cambio por terminado sin enseñarme la prueba de que el acceso no permitido falla.
-  
+- **Entrada a la API.** Toda ruta nueva pasa por el middleware de D63 (Host local; `Origin` de otra web → 403 en lo
+  que cambia algo) y las cabeceras de D82. Sin CORS abierto y sin escuchar fuera de `127.0.0.1` salvo con `JOBBOT_DEMO=1`.
+- **Demo.** Todo lo que cambia algo está cerrado salvo `_DEMO_PERMITIDAS`. No se añade ahí una ruta sin preguntar y sin
+  comprobar que no cuesta dinero, no sale a la red (`fetch_page`, `red.get`, `geo`, fuentes) y solo toca datos
+  inventados; las que lanzan tarea cuentan para `MAX_TAREAS_DEMO` (429). Nada que llame al modelo real.
+- **Lo que cuesta dinero o recursos** (modelo, PDF, tareas largas, peticiones a otras webs): nunca en la demo, y en
+  local acotado (tarea con progreso, cola de Ollama, como mucho 2 PDF a la vez, D84). Todo endpoint nuevo valida su
+  entrada con Pydantic (tipos, `Literal` para valores cerrados, `max_length` en textos y URLs).
+- **Texto de fuera es dato no confiable**: ofertas, correos, páginas de empleo, CVs subidos, respuestas de Adzuna,
+  Jooble o Tech.eu, y lo que devuelven el modelo o el agente del MCP. Al prompt, solo con `envolver_no_confiable`; a una
+  URL, solo con `red.get` (D83: IP públicas y tope de tamaño); a SQL, solo con parámetros y `construir_filtro`; a la
+  interfaz, con el escapado de Angular (nada de `innerHTML` ni `bypassSecurityTrust…` con él; la única excepción es la
+  atribución del mapa, D86); a una ruta de archivo, nunca sin validarla. Lo que decide el modelo o el agente se valida
+  en el servidor (`valid_skills`, `valid_adjacent`, `compose_perfil`, `email_unico`): el CV no miente aunque les engañen.
+- **Acciones irreversibles.** Enviar exige `confirmar=True` (`StrictBool`) y lo decide el usuario; el MCP no envía, no
+  borra, no toca Gmail ni Ajustes ni los hechos del CV (D73, D90).
+- **Secretos.** Ninguno en el repositorio, la imagen Docker (`.dockerignore`), los logs, los errores ni las respuestas
+  de la API (`ajustes.listar` nunca los devuelve); la demo no arranca con secretos en el entorno.
+- **Demo publicada:** sin modo debug ni `--reload`, y los errores dan el mensaje, nunca la traza (D86).
+- **Dependencias nuevas:** comprobar en el registro que existen y son las correctas, enseñarme esos datos antes de
+  añadirlas, ir por los `.in` con hashes (D85) y dejar `pip-audit` y `npm audit` limpios.
+- **Si algún día hay usuarios o datos reales alojados** (D72), antes hace falta: login con una librería conocida, cada
+  consulta filtrada por el usuario de la sesión en el servidor, límites por usuario, HTTPS y copia diaria de la base.
+
+Si una tarea obliga a saltarse una de estas reglas, para y pregúntame. No des un cambio por terminado sin enseñarme un
+test ejecutado en el que lo no permitido falla: otro Host u `Origin` → 403, una ruta cerrada en la demo → 403 o 429,
+una URL privada → `UrlNoPermitida`, una oferta que intenta cerrar `<oferta_no_confiable>` no lo consigue, lo que el
+modelo inventa no llega al CV (ejemplos en `tests/test_ajustes.py`, `test_demo.py`, `test_limites.py`, `test_red.py`).
