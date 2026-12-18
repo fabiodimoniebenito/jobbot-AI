@@ -240,5 +240,13 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
 - No tocar archivos sql sin consentimiento y preguntar siempre antes de tocar nada que pueda poner en riesgo los datos.
 - No poner en los commits Co-Authored-By: <Modelo>
 
+## Seguridad (obligatorio en cada cambio)
 
+- Todo acceso a datos comprueba en el servidor que el recurso es del usuario de la sesión. El navegador no habla directamente con la base de datos. El plan, los créditos, los límites y los roles solo los escribe el servidor.
+- Ninguna clave secreta en el cliente, en el repositorio ni en los logs.
+- El login y los pagos van con librerías o proveedores conocidos, nada hecho a mano. El plan se activa solo desde el webhook con la firma verificada.
+- Todo endpoint nuevo valida su entrada y lleva límite de uso. Si cuesta dinero, exige sesión.
+- A producción no llega nada en modo debug ni errores con detalles internos.
+
+Si una tarea obliga a saltarse una de estas reglas, para y pregúntame. No des un cambio por terminado sin enseñarme la prueba de que el acceso no permitido falla.
   
