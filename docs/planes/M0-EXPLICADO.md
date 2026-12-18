@@ -302,9 +302,11 @@ Pruebas nuevas que conviene conocer, porque son las que demuestran que **lo no p
 1. **Hecho:** `requirements.txt` se regenera desde `pyproject.toml` y `requirements.in` ya no existe. Solo sale
    `reportlab`. `pillow`, que llegaba con él, pasa a dependencia directa: el OCR de un CV escaneado la usa
    (`cv_archivo.py`, `to_pil`), así que quitarla habría roto esa función.
-2. **`docker build`** de la demo con la plantilla dentro del paquete: Docker Desktop no estaba en marcha.
-3. **Revisiones** `revision-seguridad` y `revision-coderabbit` antes del commit, como dice el flujo de `CLAUDE.md`.
-4. **Commit**, cuando tú lo digas. Todo está en la rama `feat/m0-paquete-mcp`, sin commit.
+2. **Hecho:** `docker build` y la demo en Docker. Prepara una oferta y sirve su PDF (así se comprueba la plantilla
+   dentro del paquete), Primeros pasos ve Chromium y Ajustes sigue cerrado (403).
+3. **Hecho:** `revision-seguridad` (sus hallazgos, en 2.7). `revision-coderabbit` no se pasó: la CLI no está en este
+   equipo y decidiste seguir sin ella.
+4. **Hecho:** commit `8dc24ba` en la rama `feat/m0-paquete-mcp`, sin fusionar con `main` ni subir.
 
 ---
 
