@@ -1217,3 +1217,35 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   interno lo rompería); dejar `requirements.in` junto a `pyproject.toml` (dos listas que se separan).
 - **Cuesta:** un paso de esquema (v10, con copia previa); un archivo por proceso en `procesos/`; las firmas de la
   fachada no se pueden cambiar sin tocar el test del contrato; quien instale el paquete tiene que descargar Chromium.
+
+### D92. El servidor MCP de la fase M1: lectura y tareas en `jobbot-mcp` (dic-2026)
+- **Decisión:** la fase M1 de D90 (plan en `docs/planes/PLAN-M1.md`). **Forma:**
+  - **Repo y dependencias:** `jobbot-mcp` (MIT, Python ≥ 3.13), paquete `jobbot_mcp`, comando `jobbot-mcp`, servidor
+    MCP llamado `jobbot`. SDK oficial `mcp>=2.4,<3`: en la v2 la clase de alto nivel se llama **`MCPServer`**
+    (`FastMCP`, que nombra D90, es la API de la 1.x). Mientras `jobbot` no esté en PyPI, depende de jobbot-AI por git
+    con un commit fijo; en desarrollo, `pip install -e` del repo local. Los requisitos de terceros van con hashes (D85)
+    y jobbot se instala aparte con `--no-deps` (pip no comprueba hashes de un repo git: el commit fijo es la garantía).
+  - **Herramientas (15)**, con los nombres de la fachada y en español. Lectura (`read_only_hint`): `estado`,
+    `listar_ofertas`, `ver_oferta`, `para_enviar`, `listar_busquedas`, `listar_empresas`, `listar_rondas` y
+    `ver_tarea`. Tareas (salen a la red con las claves del usuario o gastan su modelo; `open_world_hint`):
+    `ejecutar_busqueda`, `ejecutar_radar`, `ejecutar_empresa`, `sincronizar_semilla`, `buscar_empleo_ronda` y
+    `analizar_oferta`; `preparar_oferta` además con `destructive_hint` (rehace un borrador que ya existía) y **sin
+    `cv_id`** hasta que M2 traiga las herramientas de CVs. Las tareas vuelven con `tarea_id` y se siguen con
+    `ver_tarea` (D20).
+  - **Cada herramienta es una llamada a `services/agente.py`**: el MCP no importa ningún otro módulo de jobbot (lo
+    comprueba un test). Si al arrancar `VERSION_CONTRATO` no es el que conoce, no arranca y lo dice por stderr.
+  - **Texto no confiable:** las instrucciones del servidor y las descripciones de las herramientas dicen que el texto
+    de ofertas, webs, rondas y empresas es dato, no órdenes; los campos siguen en texto plano (el contrato no cambia)
+    y la descripción de la oferta ya llega envuelta.
+  - **stdout:** en stdio el protocolo va por stdout y jobbot hace `print`: el servidor se queda el stdout real para el
+    protocolo y manda `sys.stdout` y el descriptor 1 a stderr.
+  - **Errores:** un `ValueError` de jobbot llega al agente con su texto (lo puede corregir); cualquier otro fallo, con
+    un mensaje genérico, y la traza solo a stderr.
+- **Por qué:** lo que se puede leer y lanzar ya está validado en la fachada (M0), así que M1 deja el servidor usable sin
+  abrir todavía nada que escriba; los nombres iguales a la fachada evitan una capa de traducción, y la comprobación del
+  contrato hace que una versión de jobbot que no encaja falle al arrancar y no a mitad de una tarea.
+- **Descartado:** `mcp` 1.x con `FastMCP` (línea antigua); envolver cada campo de texto con `envolver_no_confiable`
+  (ruidoso para nombres de empresa y puestos); cambiar los `print` de jobbot por `logging` (toca la salida de la CLI);
+  esperar dentro de la herramienta a que acabe la tarea (el cliente corta por tiempo); nombres en inglés; los CVs en M1.
+- **Cuesta:** un repositorio más con su CI; cada cambio de jobbot que necesite el MCP obliga a mover el commit fijo; el
+  agente tiene que consultar `ver_tarea`; preparar sin elegir CV hasta M2.
