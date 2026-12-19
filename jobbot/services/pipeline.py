@@ -1,6 +1,7 @@
 """Pipeline: puntuar -> filtro duro -> ¿hay descripción? -> apta. La carta y el PDF se preparan bajo demanda."""
 import datetime as dt
 import json
+from contextlib import ExitStack
 from pathlib import Path
 
 from jobbot import config
@@ -10,7 +11,7 @@ from jobbot.domain.filters import empresa_en_texto, hard_reject, nivel_info, tit
 from jobbot.domain.links import job_id
 from jobbot.domain.text import email_unico, envolver_no_confiable, huella, slug
 from jobbot.domain.disponibilidad import CERRADA, DESCONOCIDO
-from jobbot.infra import cvs, disponibilidad, reservas
+from jobbot.infra import cvs, db, disponibilidad, reservas
 from jobbot.infra.pdf import render_cv
 from jobbot.infra.storage import buscar, log, ya_vista
 from jobbot.infra.web import fetch_page
@@ -122,22 +123,26 @@ def preparar(prefijo: str, cv_id: int | None = None, forzar: bool = False):
     `cv_id`: el CV con el que preparar (solo confirmados, D29); sin él, el predeterminado. Antes comprueba que la
     oferta siga abierta, salvo con `forzar` (D71)."""
     cv_usado = cvs.para_preparar(cv_id)  # falla antes de gastar el modelo si el CV no existe o no está confirmado
-    o = _preparable(prefijo)
-    reservas.reservar(o["huella"])  # que la web o el MCP no la preparen a la vez (D91)
-    try:
+    h = buscar(prefijo)["huella"]
+    with reservas.tomar(h):
+        o = _preparable(h)
         avisos = [] if forzar else _comprobar_abierta(o)
         o = {**o, "avisos": list(dict.fromkeys((o.get("avisos") or []) + avisos))}
         # sin puntuación (radar sin analizar), sigue sin ella
         _adaptar(o, o["descripcion"], o.get("puntuacion"), cv_usado)
-    finally:
-        reservas.liberar(o["huella"])
 
 
 def preparar_cv(prefijo: str, cv_id: int | None = None, informar=None, avisos: list[str] | None = None) -> dict:
     """Solo el CV (D68): lo deja listo en su carpeta (un borrador `pendiente` vuelve a `apta`); la carta la añade
     `preparar_carta`. `avisos`: los que añadir a la oferta (p. ej. que no se pudo comprobar si sigue abierta)."""
+    h = buscar(prefijo)["huella"]
+    with reservas.tomar(h):
+        return _preparar_cv(h, cv_id, informar, avisos)
+
+
+def _preparar_cv(h: str, cv_id: int | None, informar, avisos: list[str] | None) -> dict:
     cv_usado = cvs.para_preparar(cv_id)
-    o = _preparable(prefijo)
+    o = _preparable(h)
     if informar:
         informar("Adaptando el CV…")
     r = adaptar_cv(cv_usado["datos"], cv_usado["idioma"], o.get("empresa"), o.get("puesto"), o["descripcion"],
@@ -151,7 +156,13 @@ def preparar_cv(prefijo: str, cv_id: int | None = None, informar=None, avisos: l
 
 def preparar_carta(prefijo: str, informar=None) -> dict:
     """La carta de una oferta cuyo CV ya está adaptado (`preparar_cv`): con ella queda como borrador (`pendiente`)."""
-    o = _preparable(prefijo)
+    h = buscar(prefijo)["huella"]
+    with reservas.tomar(h):
+        return _preparar_carta(h, informar)
+
+
+def _preparar_carta(h: str, informar) -> dict:
+    o = _preparable(h)
     if not o.get("pdf"):
         raise ValueError(f'"{o["puesto"]} @ {o["empresa"]}" aún no tiene el CV adaptado: prepáralo primero.')
     cv_usado = cvs.para_preparar(o.get("cv_id"))
@@ -175,25 +186,26 @@ def preparar_en_segundo_plano(prefijo: str, cv_id: int | None = None, informar=N
     from jobbot.services import tareas  # aquí: tareas no es parte del pipeline de la CLI
 
     h = buscar(prefijo)["huella"]
-    reservas.reservar(h)
-
-    def carta(huella_oferta, informar):
+    with ExitStack() as reserva:
+        reserva.enter_context(reservas.tomar(h))
+        o = _preparable(h)
         try:
-            return preparar_carta(huella_oferta, informar)
-        finally:
-            reservas.liberar(huella_oferta)
-
-    try:
-        try:
-            avisos = [] if forzar else _comprobar_abierta(buscar(h), informar)
+            avisos = [] if forzar else _comprobar_abierta(o, informar)
         except OfertaCerrada as ex:
-            reservas.liberar(h)
             return {"tarea_carta": None, "aviso": None, "cerrada": str(ex)}
-        preparar_cv(h, cv_id, informar, avisos)
-        return {"tarea_carta": tareas.lanzar("carta", carta, h), "aviso": None, "cerrada": None}
-    except BaseException:
-        reservas.liberar(h)
-        raise
+        _preparar_cv(h, cv_id, informar, avisos)
+        reserva_carta = reserva.pop_all()
+
+        def carta(informar):
+            with reserva_carta:
+                return _preparar_carta(h, informar)
+
+        try:
+            tarea_carta = tareas.lanzar("carta", carta)
+        except BaseException:
+            reserva_carta.close()
+            raise
+        return {"tarea_carta": tarea_carta, "aviso": None, "cerrada": None}
 
 
 # lo que se sabe de la oferta por su fuente y el modelo no debe cambiar al analizarla
@@ -282,7 +294,15 @@ def procesar_oferta(o: dict, origen: str, descripcion: str | None = None, buscar
         print(f"  * {o.get('puesto')} @ {o.get('empresa')}: {score} -> py jobbot.py preparar "
               f"{(o.get('huella') or huella(o))[:8]}" + (f"  (aviso: {aviso})" if aviso else ""))
         return aviso
-    _adaptar(o, desc, score, cvs.para_preparar(None))
+    h = o.get("huella") or huella(o)
+    with reservas.tomar(h):
+        try:
+            previa = buscar(h)
+        except db.NoEncontrado:  # add todavía puede no haber guardado la oferta
+            previa = None
+        if previa and previa["estado"].startswith("enviada"):
+            raise ValueError(f'"{previa["puesto"]} @ {previa["empresa"]}" ya está {previa["estado"]}.')
+        _adaptar(o, desc, score, cvs.para_preparar(None))
     return None
 
 
@@ -339,7 +359,8 @@ def generar(cv: dict, idioma_cv: str, empresa: str | None, puesto: str | None, d
 
 
 def _carpeta(o: dict) -> Path:
-    return OUT_DIR / f"{dt.date.today():%Y%m%d}_{slug(o.get('empresa'))}_{slug(o.get('puesto'))}"
+    h = slug(o.get("huella") or huella(o))
+    return OUT_DIR / f"{dt.date.today():%Y%m%d}_{slug(o.get('empresa'))}_{slug(o.get('puesto'))}_{h}"
 
 
 def _adaptar(o: dict, desc: str, score: int | None, cv_usado: dict):

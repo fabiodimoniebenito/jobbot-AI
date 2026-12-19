@@ -49,3 +49,30 @@ def test_procesa_sin_conexion_y_marca_solo_los_buenos():
     gmail.scan_gmail(procesar)
     assert vistos == ["https://www.linkedin.com/jobs/view/111/"] * 2
     assert FakeIMAP.conexiones[1].marcados == [b"1"]  # el que falló queda sin leer
+
+
+def test_borrador_sin_cv_id_usa_el_maestro_y_no_el_predeterminado(monkeypatch, tmp_path):
+    from unittest.mock import MagicMock
+
+    from jobbot.infra import cvs
+
+    cvs.sincronizar_maestro({"datos": {"nombre": "Maestro", "email": "maestro@example.test"}})
+    otro = cvs.crear("Otro CV", {"datos": {"nombre": "Otro", "email": "otro@example.test"}})
+    cvs.confirmar(otro)
+    cvs.marcar_por_defecto(otro)
+    smtp = MagicMock()
+    monkeypatch.setattr(gmail.smtplib, "SMTP_SSL", smtp)
+    monkeypatch.setattr(gmail, "_credenciales", lambda: ("envio@example.test", "ficticia"))
+    pdf = tmp_path / "cv.pdf"
+    pdf.write_bytes(b"%PDF")
+    borrador = {"email_contacto": "empresa@example.test", "puesto": "Backend", "carta": "Hola", "pdf": str(pdf)}
+    gmail.send_mail(borrador)
+    entrega = smtp.return_value.__enter__.return_value.send_message
+    mensaje = entrega.call_args.args[0]
+    assert "Maestro" in mensaje["Subject"] and "maestro@example.test" in mensaje.get_body().get_content()
+
+    monkeypatch.setattr(cvs, "maestro_id", lambda: None)
+    monkeypatch.setattr(gmail, "CV", None)
+    with pytest.raises(gmail.GmailError, match="vuelve a prepararlo"):
+        gmail.send_mail(borrador)
+    assert entrega.call_count == 1

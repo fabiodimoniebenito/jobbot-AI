@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from jobbot.domain.text import email_unico
+from jobbot.infra import reservas
 from jobbot.infra.gmail import send_mail
 from jobbot.infra.storage import buscar, log, record_offer
 
@@ -61,14 +62,22 @@ def recuperar(prefijo: str) -> dict:
 
 
 def enviada_a_mano(prefijo: str) -> dict:
-    o = _abierta(prefijo)
-    log("enviada a mano", o)
-    return o
+    h = buscar(prefijo)["huella"]
+    with reservas.tomar(h):
+        o = _abierta(h)
+        log("enviada a mano", o)
+        return o
 
 
 def enviar(prefijo: str, confirmar: bool = False) -> dict:
     """Envía la candidatura por email. Exige confirmar=True en la propia llamada: no hay envío por defecto."""
-    o = _abierta(prefijo)
+    h = buscar(prefijo)["huella"]
+    with reservas.tomar(h):
+        return _enviar(h, confirmar)
+
+
+def _enviar(h: str, confirmar: bool) -> dict:
+    o = _abierta(h)
     if o["estado"] != "pendiente" or not o.get("pdf"):
         raise ValueError("Solo se pueden enviar borradores preparados (estado pendiente con CV en PDF).")
     if not o.get("email_contacto"):

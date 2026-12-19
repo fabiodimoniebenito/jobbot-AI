@@ -228,8 +228,13 @@ def _lanzar(tipo: str, funcion, *args, **kwargs) -> TareaLanzada:
     with _cerrojo_tareas:
         for tarea_id in list(_mis_tareas):
             try:
-                if infra_tareas.obtener(tarea_id)["estado"] != infra_tareas.EN_CURSO:
-                    _mis_tareas.discard(tarea_id)
+                tarea = infra_tareas.obtener(tarea_id)
+                if tarea["estado"] == infra_tareas.EN_CURSO:
+                    continue
+                if tarea["tipo"] == "preparar" and (carta := (tarea["resultado"] or {}).get("tarea_carta")):
+                    if infra_tareas.obtener(carta)["estado"] == infra_tareas.EN_CURSO:
+                        continue
+                _mis_tareas.discard(tarea_id)
             except Exception:  # la base cambió (otra carpeta de datos): ya no cuenta
                 _mis_tareas.discard(tarea_id)
         if len(_mis_tareas) >= MAX_TAREAS_AGENTE:
@@ -499,20 +504,20 @@ def guardar_adaptacion(id: str, cv_id: int, perfil_cierre: str, competencias: li
                  "avisos": _lista("avisos", avisos or [], MAX_NOTAS, MAX_NOTA)}
     carta = _texto("carta", carta, MAX_CARTA, 1)
     _chromium()
-    reservas.reservar(o["huella"])  # ni la web ni otro agente la preparan a la vez
-    try:
+    with reservas.tomar(o["huella"]):
+        o = pipeline._preparable(o["huella"])
         r = pipeline.aplicar_adaptacion(cv["datos"], propuesta, pipeline._carpeta(o))
+        o = pipeline._preparable(o["huella"])
         pipeline.guardar_carta_en(Path(r["pdf"]).parent, carta)
         todos = list(dict.fromkeys((o.get("avisos") or []) + [AVISO_AGENTE] + r["avisos"]))
         storage.log("pendiente", {**o, **r, "carta": carta, "avisos": todos, "cv_id": cv["id"]})
-    finally:
-        reservas.liberar(o["huella"])
     aceptadas = {x.lower() for x in r["competencias"]} | {x.split(" (")[0].lower() for x in r["adyacentes"]}
     pedidas = propuesta["competencias_destacadas"] + propuesta["competencias_adyacentes_destacadas"]
-    perfil = compose_perfil(propuesta["perfil_cierre"], cv["datos"])
+    cierre = " ".join(propuesta["perfil_cierre"].split())
+    perfil = compose_perfil(cierre, cv["datos"])
     return {"oferta": _detalle(storage.buscar(o["huella"])), "competencias": r["competencias"],
             "adyacentes": r["adyacentes"], "descartadas": [x for x in pedidas if x.lower() not in aceptadas],
-            "cierre_aceptado": perfil.endswith(" ".join(propuesta["perfil_cierre"].split()))}
+            "cierre_aceptado": bool(cierre) and perfil.endswith(cierre)}
 
 
 # --- CV que llega por el agente (D90) ------------------------------------------------------------------------------
@@ -549,7 +554,7 @@ def texto_de_archivo(ruta: str) -> LecturaCv:
         raise ValueError("No encuentro ese archivo.")
     if p.stat().st_size > MAX_ARCHIVO_CV:
         raise ValueError("El archivo es demasiado grande para un CV (más de 10 MB).")
-    texto = extraer_texto(p.name, p.read_bytes())
+    texto = extraer_texto(p.name, p.read_bytes(), max_bytes=MAX_ARCHIVO_CV)
     lectura = secrets.token_hex(8)
     ahora = time.monotonic()
     with _cerrojo_lecturas:

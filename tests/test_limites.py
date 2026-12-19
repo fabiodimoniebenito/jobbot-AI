@@ -72,6 +72,7 @@ def test_como_mucho_dos_pdf_a_la_vez(monkeypatch, tmp_path):
             pass
 
     monkeypatch.setattr(playwright.sync_api, "sync_playwright", lambda: _Playwright())
+    monkeypatch.setattr(pdf, "chromium_disponible", lambda: True)
     hilos = [threading.Thread(target=pdf.render_cv, args=(tmp_path / f"{i}.pdf", "Perfil.", [], [], CV))
              for i in range(6)]
     for h in hilos:

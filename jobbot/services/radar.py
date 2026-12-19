@@ -169,7 +169,7 @@ def ejecutar_activas(informar=_nada, sesion=None) -> list[dict]:
         try:
             ejecutar = ejecutar_busqueda if tipo == "busqueda" else ejecutar_empresa
             resultados.append(ejecutar(x["id"], sesion=sesion))
-        except FuenteError as ex:
+        except (FuenteError, ValueError) as ex:
             informar(f"{nombre}: {ex}")
             resultados.append({"busqueda": nombre, "error": str(ex)})
     return resultados

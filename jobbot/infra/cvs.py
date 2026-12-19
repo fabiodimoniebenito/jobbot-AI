@@ -88,10 +88,12 @@ def huella_datos(datos: dict) -> str:
 def confirmar(cv_id: int, huella: str | None = None) -> dict:
     """Con `huella` (el agente, D91), solo si el CV sigue siendo el que el usuario revisó. Si no hay ningún CV
     predeterminado, el confirmado pasa a serlo: si no, nada se podría preparar."""
-    actual = obtener(cv_id)
-    if huella is not None and huella != huella_datos(actual["datos"]):
-        raise ValueError("El CV ha cambiado desde que lo revisaste: vuelve a revisarlo antes de confirmarlo.")
     with db.transaccion() as con:
+        fila = con.execute("SELECT datos FROM cvs WHERE id = ?", (cv_id,)).fetchone()
+        if fila is None:
+            raise db.NoEncontrado(f"No existe el CV {cv_id}.")
+        if huella is not None and huella != huella_datos(json.loads(fila["datos"])):
+            raise ValueError("El CV ha cambiado desde que lo revisaste: vuelve a revisarlo antes de confirmarlo.")
         con.execute("UPDATE cvs SET confirmado = 1, actualizado = datetime('now', 'localtime') WHERE id = ?", (cv_id,))
         if con.execute("SELECT 1 FROM cvs WHERE por_defecto = 1 AND confirmado = 1").fetchone() is None:
             con.execute("UPDATE cvs SET por_defecto = (id = ?)", (cv_id,))

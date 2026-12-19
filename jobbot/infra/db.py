@@ -1,10 +1,14 @@
 """SQLite (data/jobbot.db). Transacciones cortas: si dos procesos coinciden, el segundo espera en vez de pisar al primero."""
 import datetime as dt
 import sqlite3
+import time
 from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from jobbot.config import DB_FILE
 from jobbot.domain import lugares
+from jobbot.infra.cerrojo import bloquear
 
 
 ESQUEMA = """
@@ -211,22 +215,36 @@ class NoEncontrado(ValueError):
 def conectar() -> sqlite3.Connection:
     DB_FILE.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(DB_FILE, timeout=60, isolation_level=None)  # transacciones explícitas
-    con.row_factory = sqlite3.Row
-    con.execute("PRAGMA journal_mode=WAL")  # lectores y escritor a la vez
-    con.execute("PRAGMA foreign_keys=ON")
-    version = con.execute("PRAGMA user_version").fetchone()[0]
-    if version < VERSION:
-        if version > 0:  # base con datos: copia antes de tocar el esquema (D32)
-            _copia(con, version)
-        _actualizar(con)
-    return con
+    try:
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA foreign_keys=ON")
+        if con.execute("PRAGMA user_version").fetchone()[0] < VERSION:
+            # VACUUM INTO no admite una transacción SQLite. El SO suelta este cerrojo al cerrar el archivo.
+            with DB_FILE.with_suffix(DB_FILE.suffix + ".lock").open("a+b") as archivo:
+                while not bloquear(archivo):
+                    time.sleep(0.05)
+                version = con.execute("PRAGMA user_version").fetchone()[0]
+                if version < VERSION:
+                    con.execute("PRAGMA journal_mode=WAL")
+                    if version > 0:  # base con datos: copia antes de tocar el esquema (D32)
+                        _copia(con, version)
+                    _actualizar(con)
+        else:
+            con.execute("PRAGMA journal_mode=WAL")  # lectores y escritor a la vez
+        return con
+    except BaseException:
+        con.close()
+        raise
 
 
 def _copia(con: sqlite3.Connection, version: int):
-    destino = DB_FILE.parent / "copias" / f"{DB_FILE.stem}_v{version}_{dt.datetime.now():%Y%m%d_%H%M%S}.db"
+    destino = DB_FILE.parent / "copias" / f"{DB_FILE.stem}_v{version}_{dt.datetime.now():%Y%m%d_%H%M%S_%f}.db"
     destino.parent.mkdir(parents=True, exist_ok=True)
-    if not destino.exists():  # dos procesos a la vez: basta una copia
-        con.execute("VACUUM INTO ?", (str(destino),))
+    # Solo se publica la copia completa. Si falla el VACUUM, el próximo arranque puede volver a hacerlo.
+    with TemporaryDirectory(dir=destino.parent) as temporal:
+        copia = Path(temporal) / destino.name
+        con.execute("VACUUM INTO ?", (str(copia),))
+        copia.replace(destino)
 
 
 def _actualizar(con: sqlite3.Connection):

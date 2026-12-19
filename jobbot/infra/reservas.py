@@ -1,6 +1,8 @@
 """Ofertas en preparación (D91): la reserva va en la base para que la web, la CLI y el MCP no preparen la misma oferta
 a la vez (se mezclaría el CV de una preparación con la carta de otra). Si el proceso que la tenía murió, se puede
 volver a tomar."""
+from contextlib import contextmanager
+
 from jobbot.infra import db, instancia
 
 
@@ -25,3 +27,12 @@ def reservada(huella_oferta: str) -> bool:
     with db.lectura() as con:
         fila = con.execute("SELECT instancia FROM reservas WHERE huella = ?", (huella_oferta,)).fetchone()
     return fila is not None and instancia.viva(fila["instancia"])
+
+
+@contextmanager
+def tomar(huella_oferta: str):
+    reservar(huella_oferta)
+    try:
+        yield
+    finally:
+        liberar(huella_oferta)

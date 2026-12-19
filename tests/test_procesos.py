@@ -4,6 +4,8 @@ import os
 import sqlite3
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -118,6 +120,61 @@ def test_migracion_10_sobre_una_base_v9(monkeypatch, tmp_path):
         assert [f["estado"] for f in c.execute("SELECT estado FROM tareas ORDER BY id")] == ["error", "hecha"]
         assert c.execute("SELECT COUNT(*) FROM reservas").fetchone()[0] == 0
     assert list((tmp_path / "copias").glob("v9_v9_*.db"))  # copia antes de cambiar el esquema
+
+
+def test_arranques_concurrentes_solo_hacen_una_copia(monkeypatch, tmp_path):
+    with sqlite3.connect(db.DB_FILE, autocommit=True) as con:
+        con.executescript(db.ESQUEMA + "PRAGMA user_version=1;")
+    copiando, ocupado, seguir = threading.Event(), threading.Event(), threading.Event()
+    copiar, bloquear = db._copia, db.bloquear
+
+    def copia(con, version):
+        assert not con.in_transaction
+        copiando.set()
+        assert seguir.wait(5)
+        copiar(con, version)
+
+    def intentar_bloquear(archivo):
+        obtenido = bloquear(archivo)
+        if not obtenido:
+            ocupado.set()
+        return obtenido
+
+    def version():
+        with db.lectura() as con:
+            return con.execute("PRAGMA user_version").fetchone()[0]
+
+    monkeypatch.setattr(db, "_copia", copia)
+    monkeypatch.setattr(db, "bloquear", intentar_bloquear)
+    with ThreadPoolExecutor(max_workers=2) as ejecutor:
+        primero = ejecutor.submit(version)
+        try:
+            assert copiando.wait(5)
+            segundo = ejecutor.submit(version)
+            assert ocupado.wait(5)
+        finally:
+            seguir.set()
+        assert primero.result(5) == segundo.result(5) == db.VERSION
+    [copia_previa] = (tmp_path / "copias").glob("*.db")
+    with sqlite3.connect(copia_previa) as con:
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 1
+
+
+def test_se_puede_reintentar_una_migracion_tras_fallar_la_copia(monkeypatch, tmp_path):
+    with sqlite3.connect(db.DB_FILE, autocommit=True) as con:
+        con.executescript(db.ESQUEMA + "PRAGMA user_version=1;")
+    copiar = db._copia
+
+    def fallar_copia(con, version):
+        raise OSError("falló la copia")
+
+    monkeypatch.setattr(db, "_copia", fallar_copia)
+    with pytest.raises(OSError, match="falló la copia"):
+        db.conectar()
+    monkeypatch.setattr(db, "_copia", copiar)
+    with db.lectura() as con:
+        assert con.execute("PRAGMA user_version").fetchone()[0] == db.VERSION
+    assert len(list((tmp_path / "copias").glob("*.db"))) == 1
 
 
 # --- rutas de los datos (D91) ---------------------------------------------------------------------------------------

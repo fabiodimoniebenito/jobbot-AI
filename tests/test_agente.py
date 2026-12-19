@@ -1,12 +1,15 @@
 """La fachada del agente (D90, D91): el agente redacta y jobbot valida. Sin red ni modelo: el PDF se simula."""
 import json
+import sqlite3
+import threading
 from pathlib import Path
 
 import pytest
 
 from jobbot.domain.cv import CV
-from jobbot.infra import cvs, pdf, reservas, storage
-from jobbot.services import agente, pipeline
+from jobbot.domain.text import huella
+from jobbot.infra import cv_archivo, cvs, db, pdf, reservas, storage
+from jobbot.services import acciones, agente, pipeline, tareas
 
 DESCRIPCION = "Buscamos backend junior con Java y Spring Boot. " + "Requisito. " * 40
 
@@ -28,7 +31,7 @@ def _oferta(descripcion=DESCRIPCION, **extra) -> str:
     o = {"empresa": "Acme", "puesto": "Backend Junior", "url": "https://acme.example/empleo/1", "info": "alta",
          "descripcion": descripcion, "puntuacion": 80, **extra}
     storage.record_offer("apta", o)
-    return storage.ofertas()[0]["huella"][:8]
+    return huella(o)[:8]
 
 
 def _cv_confirmado() -> int:
@@ -107,6 +110,34 @@ def test_guardar_adaptacion_respeta_la_reserva(pdf_simulado):
     reservas.liberar(h)
 
 
+def test_adaptaciones_separan_documentos_de_ofertas_con_el_mismo_titulo(pdf_simulado):
+    primero = _oferta()
+    segunda = _oferta(url="https://acme.example/empleo/2")
+    a = _guardar(primero, _cv_confirmado(), carta="Carta primera")
+    b = _guardar(segunda, _cv_confirmado(), carta="Carta segunda", perfil_cierre="  ")
+    assert a["oferta"]["pdf"] != b["oferta"]["pdf"]
+    assert agente.ver_oferta(primero)["carta"] == "Carta primera"
+    assert agente.ver_oferta(segunda)["carta"] == "Carta segunda"
+    assert b["cierre_aceptado"] is False
+
+
+def test_guardar_adaptacion_no_pisa_estado_enviada(monkeypatch, pdf_simulado):
+    ident = _oferta()
+    render = pipeline.render_cv
+
+    def render_y_cambiar_estado(*args):
+        with pytest.raises(ValueError, match="ya se está preparando"):
+            acciones.enviada_a_mano(ident)
+        render(*args)
+        storage.log("enviada", storage.buscar(ident))  # cambio externo durante el render
+
+    monkeypatch.setattr(pipeline, "render_cv", render_y_cambiar_estado)
+    with pytest.raises(ValueError, match="ya está enviada"):
+        _guardar(ident, _cv_confirmado())
+    assert storage.buscar(ident)["estado"] == "enviada"
+    assert not reservas.reservada(storage.buscar(ident)["huella"])
+
+
 def test_sin_cv_confirmado_no_se_guarda(pdf_simulado):
     ident = _oferta()
     otro = cvs.crear("Sin confirmar", CV)
@@ -141,6 +172,24 @@ TEXTO_CV = ("Ana Prueba. Desarrolladora backend. ana@example.com. Competencias: 
 def _leer(tmp_path, texto=TEXTO_CV) -> str:
     (tmp_path / "cv.txt").write_text(texto, encoding="utf-8")
     return agente.texto_de_archivo(str(tmp_path / "cv.txt"))["lectura"]
+
+
+def test_confirmar_bloquea_ediciones_mientras_comprueba_la_huella(monkeypatch):
+    cv_id = cvs.crear("CV en revisión", CV)
+    calcular = cvs.huella_datos
+    huella_revisada = calcular(CV)
+
+    def calcular_mientras_intentan_editar(datos):
+        otra = sqlite3.connect(db.DB_FILE, timeout=0)
+        try:
+            with pytest.raises(sqlite3.OperationalError, match="locked"):
+                otra.execute("UPDATE cvs SET datos = '{}' WHERE id = ?", (cv_id,))
+        finally:
+            otra.close()
+        return calcular(datos)
+
+    monkeypatch.setattr(cvs, "huella_datos", calcular_mientras_intentan_editar)
+    assert cvs.confirmar(cv_id, huella_revisada)["confirmado"]
 
 
 def test_cv_del_agente_sin_lo_inventado_y_confirmado_con_huella(tmp_path):
@@ -208,6 +257,19 @@ def test_texto_de_archivo_solo_cvs(tmp_path):
         agente.texto_de_archivo("cv.txt")
 
 
+def test_limite_de_cv_local_no_amplia_el_de_subidas(tmp_path):
+    ruta = tmp_path / "cv.txt"
+    datos = b"CV de ejemplo. " * (agente.MAX_ARCHIVO_CV // 15)
+    datos = datos.ljust(agente.MAX_ARCHIVO_CV, b"x")
+    ruta.write_bytes(datos)
+    assert agente.texto_de_archivo(str(ruta))["texto"].startswith("CV de ejemplo.")
+    with pytest.raises(ValueError, match="más de 5 MB"):
+        cv_archivo.extraer_texto(ruta.name, datos)
+    ruta.write_bytes(datos + b"x")
+    with pytest.raises(ValueError, match="más de 10 MB"):
+        agente.texto_de_archivo(str(ruta))
+
+
 @pytest.mark.parametrize("ruta", [r"\\atacante.example\cvs\cv.pdf", "//atacante.example/cvs/cv.pdf",
                                   r"\\?\UNC\atacante.example\cvs\cv.pdf", "file://atacante.example/cv.pdf",
                                   "smb://atacante.example/cv.pdf"])
@@ -238,7 +300,6 @@ def test_vigilar_empresa_no_descarga_la_url_del_agente(monkeypatch):
 
 def test_tope_de_tareas_del_agente(monkeypatch):
     """Un agente engañado no puede lanzar tareas sin fin (con tu clave del modelo): como mucho MAX_TAREAS_AGENTE."""
-    import threading
     soltar = threading.Event()
     monkeypatch.setattr(agente.radar, "ejecutar_activas", lambda informar: soltar.wait(10))
     monkeypatch.setattr(agente.radar, "ubicar", lambda informar: None)
@@ -252,6 +313,32 @@ def test_tope_de_tareas_del_agente(monkeypatch):
                 break
             threading.Event().wait(0.01)
     assert agente.ejecutar_radar()["tarea_id"]  # al terminar, deja sitio
+
+
+def test_carta_en_curso_sigue_ocupando_la_plaza_del_cv(monkeypatch, pdf_simulado):
+    ident = _oferta()
+    monkeypatch.setattr(agente, "MAX_TAREAS_AGENTE", 1)
+    monkeypatch.setattr(pipeline, "adaptar_cv", lambda cv, idioma, empresa, puesto, desc, carpeta:
+                        pipeline.aplicar_adaptacion(cv, {}, carpeta))
+    soltar = threading.Event()
+
+    def fallar_carta(*args):
+        assert soltar.wait(10)
+        raise ValueError("falló la carta")
+
+    monkeypatch.setattr(pipeline, "escribir_carta", fallar_carta)
+    principal = agente.preparar_oferta(ident, forzar=True)["tarea_id"]
+    try:
+        padre = tareas.esperar(principal, 5)
+        assert padre["estado"] == "hecha"
+        carta = padre["resultado"]["tarea_carta"]
+        with pytest.raises(ValueError, match="tareas tuyas en marcha"):
+            agente._lanzar("prueba", lambda informar: None)
+    finally:
+        soltar.set()
+    assert tareas.esperar(carta, 5)["estado"] == "error"
+    assert not reservas.reservada(storage.buscar(ident)["huella"])
+    assert tareas.esperar(agente._lanzar("prueba", lambda informar: None)["tarea_id"], 5)["estado"] == "hecha"
 
 
 # --- el radar desde el agente ---------------------------------------------------------------------------------------

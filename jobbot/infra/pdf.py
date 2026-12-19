@@ -56,11 +56,14 @@ def _carpeta_navegadores() -> Path:
     """Dónde instala Playwright sus navegadores (la misma regla que Playwright)."""
     import playwright
 
-    propia = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "").strip()
+    propia = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "")
     if propia == "0":  # dentro del propio paquete
         return Path(playwright.__file__).parent / "driver" / "package" / ".local-browsers"
     if propia:
-        return Path(propia)
+        ruta = Path(propia)
+        if ruta.is_absolute():
+            return ruta
+        return Path(os.path.abspath(Path(os.environ.get("INIT_CWD") or Path.cwd()) / ruta))
     if sys.platform == "win32":
         return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "ms-playwright"
     if sys.platform == "darwin":
