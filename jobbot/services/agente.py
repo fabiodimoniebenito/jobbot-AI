@@ -16,7 +16,7 @@ from typing import Literal, TypedDict
 from jobbot import config
 from jobbot.domain.cv import compose_perfil, cv_for_tailor
 from jobbot.domain.text import envolver_no_confiable
-from jobbot.infra import busquedas, cvs, empresas, instancia, pdf, reservas, rondas, storage
+from jobbot.infra import busquedas, cvs, db, empresas, instancia, pdf, reservas, rondas, storage
 from jobbot.infra import tareas as infra_tareas
 from jobbot.infra.cv_archivo import extraer_texto
 from jobbot.infra.fuentes import adzuna, ats, jooble
@@ -37,6 +37,9 @@ AVISO_AGENTE = "CV y carta redactados por tu agente: revísalos antes de enviar.
 MAX_DATOS_CV = 60_000  # el CV en JSON que manda el agente (un CV real ocupa unos 10 000 caracteres)
 MAX_LECTURAS, VIDA_LECTURA = 5, 3600  # textos de CV leídos por jobbot y aún sin importar (segundos)
 MAX_TAREAS_AGENTE = 3  # tareas del agente a la vez: un agente engañado no lanza cien «Preparar» con tu clave
+# las tareas que puede lanzar el agente (y la carta que sigue a «Preparar», D68): ver_tarea no enseña otras, como el
+# scan de Gmail (trae asuntos de tus correos) o una importación de CV (sus avisos llevan tu contacto) (D92)
+TIPOS_TAREA_AGENTE = {"radar", "semilla", "empleo", "analizar", "preparar", "carta"}
 
 
 # --- tipos de los resultados (el contrato) ---------------------------------------------------------------------------
@@ -296,7 +299,10 @@ def ver_oferta(id: str) -> Oferta:
 
 
 def ver_tarea(tarea_id: int) -> Tarea:
+    """Una tarea de las que lanza el agente; las demás (Gmail, CVs, adaptación rápida…) no existen para él."""
     t = infra_tareas.obtener(_entero("tarea_id", tarea_id, 1, 2**53))
+    if t["tipo"] not in TIPOS_TAREA_AGENTE:
+        raise db.NoEncontrado(f"No existe la tarea {tarea_id}.")  # el mismo mensaje: no dice que exista otra
     return {k: t[k] for k in Tarea.__annotations__}
 
 
