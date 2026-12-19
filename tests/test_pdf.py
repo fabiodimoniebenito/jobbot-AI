@@ -18,7 +18,7 @@ def test_chromium_en_ruta_relativa_con_espacios(monkeypatch, tmp_path):
 
     navegadores = json.loads((Path(playwright.__file__).parent / "driver" / "package" / "browsers.json").read_text())
     revision = next(b["revision"] for b in navegadores["browsers"] if b["name"] == "chromium-headless-shell")
-    instalacion = tmp_path / "inicio" / " navegadores "
+    instalacion = tmp_path / "inicio" / " navegadores"  # Windows no admite un espacio al final del nombre
     (instalacion / f"chromium_headless_shell-{revision}").mkdir(parents=True)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("INIT_CWD", str(instalacion.parent))

@@ -52,8 +52,9 @@ def editar(cv_id: int, nombre: str | None, idioma: str | None, datos: dict | Non
 
 
 def importar_del_agente(nombre: str, datos: dict, texto_original: str, idioma: str = "es") -> dict:
-    """El CV que el agente pasó al formato de jobbot (D90, D91): se queda solo con lo que aparece en el texto original,
-    igual que lo que convierte el modelo propio, y entra sin confirmar. Devuelve {cv_id, avisos, huella}."""
+    """El CV que el agente pasó al formato de jobbot (D90, D91): pasa por `normalizar`, igual que lo que convierte el
+    modelo propio (quita contacto y competencias que no están en el texto original), y entra sin confirmar: el
+    usuario lo revisa. Devuelve {cv_id, avisos, huella}."""
     limpio, avisos = normalizar(datos, texto_original)
     cv_id = cvs.crear(nombre, limpio, idioma, origen="agente")
     return {"cv_id": cv_id, "avisos": avisos, "huella": cvs.huella_datos(cvs.obtener(cv_id)["datos"])}

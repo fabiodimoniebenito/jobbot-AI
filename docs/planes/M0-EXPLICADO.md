@@ -169,11 +169,13 @@ Lo que hace cada función:
 2. El agente redacta: cierre del perfil, competencias a destacar, carta, huecos y avisos.
 3. El agente llama a `guardar_adaptacion(...)`. jobbot:
    - comprueba los límites (carta de 6000 caracteres como mucho; hasta 20 huecos o avisos de 300 caracteres);
+   - como «Preparar», mira si la oferta sigue publicada (salvo con `forzar`): una cerrada no llega a «Para enviar»;
    - reserva la oferta (sección 2.4), para no cruzarse con un «Preparar» de la web;
    - pasa la propuesta por **`pipeline.aplicar_adaptacion`**, el mismo código que usa el modelo propio:
      `valid_skills` y `valid_adjacent` quitan cualquier competencia que no esté en el CV, y `compose_perfil` rechaza un
      cierre con tecnologías inventadas;
-   - hace el PDF, guarda la carta y deja la oferta `pendiente`, con el aviso «redactado por tu agente: revísalo antes
+   - hace el PDF y guarda la carta en la carpeta de esa oferta (fecha, empresa, puesto y huella: dos ofertas
+     iguales no comparten archivos). Si mientras tanto la marcaste como enviada, no la toca; si no, la deja `pendiente`, con el aviso «redactado por tu agente: revísalo antes
      de enviar». Aparece en «Para enviar»;
    - devuelve **lo que descartó**, para que el agente pueda decírselo al usuario.
 

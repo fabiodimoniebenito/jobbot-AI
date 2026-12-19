@@ -393,3 +393,18 @@ def test_el_prompt_de_puntuar_describe_al_candidato_desde_su_cv():
     for del_autor in ("Madrid", "B2", "vocational", "mid-2027", "internship", "backend developer"):
         assert del_autor not in s and del_autor not in SYSTEM_CARTA, del_autor
     assert perfil_para_puntuar({"datos": {}, "competencias": {}}) == "No details in the CV."
+
+
+def test_cierre_vacio_no_cuenta_como_aceptado(pdf_simulado):
+    assert _guardar(_oferta(), _cv_confirmado(), perfil_cierre="")["cierre_aceptado"] is False
+
+
+def test_guardar_adaptacion_no_guarda_una_oferta_cerrada(monkeypatch, pdf_simulado):
+    """Como Preparar (D71): sin `forzar`, una oferta cerrada no pasa a «Para enviar»."""
+    from jobbot.infra import disponibilidad
+    monkeypatch.setattr(disponibilidad, "comprobar", lambda url: ("cerrada", "404"))
+    ident = _oferta()
+    with pytest.raises(pipeline.OfertaCerrada):
+        _guardar(ident, _cv_confirmado())
+    assert storage.buscar(ident)["estado"] == "apta"
+    assert _guardar(ident, _cv_confirmado(), forzar=True)["oferta"]["estado"] == "pendiente"

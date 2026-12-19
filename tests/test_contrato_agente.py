@@ -25,7 +25,7 @@ FIRMAS = {
     "ejecutar_radar": "() -> TareaLanzada",
     "estado": "() -> dict",
     "filtrar_empresa": "(empresa_id: int, palabras: str = '', pais: str | None = None, remoto: bool = False) -> dict",
-    "guardar_adaptacion": "(id: str, cv_id: int, perfil_cierre: str, competencias: list[str], adyacentes: list[str], carta: str, huecos: list[str] | None = None, avisos: list[str] | None = None) -> Adaptacion",
+    "guardar_adaptacion": "(id: str, cv_id: int, perfil_cierre: str, competencias: list[str], adyacentes: list[str], carta: str, huecos: list[str] | None = None, avisos: list[str] | None = None, forzar: bool = False) -> Adaptacion",
     "importar_cv": "(nombre: str, datos: dict, lectura: str, idioma: str = 'es') -> CvImportado",
     "listar_busquedas": "() -> list[dict]",
     "listar_cvs": "() -> list[CvResumen]",

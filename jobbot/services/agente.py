@@ -492,9 +492,11 @@ def contexto_adaptacion(id: str, cv_id: int | None = None, forzar: bool = False)
 
 
 def guardar_adaptacion(id: str, cv_id: int, perfil_cierre: str, competencias: list[str], adyacentes: list[str],
-                       carta: str, huecos: list[str] | None = None, avisos: list[str] | None = None) -> Adaptacion:
+                       carta: str, huecos: list[str] | None = None, avisos: list[str] | None = None,
+                       forzar: bool = False) -> Adaptacion:
     """Guarda lo que redactó el agente: el CV pasa por los filtros anti-invención y se hace el PDF; la oferta queda
-    en «Para enviar». Devuelve lo que se descartó. La carta no se comprueba hecho a hecho: la revisas tú."""
+    en «Para enviar». Devuelve lo que se descartó. La carta no se comprueba hecho a hecho: la revisas tú. Como
+    Preparar, antes mira si la oferta sigue publicada (D71) salvo con `forzar`."""
     o = pipeline._preparable(_texto("id", id, 40, 4))
     cv = cvs.para_preparar(_entero("cv_id", cv_id, 1, 2**53))
     propuesta = {"perfil_cierre": _texto("perfil_cierre", perfil_cierre, 400),
@@ -504,12 +506,13 @@ def guardar_adaptacion(id: str, cv_id: int, perfil_cierre: str, competencias: li
                  "avisos": _lista("avisos", avisos or [], MAX_NOTAS, MAX_NOTA)}
     carta = _texto("carta", carta, MAX_CARTA, 1)
     _chromium()
+    abierta = [] if _booleano("forzar", forzar) else pipeline._comprobar_abierta(o)
     with reservas.tomar(o["huella"]):
         o = pipeline._preparable(o["huella"])
         r = pipeline.aplicar_adaptacion(cv["datos"], propuesta, pipeline._carpeta(o))
         o = pipeline._preparable(o["huella"])
         pipeline.guardar_carta_en(Path(r["pdf"]).parent, carta)
-        todos = list(dict.fromkeys((o.get("avisos") or []) + [AVISO_AGENTE] + r["avisos"]))
+        todos = list(dict.fromkeys((o.get("avisos") or []) + abierta + [AVISO_AGENTE] + r["avisos"]))
         storage.log("pendiente", {**o, **r, "carta": carta, "avisos": todos, "cv_id": cv["id"]})
     aceptadas = {x.lower() for x in r["competencias"]} | {x.split(" (")[0].lower() for x in r["adyacentes"]}
     pedidas = propuesta["competencias_destacadas"] + propuesta["competencias_adyacentes_destacadas"]
@@ -569,8 +572,10 @@ def texto_de_archivo(ruta: str) -> LecturaCv:
 
 def importar_cv(nombre: str, datos: dict, lectura: str, idioma: str = "es") -> CvImportado:
     """Guarda sin confirmar el CV que el agente pasó al formato de jobbot desde un archivo que leyó jobbot
-    (`lectura` de `texto_de_archivo`). Lo que no aparece en ese texto se quita (el CV no puede mentir aunque el agente
-    se equivoque o le engañen); los avisos dicen qué. Un CV pegado como texto se da de alta en la web (Mis CVs)."""
+    (`lectura` de `texto_de_archivo`). Se quitan el contacto y las competencias que no aparecen en ese texto, y una
+    empresa que no aparece da aviso; puestos, logros y estudios no se contrastan: por eso entra sin confirmar y el
+    usuario lo revisa entero (`revisar_cv`) antes de `confirmar_cv`. Los avisos dicen qué se quitó. Un CV pegado como
+    texto se da de alta en la web (Mis CVs)."""
     if not isinstance(datos, dict):
         raise ValueError("«datos» debe ser el CV en el formato de jobbot (un objeto).")
     if len(json.dumps(datos, ensure_ascii=False)) > MAX_DATOS_CV:
