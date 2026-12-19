@@ -12,6 +12,13 @@ frontend/.angular/
 docs/**
 !docs/DECISIONES.md
 !docs/PROMPTS_SEGURIDAD.md
+# planes de cada fase: se suben para llevar el control
+!docs/planes/
+!docs/planes/**
 # Firebase Hosting (D81): caché y registro de la CLI
 .firebase/
 firebase-debug.log
+
+# lo que deja construir el paquete (pyproject.toml)
+build/
+*.egg-info/

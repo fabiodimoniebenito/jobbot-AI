@@ -101,10 +101,10 @@ def extension(nombre: str) -> str:
     return nombre.lower().rsplit(".", 1)[-1] if "." in nombre else ""
 
 
-def extraer_texto(nombre: str, datos: bytes, informar=None) -> str:
+def extraer_texto(nombre: str, datos: bytes, informar=None, *, max_bytes: int = MAX_BYTES) -> str:
     """`informar(mensaje, progreso)`: opcional, para el progreso de la tarea (el OCR es la parte lenta)."""
-    if len(datos) > MAX_BYTES:
-        raise ValueError("El archivo pesa más de 5 MB.")
+    if len(datos) > max_bytes:
+        raise ValueError(f"El archivo pesa más de {max_bytes / (1024 * 1024):g} MB.")
     ext = extension(nombre)
     if ext == "pdf":
         texto = _pdf(datos)

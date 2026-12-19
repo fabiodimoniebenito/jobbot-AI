@@ -8,12 +8,11 @@ Cerrojo de archivo en `data/`: el sistema lo suelta si el proceso muere, así qu
 cogido. Dentro de un proceso, además, un `threading.Lock` (las tareas de la web son hilos)."""
 import contextlib
 import contextvars
-import errno
-import os
 import threading
 import time
 
 from jobbot.config import DATA_DIR
+from jobbot.infra.cerrojo import bloquear, soltar
 
 COLA_FILE = DATA_DIR / "ollama.lock"
 ESPERA = 0.5  # segundos entre intentos
@@ -27,8 +26,6 @@ MENSAJE_TURNO = "Turno conseguido: el modelo está con esta tarea."
 aviso: contextvars.ContextVar = contextvars.ContextVar("aviso_cola", default=None)
 
 _hilos = threading.Lock()
-# errores que significan "lo tiene otro": EACCES en Windows (y en algunos POSIX), EWOULDBLOCK/EAGAIN con flock
-_OCUPADO = {errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK, errno.EDEADLK}
 
 
 def _avisar(mensaje: str | None = None):
@@ -37,38 +34,6 @@ def _avisar(mensaje: str | None = None):
         destino(mensaje)
     elif mensaje:
         print(f"  … {mensaje}")
-
-
-def _bloquear(archivo) -> bool:
-    """Cerrojo exclusivo sin esperar sobre el primer byte. Es por archivo abierto: otro proceso (u otra apertura)
-    no lo consigue hasta que se suelte."""
-    archivo.seek(0)
-    try:
-        if os.name == "nt":
-            import msvcrt
-
-            msvcrt.locking(archivo.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(archivo.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return True
-    except OSError as e:
-        if e.errno in _OCUPADO:
-            return False
-        raise  # otro fallo (p. ej. un disco sin cerrojos): esperar no lo arregla y dejaría el turno colgado
-
-
-def _soltar(archivo):
-    archivo.seek(0)
-    if os.name == "nt":
-        import msvcrt
-
-        msvcrt.locking(archivo.fileno(), msvcrt.LK_UNLCK, 1)
-    else:
-        import fcntl
-
-        fcntl.flock(archivo.fileno(), fcntl.LOCK_UN)
 
 
 @contextlib.contextmanager
@@ -93,13 +58,13 @@ def turno():
     try:
         COLA_FILE.parent.mkdir(parents=True, exist_ok=True)
         with open(COLA_FILE, "a+b") as archivo:
-            while not _bloquear(archivo):
+            while not bloquear(archivo):
                 esperar()
             try:
                 if esperando:
                     _avisar(MENSAJE_TURNO)
                 yield
             finally:
-                _soltar(archivo)
+                soltar(archivo)
     finally:
         _hilos.release()

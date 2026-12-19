@@ -20,13 +20,21 @@ export function textoPaso(p: Paso): { titulo: string; detalle: string } {
     ],
     'cv.sin_cv': () => [
       $localize`Tener tu CV`,
-      $localize`No hay un CV confirmado y predeterminado: sube el tuyo, revísalo y confírmalo.`,
+      $localize`No hay un CV confirmado y predeterminado: sube el tuyo (o dáselo a tu agente), revísalo y confírmalo.`,
     ],
     'cv.ejemplo': () => [
       $localize`Tener tu CV`,
       $localize`«${v['nombre']}:nombre:» es el CV de ejemplo: pon el tuyo en cv_base.json o sube uno en Mis CVs.`,
     ],
     'cv.propio': () => [$localize`Tener tu CV`, $localize`Se usa «${v['nombre']}:nombre:» al preparar.`],
+    'navegador.hay': () => [
+      $localize`Navegador para el PDF`,
+      $localize`Chromium instalado: jobbot puede hacer el PDF del CV.`,
+    ],
+    'navegador.falta': () => [
+      $localize`Navegador para el PDF`,
+      $localize`Falta Chromium (unos 150 MB): ejecuta «jobbot instalar» (o «py -m playwright install chromium»).`,
+    ],
     'fuente.hay': () => [
       $localize`Conectar una fuente de ofertas`,
       $localize`Hay al menos una: Adzuna, Jooble, Gmail o empresas vigiladas.`,

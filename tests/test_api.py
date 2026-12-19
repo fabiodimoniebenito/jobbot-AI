@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from jobbot.infra import db, geo, storage
 from jobbot.infra.fuentes import adzuna
+from jobbot.llm.prompts import es_puntuar
 from jobbot.services import acciones, pipeline
 from jobbot.web import app as web
 
@@ -86,7 +87,7 @@ def test_anadir_preparar_editar_y_enviar(cliente, monkeypatch):
     carta_puede = threading.Event()  # la carta espera a que el test vea el CV solo
 
     def modelo(system, user, **kw):
-        if system is pipeline.SYSTEM_SCORE:
+        if es_puntuar(system):
             return {"ofertas": [{"empresa": "Acme", "puesto": "Backend Junior", "url": "", "puntuacion": 80,
                                  "email_contacto": "rrhh@acme.test"}]}
         if system is pipeline.SYSTEM_CARTA:

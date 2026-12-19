@@ -2,7 +2,8 @@
 import pytest
 
 from jobbot.domain.links import extract_job_cards
-from jobbot.infra import db, storage
+from jobbot.infra import db, reservas, storage
+from jobbot.llm.prompts import es_puntuar
 from jobbot.services import pipeline
 
 LI = "https://www.linkedin.com/jobs/view/{}/"
@@ -29,7 +30,7 @@ def modelo(monkeypatch, tmp_path):
         textos: list[str] = []
 
     def fake(system, user, **kw):
-        if system is pipeline.SYSTEM_SCORE:
+        if es_puntuar(system):
             Modelo.puntuar += 1
             Modelo.textos.append(user)
             return {"ofertas": [dict(o) for o in Modelo.ofertas]}
@@ -114,6 +115,18 @@ def test_completar_usa_la_descripcion_y_conserva_la_oferta(modelo):
     storage.log("enviada a mano", p)
     with pytest.raises(ValueError):
         pipeline.completar(x["huella"][:8], DESCRIPCION)
+
+
+def test_completar_respeta_la_reserva_antes_de_preparar(modelo):
+    modelo.ofertas = [{"empresa": "Acme", "puesto": "Backend Junior", "url": LI.format(1), "puntuacion": 80}]
+    pipeline.process_text("correo", "test")
+    [o] = storage.por_estado(pipeline.SIN_DESCRIPCION)
+    with reservas.tomar(o["huella"]):
+        with pytest.raises(ValueError, match="ya se está preparando"):
+            pipeline.completar(o["huella"], DESCRIPCION)
+        assert modelo.cvs == modelo.cartas == 0
+    assert pipeline.completar(o["huella"], DESCRIPCION)["estado"] == "pendiente"
+    assert not reservas.reservada(o["huella"])
 
 
 def test_completar_con_id_que_no_existe(modelo):

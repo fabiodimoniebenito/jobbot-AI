@@ -7,9 +7,9 @@ from pathlib import Path
 
 from jobbot import config
 from jobbot.domain.cv import CV
-from jobbot.infra import cvs
 from jobbot.domain.links import extract_job_cards
 from jobbot.domain.text import email_unico, html_to_text
+from jobbot.infra import cvs
 
 
 TIMEOUT = 30  # segundos: sin él, una red caída deja la tarea colgada
@@ -149,10 +149,15 @@ def scan_gmail(procesar, todos: bool = False, informar=None) -> dict:
 def send_mail(p: dict):
     if not email_unico(p.get("email_contacto")):  # última barrera (D84): un solo destinatario
         raise GmailError("El contacto no es una sola dirección de correo: no se envía.")
+    cv_id = p.get("cv_id")
+    if cv_id is None:  # antes de guardar cv_id los borradores se hacían con el maestro
+        cv_id = cvs.maestro_id()
+    cv = cvs.obtener(cv_id)["datos"] if cv_id is not None else CV
+    if cv is None:
+        raise GmailError("El CV maestro de este borrador ya no está disponible: vuelve a prepararlo antes de enviar.")
+    datos = cv["datos"]
     user, pw = _credenciales()
     en = p.get("idioma") == "en"
-    # los datos de contacto son los del CV con el que se preparó el borrador, no siempre los del maestro
-    datos = (cvs.obtener(p["cv_id"])["datos"] if p.get("cv_id") else CV)["datos"]
     subject = (f'Application – {p["puesto"]} – ' if en else f'Candidatura {p["puesto"]} – ') + datos["nombre"]
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = user, p["email_contacto"], subject

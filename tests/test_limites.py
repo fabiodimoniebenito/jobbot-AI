@@ -5,6 +5,7 @@ import time
 from fastapi.testclient import TestClient
 
 from jobbot import config
+from jobbot.domain.cv import CV
 from jobbot.infra import pdf
 from jobbot.services import tareas
 from jobbot.web import app as web
@@ -71,7 +72,9 @@ def test_como_mucho_dos_pdf_a_la_vez(monkeypatch, tmp_path):
             pass
 
     monkeypatch.setattr(playwright.sync_api, "sync_playwright", lambda: _Playwright())
-    hilos = [threading.Thread(target=pdf.render_cv, args=(tmp_path / f"{i}.pdf", "Perfil.", [])) for i in range(6)]
+    monkeypatch.setattr(pdf, "chromium_disponible", lambda: True)
+    hilos = [threading.Thread(target=pdf.render_cv, args=(tmp_path / f"{i}.pdf", "Perfil.", [], [], CV))
+             for i in range(6)]
     for h in hilos:
         h.start()
     for h in hilos:

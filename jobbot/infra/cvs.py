@@ -1,4 +1,5 @@
 """CVs guardados en la base (D29). El maestro (cv_base.json) es uno más y se mantiene sincronizado con el archivo."""
+import hashlib
 import json
 
 from jobbot.infra import db
@@ -79,10 +80,23 @@ def actualizar(cv_id: int, nombre: str | None = None, idioma: str | None = None,
     return obtener(cv_id)
 
 
-def confirmar(cv_id: int) -> dict:
-    obtener(cv_id)
+def huella_datos(datos: dict) -> str:
+    """Huella del contenido de un CV: quien confirma dice qué versión revisó (D91)."""
+    return hashlib.sha256(json.dumps(datos, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
+def confirmar(cv_id: int, huella: str | None = None) -> dict:
+    """Con `huella` (el agente, D91), solo si el CV sigue siendo el que el usuario revisó. Si no hay ningún CV
+    predeterminado, el confirmado pasa a serlo: si no, nada se podría preparar."""
     with db.transaccion() as con:
+        fila = con.execute("SELECT datos FROM cvs WHERE id = ?", (cv_id,)).fetchone()
+        if fila is None:
+            raise db.NoEncontrado(f"No existe el CV {cv_id}.")
+        if huella is not None and huella != huella_datos(json.loads(fila["datos"])):
+            raise ValueError("El CV ha cambiado desde que lo revisaste: vuelve a revisarlo antes de confirmarlo.")
         con.execute("UPDATE cvs SET confirmado = 1, actualizado = datetime('now', 'localtime') WHERE id = ?", (cv_id,))
+        if con.execute("SELECT 1 FROM cvs WHERE por_defecto = 1 AND confirmado = 1").fetchone() is None:
+            con.execute("UPDATE cvs SET por_defecto = (id = ?)", (cv_id,))
     return obtener(cv_id)
 
 
@@ -117,13 +131,23 @@ def para_preparar(cv_id: int | None) -> dict:
             fila = con.execute("SELECT id FROM cvs WHERE por_defecto = 1 AND confirmado = 1").fetchone()
         if fila is None:  # base sin maestro todavía (p. ej. un comando que no pasó por el arranque): se crea
             from jobbot.domain.cv import CV
-            sincronizar_maestro(CV)
+            if CV is not None:  # sin cv_base.json (instalado, D91) el CV llega por la web o el agente
+                sincronizar_maestro(CV)
             with db.lectura() as con:
                 fila = con.execute("SELECT id FROM cvs WHERE por_defecto = 1 AND confirmado = 1").fetchone()
             if fila is None:
-                raise ValueError("No hay un CV predeterminado confirmado.")
+                raise ValueError("No hay un CV predeterminado confirmado: da de alta el tuyo (en la web, Mis CVs, "
+                                 "o desde tu agente) y confírmalo.")
         cv_id = fila["id"]
     cv = obtener(cv_id)
     if not cv["confirmado"]:
         raise ValueError(f'El CV "{cv["nombre"]}" no está confirmado: revísalo y confírmalo antes de usarlo.')
     return cv
+
+
+def predeterminado() -> dict | None:
+    """Los datos del CV predeterminado y confirmado, o None si todavía no hay ninguno (D91)."""
+    try:
+        return para_preparar(None)["datos"]
+    except ValueError:
+        return None

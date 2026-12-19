@@ -11,6 +11,7 @@ jobbot: pipeline semiautomático de candidaturas.
   migrar -> pasa los datos antiguos (JSON) a data/jobbot.db; una sola vez
   radar  -> ejecuta las búsquedas activas (Adzuna) o crea/lista búsquedas
   web    -> arranca la API en http://127.0.0.1:8000 (documentación en /docs)
+  instalar -> descarga el navegador (Chromium) con el que se hace el PDF del CV
 
 Nada se envía sin tu aprobación explícita en `review`.
 """
@@ -86,6 +87,22 @@ def _radar(args):
     ejecutar_activas(informar=lambda mensaje=None, progreso=None: mensaje and print(mensaje))
 
 
+def instalar_chromium(sin_preguntar: bool = False):
+    """El Chromium sin ventana de Playwright (D91): el mismo comando que en la documentación, con este Python."""
+    from jobbot.infra.pdf import chromium_disponible
+
+    if chromium_disponible():
+        print("Chromium ya está instalado: jobbot puede hacer el PDF del CV.")
+        return
+    pregunta = "Se descargan unos 150 MB de Chromium (Playwright). ¿Seguir? [s/N] "
+    if not sin_preguntar and input(pregunta).strip().lower() != "s":
+        sys.exit("No se ha descargado nada.")
+    import subprocess
+
+    r = subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"], check=False)
+    sys.exit(r.returncode or None)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -118,6 +135,8 @@ def main():
                     help="vigila la página de empleo de una empresa (Greenhouse, Lever, Ashby, Personio o Teamtailor)")
     ra.add_argument("--nombre", help="nombre de la empresa (con --empresa; si no, sale de la URL)")
     ra.add_argument("--ubicar", action="store_true", help="pone en el mapa las ofertas que solo traen ciudad en texto")
+    ins = sub.add_parser("instalar", help="descarga el Chromium con el que se hace el PDF del CV (unos 150 MB)")
+    ins.add_argument("--si", action="store_true", help="sin preguntar antes de descargar")
     we = sub.add_parser("web", help="arranca la API y la interfaz")
     # PORT lo pone la plataforma donde se publica la demo (Cloud Run y similares); argparse lo convierte solo al usar
     # `web`, así un PORT inválido no rompe los demás comandos
@@ -131,7 +150,8 @@ def main():
     if args.cmd in ("scan", "add", "preparar", "completar", "review", "list", "radar", "web") and falta_migrar():
         sys.exit("Hay datos en el formato antiguo (JSON) y la base está vacía. Ejecuta antes: py jobbot.py migrar")
     if args.cmd in ("scan", "add", "preparar", "completar", "review", "list", "radar"):
-        sincronizar_maestro(CV)  # cv_base.json es el CV maestro de la tabla cvs
+        if CV is not None:  # cv_base.json es el CV maestro de la tabla cvs; instalado puede no haberlo (D91)
+            sincronizar_maestro(CV)
 
     if args.cmd == "scan":
         try:
@@ -176,8 +196,13 @@ def main():
         print(f'\nBase: {DB_FILE}\nRegistro: {LOG_FILE}\nOfertas con enlace y puntuación: {OFFERS_HTML}')
     elif args.cmd == "radar":
         _radar(args)
+    elif args.cmd == "instalar":
+        instalar_chromium(args.si)
     elif args.cmd == "web":
-        import uvicorn
+        try:
+            import uvicorn
+        except ImportError:
+            sys.exit("La web necesita el extra [web]: pip install \"jobbot[web]\"")
         # sin login (D72): fuera de este equipo solo la demo, que no tiene datos reales ni secretos (D75)
         if args.host not in ("127.0.0.1", "localhost", "::1") and not MODO_DEMO:
             sys.exit("Sin login, la web solo escucha fuera de este equipo en modo demo (JOBBOT_DEMO=1).")

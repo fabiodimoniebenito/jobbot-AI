@@ -29,7 +29,7 @@ jobs:
           cache: pip
       # versiones fijas y hashes comprobados (D85): lo que se instala es exactamente lo que se probó
       - run: pip install --require-hashes -r requirements.txt -r requirements-dev.txt
-      # vulnerabilidades conocidas en lo instalado (D85): si aparece una, el CI falla hasta actualizar requirements.in
+      # vulnerabilidades conocidas en lo instalado (D85): si aparece una, el CI falla hasta actualizar pyproject.toml
       - run: python -m pip_audit --skip-editable
       # el Chromium sin ventana que usa el PDF del CV (test_pdf), como en la imagen de la demo
       - run: python -m playwright install --with-deps --only-shell chromium

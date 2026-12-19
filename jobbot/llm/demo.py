@@ -6,7 +6,7 @@ import re
 
 from jobbot.domain.cv import CV
 from jobbot.domain.encaje import coincidencias, encaje_rapido
-from jobbot.llm.prompts import SYSTEM_CARTA, SYSTEM_CV, SYSTEM_SCORE
+from jobbot.llm.prompts import SYSTEM_CARTA, SYSTEM_CV, es_puntuar
 
 # tecnologías que suelen pedir las ofertas: las que el CV no tiene son sus "huecos"
 _TECNOLOGIAS = ["Kubernetes", "Kafka", "Go", "Rust", "C#", ".NET", "Django", "Flask", "FastAPI", "React", "Vue",
@@ -103,7 +103,7 @@ def _traducir(logro: str) -> str:
 
 def responder(system: str, user: str) -> str:
     """El texto que devolvería el modelo para `system` (uno de los prompts de jobbot)."""
-    if system == SYSTEM_SCORE:
+    if es_puntuar(system):
         r = _puntuar(user)
     elif system == SYSTEM_CV:
         r = _adaptar_cv(user)

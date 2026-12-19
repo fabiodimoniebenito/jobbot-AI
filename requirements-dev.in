@@ -1,4 +1,4 @@
-# Dependencias para los tests y la auditoría (D85). requirements-dev.txt se genera desde aquí, con las mismas versiones
+# Dependencias para los tests y la auditoría (D85; las de jobbot, en pyproject.toml, D91). requirements-dev.txt se genera desde aquí, con las mismas versiones
 # que requirements.txt en lo que compartan:
 #   py -m uv pip compile requirements-dev.in -c requirements.txt --universal --python-version 3.13 --generate-hashes -o requirements-dev.txt
 pytest

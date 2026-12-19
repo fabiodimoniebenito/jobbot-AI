@@ -8,6 +8,7 @@ import pytest
 
 from jobbot.infra import db
 from jobbot.infra import tareas as infra_tareas
+from jobbot.infra.cerrojo import bloquear, soltar
 from jobbot.llm import client, cola
 from jobbot.services import tareas
 
@@ -58,11 +59,11 @@ def test_el_cerrojo_es_por_archivo_abierto(tmp_path):
     """Lo que ve otro proceso: una segunda apertura no lo consigue hasta que se suelta."""
     ruta = tmp_path / "x.lock"
     with open(ruta, "a+b") as a, open(ruta, "a+b") as b:
-        assert cola._bloquear(a)
-        assert not cola._bloquear(b)
-        cola._soltar(a)
-        assert cola._bloquear(b)
-        cola._soltar(b)
+        assert bloquear(a)
+        assert not bloquear(b)
+        soltar(a)
+        assert bloquear(b)
+        soltar(b)
 
 
 def test_otro_proceso_con_el_turno_hace_esperar(tmp_path):

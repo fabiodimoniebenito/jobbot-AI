@@ -28,7 +28,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && r
     && pip install --require-hashes -r requirements.txt && playwright install --with-deps --only-shell chromium
 
 COPY jobbot/ jobbot/
-COPY plantilla/ plantilla/
 COPY jobbot.py cv_base.example.json ./
 COPY --from=interfaz /src/jobbot/web/static jobbot/web/static
 

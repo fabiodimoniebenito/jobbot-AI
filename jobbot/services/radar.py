@@ -3,7 +3,6 @@ import threading
 
 from jobbot import config
 
-from jobbot.domain.cv import CV
 from jobbot.domain.encaje import coincidencias, encaje_rapido
 from jobbot.domain.filters import cumple_busqueda, hard_reject, nivel_info
 from jobbot.domain.text import identidad
@@ -18,7 +17,10 @@ def _nada(mensaje=None, progreso=None):
 
 
 def _cv(b: dict) -> dict:
-    return cvs.obtener(b["cv_id"])["datos"] if b.get("cv_id") else CV
+    """El CV de la búsqueda o, si no tiene, el predeterminado (D91): sin ningún CV no hay encaje que calcular."""
+    if b.get("cv_id"):
+        return cvs.obtener(b["cv_id"])["datos"]
+    return cvs.para_preparar(None)["datos"]
 
 
 # orden en que se consultan: la primera que trae una oferta se queda con ella (Adzuna trae descripción entera y
@@ -167,7 +169,7 @@ def ejecutar_activas(informar=_nada, sesion=None) -> list[dict]:
         try:
             ejecutar = ejecutar_busqueda if tipo == "busqueda" else ejecutar_empresa
             resultados.append(ejecutar(x["id"], sesion=sesion))
-        except FuenteError as ex:
+        except (FuenteError, ValueError) as ex:
             informar(f"{nombre}: {ex}")
             resultados.append({"busqueda": nombre, "error": str(ex)})
     return resultados

@@ -112,3 +112,19 @@ def test_analizar_conserva_la_oferta_y_clasifica(base, monkeypatch):
     assert (o["empresa"], o["url"], o["lat"], o["fuente"]) == ("Acme", x["url"], 40.4, "adzuna")
     assert o["puntuacion"] == 72 and o["analizada"] == 1 and o["encaje_rapido"] == x["encaje_rapido"]
     assert len(storage.ofertas()) == 1
+
+
+def test_activas_continua_si_falta_el_cv_de_una_busqueda(monkeypatch):
+    monkeypatch.setattr(radar.busquedas, "listar", lambda **kw: [{"id": 1, "nombre": "Sin CV"},
+                                                               {"id": 2, "nombre": "Con CV"}])
+
+    def ejecutar(id_, sesion=None):
+        if id_ == 1:
+            raise ValueError("No hay CV predeterminado")
+        return {"busqueda": "Con CV", "nuevas": 1}
+
+    monkeypatch.setattr(radar, "ejecutar_busqueda", ejecutar)
+    mensajes = []
+    assert radar.ejecutar_activas(lambda mensaje, **kw: mensajes.append(mensaje)) == [
+        {"busqueda": "Sin CV", "error": "No hay CV predeterminado"}, {"busqueda": "Con CV", "nuevas": 1}]
+    assert "Sin CV: No hay CV predeterminado" in mensajes

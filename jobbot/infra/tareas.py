@@ -1,7 +1,7 @@
 """Tareas largas (scan, preparar, radar...) y su progreso, para que la web pueda consultarlas (D20)."""
 import json
 
-from jobbot.infra import db
+from jobbot.infra import db, instancia
 
 EN_CURSO, HECHA, ERROR, CANCELADA = "en_curso", "hecha", "error", "cancelada"
 # Solo las que no escriben datos a medias: cortar el radar o el scan de Gmail podría dejar un lote a medio guardar
@@ -13,8 +13,10 @@ class Cancelada(Exception):
 
 
 def crear(tipo: str) -> int:
+    """La tarea queda a nombre de este proceso (D91): otro proceso que arranque no la dará por muerta."""
     with db.transaccion() as con:
-        return con.execute("INSERT INTO tareas (tipo, estado) VALUES (?, ?)", (tipo, EN_CURSO)).lastrowid
+        return con.execute("INSERT INTO tareas (tipo, estado, instancia) VALUES (?, ?, ?)",
+                           (tipo, EN_CURSO, instancia.actual())).lastrowid
 
 
 def cancelar(tarea_id: int) -> dict:
@@ -66,7 +68,13 @@ def obtener(tarea_id: int) -> dict:
 
 
 def cerrar_interrumpidas() -> int:
-    """Al arrancar el servidor: las que quedaron "en curso" murieron con el proceso anterior."""
+    """Al arrancar: las que quedaron "en curso" de un proceso que ya no existe murieron con él. Las de otro proceso
+    vivo (la web mientras arranca el MCP, o al revés) siguen (D91)."""
     with db.transaccion() as con:
-        return con.execute("UPDATE tareas SET estado = ?, error = 'interrumpida al cerrar jobbot', "
-                           "actualizada = datetime('now', 'localtime') WHERE estado = ?", (ERROR, EN_CURSO)).rowcount
+        filas = con.execute("SELECT id, instancia FROM tareas WHERE estado = ?", (EN_CURSO,)).fetchall()
+        muertas = [f["id"] for f in filas if not instancia.viva(f["instancia"])]
+        for tarea_id in muertas:
+            con.execute("UPDATE tareas SET estado = ?, error = 'interrumpida al cerrar jobbot', "
+                        "actualizada = datetime('now', 'localtime') WHERE id = ? AND estado = ?",
+                        (ERROR, tarea_id, EN_CURSO))
+        return len(muertas)
