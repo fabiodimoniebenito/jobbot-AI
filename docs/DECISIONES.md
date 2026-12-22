@@ -1255,3 +1255,34 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   esperar dentro de la herramienta a que acabe la tarea (el cliente corta por tiempo); nombres en inglés; los CVs en M1.
 - **Cuesta:** un repositorio más con su CI; cada cambio de jobbot que necesite el MCP obliga a mover el commit fijo; el
   agente tiene que consultar `ver_tarea`; preparar sin elegir CV hasta M2.
+
+### D93. Por defecto puntúa y redacta el agente, con la suscripción del usuario (dic-2026)
+- **Decisión:** adelantar de M2 el camino «el agente redacta, jobbot valida» de D90 y ampliarlo a puntuar (plan en
+  `docs/planes/PLAN-M2.md`, primera parte). **Forma:**
+  - **jobbot:** la fachada gana `contexto_puntuacion(id)` (las reglas de `system_score` con el CV predeterminado, sin
+    datos de contacto, la oferta envuelta con `envolver_no_confiable` y el `formato`) y `guardar_puntuacion(id,
+    puntuacion, motivo, anios_requeridos=None, seniority="unknown")`, que valida la entrada (0-100, motivo ≤ 300,
+    años 0-60, seniority cerrada) y pasa la nota por `pipeline.aplicar_puntuacion`: lo mismo que «Analizar» (filtro
+    duro con el puesto guardado, umbral del usuario, nivel de la descripción), refactorizado en `_clasificar`, pero
+    **sin leer la web**: con ella, una nota baja se repuntuaría con el modelo de jobbot (D70). No toca una oferta
+    enviada, una que se está preparando ni una con CV y carta preparados que no esté descartada: una nota baja del
+    agente (quizá engañado por otra oferta) la sacaría de «Para enviar» sin que el cliente pida aprobación; descartarla
+    es cosa del usuario. `VERSION_CONTRATO` pasa a 2.
+  - **jobbot-mcp:** herramientas `contexto_puntuacion` (lectura), `guardar_puntuacion` (escribe en la base, sin red ni
+    `destructive_hint`: la nota es del modelo o del agente, no del usuario), `contexto_adaptacion` (lectura con
+    `open_world_hint`: mira si la oferta sigue publicada) y `guardar_adaptacion` (`destructive_hint`: rehace el
+    borrador). Dos prompts MCP, `analizar` y `preparar` (en Claude Code, `/mcp__jobbot__analizar <id>`), que solo
+    devuelven instrucciones: no llaman a jobbot. Las instrucciones del servidor dicen que por defecto se usa este
+    camino y que `analizar_oferta`/`preparar_oferta` (clave de API u Ollama) son solo si el usuario lo pide.
+- **Por qué:** un servidor MCP no puede gastar la suscripción del usuario: solo el agente la usa al razonar. Con la
+  clave de API cada oferta cuesta dinero aparte de la suscripción que ya paga; así no hace falta clave ni Ollama. Las
+  reglas que protegen al usuario siguen en el servidor: el CV no miente (`aplicar_adaptacion`) y la nota del agente
+  no se salta el filtro duro del título ni el umbral.
+- **Descartado:** *sampling* de MCP (el servidor pide texto al cliente: Claude Code y Claude Desktop no lo ofrecen);
+  que jobbot lance `claude -p` con la sesión del usuario (frágil y fuera del uso previsto de la suscripción); quitar
+  `analizar_oferta`/`preparar_oferta` (D90: quien ya tiene un modelo configurado lo sigue usando); que
+  `guardar_puntuacion` lea la web de la oferta (llamaría al modelo de jobbot al repuntuar).
+- **Cuesta:** el agente gasta contexto de la suscripción (reglas, CV y oferta en cada una); los años exigidos los dice
+  el agente y uno engañado podría saltarse ese filtro (el del título no: el puesto es el guardado); la carta no se
+  comprueba hecho a hecho (ya en D90); con una oferta de descripción corta queda en «falta descripción» porque no se lee
+  la web; el MCP necesita el contrato 2 y mover su commit fijo de jobbot.
