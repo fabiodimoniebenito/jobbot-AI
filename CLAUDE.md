@@ -108,7 +108,8 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   demo) y `primeros_pasos.py` (`comprobar`: modelo, CV propio, Chromium, fuente, búsqueda y ofertas; solo mira config y base)
   y `agente.py` (D91: la **fachada** de `jobbot-mcp`, lo único que usa el MCP: valida la entrada, delega en los
   servicios y devuelve `TypedDict`; `contexto_adaptacion` + `guardar_adaptacion` (el agente redacta, jobbot valida
-  con `pipeline.aplicar_adaptacion`), `importar_cv` (solo con la `lectura` de `texto_de_archivo`: el texto lo lee
+  con `pipeline.aplicar_adaptacion`), `contexto_puntuacion` + `guardar_puntuacion` (D93: puntúa el agente con su
+  suscripción; `pipeline.aplicar_puntuacion` aplica filtro duro y umbral sin leer la web), `importar_cv` (solo con la `lectura` de `texto_de_archivo`: el texto lo lee
   jobbot, nunca lo manda el agente) y `confirmar_cv` con huella; `vigilar_empresa` sin red; ≤ 3 tareas a la vez; nada de enviar, borrar, Gmail,
   Ajustes ni el maestro. Cambiar una firma o una clave obliga a tocar `tests/test_contrato_agente.py` y, si rompe
   al MCP, a subir `VERSION_CONTRATO`).

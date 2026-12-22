@@ -214,20 +214,42 @@ _IDENTIDAD = ("huella", "empresa", "puesto", "url", "ubicacion", "fuente", "id_e
               "encaje_competencias")
 
 
-def analizar(prefijo: str) -> dict:
-    """Puntúa con el modelo una oferta guardada (p. ej. del radar) y la clasifica como scan: apta, falta descripción o
-    descartada. No prepara la carta (D14)."""
+def analizable(prefijo: str) -> dict:
+    """La oferta guardada que se va a puntuar: una ya enviada no se toca."""
     previa = buscar(prefijo)
     if previa["estado"].startswith("enviada"):
         raise ValueError(f'"{previa["puesto"]} @ {previa["empresa"]}" ya está {previa["estado"]}.')
-    texto = (f'Puesto: {previa["puesto"]}\nEmpresa: {previa["empresa"]}\nUbicación: {previa["ubicacion"]}\n\n'
-             f'{previa.get("descripcion") or ""}')
+    return previa
+
+
+def texto_para_puntuar(previa: dict) -> str:
+    return (f'Puesto: {previa["puesto"]}\nEmpresa: {previa["empresa"]}\nUbicación: {previa["ubicacion"]}\n\n'
+            f'{previa.get("descripcion") or ""}')
+
+
+def _clasificar(previa: dict, nota: dict, texto: str, buscar_web: bool) -> dict:
+    o = {**nota, **{k: previa[k] for k in _IDENTIDAD if previa.get(k) not in (None, "")}, "analizada": 1}
+    procesar_oferta(o, origen=texto, descripcion=previa.get("descripcion"), buscar_web=buscar_web, preparar=False)
+    return buscar(previa["huella"])
+
+
+def analizar(prefijo: str) -> dict:
+    """Puntúa con el modelo una oferta guardada (p. ej. del radar) y la clasifica como scan: apta, falta descripción o
+    descartada. No prepara la carta (D14)."""
+    previa = analizable(prefijo)
+    texto = texto_para_puntuar(previa)
     nuevas = _puntuar(texto, max_tokens=1500)
     if not nuevas:
         raise ValueError("El modelo no encontró ninguna oferta en el texto guardado.")
-    o = {**nuevas[0], **{k: previa[k] for k in _IDENTIDAD if previa.get(k) not in (None, "")}, "analizada": 1}
-    procesar_oferta(o, origen=texto, descripcion=previa.get("descripcion"), preparar=False)
-    return buscar(previa["huella"])
+    return _clasificar(previa, nuevas[0], texto, buscar_web=True)
+
+
+def aplicar_puntuacion(prefijo: str, nota: dict) -> dict:
+    """La nota que puso otro (el agente, D93) pasa por lo mismo que la del modelo: filtro duro, umbral y nivel de la
+    descripción. Sin leer la web: con ella, una nota baja se repuntuaría con el modelo de jobbot (D70), que es lo que
+    se quiere evitar."""
+    previa = analizable(prefijo)
+    return _clasificar(previa, nota, texto_para_puntuar(previa), buscar_web=False)
 
 
 def procesar_oferta(o: dict, origen: str, descripcion: str | None = None, buscar_web: bool = True,

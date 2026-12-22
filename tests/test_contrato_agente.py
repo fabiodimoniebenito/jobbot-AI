@@ -8,13 +8,14 @@ from pathlib import Path
 
 from jobbot.services import agente
 
-VERSION = 1
+VERSION = 2
 
 FIRMAS = {
     "analizar_oferta": "(id: str) -> TareaLanzada",
     "arrancar": "() -> dict",
     "buscar_empleo_ronda": "(ronda_id: str) -> TareaLanzada",
     "confirmar_cv": "(cv_id: int, huella: str) -> CvResumen",
+    "contexto_puntuacion": "(id: str) -> ContextoPuntuacion",
     "contexto_adaptacion": "(id: str, cv_id: int | None = None, forzar: bool = False) -> Contexto",
     "crear_busqueda": "(nombre: str, palabras: str, pais: str = 'es', lugar: str | None = None, radio_km: int | None = None, remoto: bool = False, fuentes: list[str] | None = None) -> dict",
     "descartar_oferta": "(id: str) -> Oferta",
@@ -25,6 +26,7 @@ FIRMAS = {
     "ejecutar_radar": "() -> TareaLanzada",
     "estado": "() -> dict",
     "filtrar_empresa": "(empresa_id: int, palabras: str = '', pais: str | None = None, remoto: bool = False) -> dict",
+    "guardar_puntuacion": "(id: str, puntuacion: int, motivo: str, anios_requeridos: int | None = None, seniority: str = 'unknown') -> Oferta",
     "guardar_adaptacion": "(id: str, cv_id: int, perfil_cierre: str, competencias: list[str], adyacentes: list[str], carta: str, huecos: list[str] | None = None, avisos: list[str] | None = None, forzar: bool = False) -> Adaptacion",
     "importar_cv": "(nombre: str, datos: dict, lectura: str, idioma: str = 'es') -> CvImportado",
     "listar_busquedas": "() -> list[dict]",
@@ -51,6 +53,7 @@ FIRMAS = {
 RESULTADOS = {
     "Adaptacion": ['adyacentes', 'cierre_aceptado', 'competencias', 'descartadas', 'oferta'],
     "Contexto": ['avisos', 'cv', 'cv_id', 'formato', 'idioma_cv', 'mensaje', 'oferta', 'reglas_carta', 'reglas_cv'],
+    "ContextoPuntuacion": ['cv_id', 'formato', 'mensaje', 'oferta', 'reglas'],
     "CvImportado": ['avisos', 'cv_id', 'huella'],
     "CvResumen": ['confirmado', 'cv_id', 'idioma', 'nombre', 'origen', 'por_defecto'],
     "LecturaCv": ['lectura', 'texto'],
