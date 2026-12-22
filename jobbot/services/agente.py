@@ -20,12 +20,12 @@ from jobbot.infra import busquedas, cvs, empresas, instancia, pdf, reservas, ron
 from jobbot.infra import tareas as infra_tareas
 from jobbot.infra.cv_archivo import extraer_texto
 from jobbot.infra.fuentes import adzuna, ats, jooble
-from jobbot.llm.prompts import SYSTEM_CARTA, SYSTEM_CV
+from jobbot.llm.prompts import SYSTEM_CARTA, SYSTEM_CV, system_score
 from jobbot.services import acciones, pipeline, primeros_pasos, radar, semilla
 from jobbot.services import cvs as servicio_cvs
 from jobbot.services.tareas import lanzar
 
-VERSION_CONTRATO = 1
+VERSION_CONTRATO = 2  # 2: puntúa el agente (D93)
 
 MAX_LISTA = 100  # ofertas, rondas… por página: lo que cabe sin llenar el contexto del agente
 MAX_CARTA = 6000
@@ -36,6 +36,8 @@ EXTENSIONES_CV = {".pdf", ".docx", ".txt", ".md"}
 AVISO_AGENTE = "CV y carta redactados por tu agente: revísalos antes de enviar."
 MAX_DATOS_CV = 60_000  # el CV en JSON que manda el agente (un CV real ocupa unos 10 000 caracteres)
 MAX_LECTURAS, VIDA_LECTURA = 5, 3600  # textos de CV leídos por jobbot y aún sin importar (segundos)
+SENIORITY = ("junior", "mid", "senior", "lead", "unknown")
+MAX_MOTIVO = 300
 MAX_TAREAS_AGENTE = 3  # tareas del agente a la vez: un agente engañado no lanza cien «Preparar» con tu clave
 
 
@@ -95,6 +97,14 @@ class Contexto(TypedDict):
     reglas_carta: str
     formato: dict
     avisos: list[str]
+
+
+class ContextoPuntuacion(TypedDict):
+    oferta: OfertaResumen
+    cv_id: int
+    mensaje: str
+    reglas: str
+    formato: dict
 
 
 class Adaptacion(TypedDict):
@@ -450,6 +460,54 @@ def analizar_oferta(id: str) -> TareaLanzada:
     o = _oferta(id)
     return _tarea("analizar", lambda h, informar: {"estado": pipeline.analizar(h)["estado"]}, o["huella"])
 
+
+
+# --- puntúa el agente, clasifica jobbot (D93) ----------------------------------------------------------------------
+
+_FORMATO_PUNTUACION = {
+    "puntuacion": "Entero de 0 a 100 según las reglas.",
+    "motivo": f"Por qué, en una frase de como mucho {MAX_MOTIVO} caracteres.",
+    "anios_requeridos": "Los años de experiencia que la oferta EXIGE (el mayor), o null si no exige.",
+    "seniority": f"Uno de: {', '.join(SENIORITY)}.",
+    "nota": "No devuelvas el JSON que piden las reglas: llama a guardar_puntuacion con estos campos.",
+}
+
+
+def _puntuable(id) -> dict:
+    """Una oferta con CV y carta preparados no se puntúa desde el agente: una nota baja la sacaría de «Para enviar» y
+    se perdería el trabajo del usuario sin que el cliente pida aprobación. Si ya no le interesa, la descarta él."""
+    o = pipeline.analizable(_texto("id", id, 40, 4))
+    if o.get("pdf") and not o["estado"].startswith("descartada"):  # también «descartada por mí»
+        raise ValueError(f'"{o["puesto"]} @ {o["empresa"]}" ya tiene CV y carta preparados: no se vuelve a puntuar. '
+                         "Si ya no te interesa, descártala tú desde jobbot.")
+    return o
+
+
+def contexto_puntuacion(id: str) -> ContextoPuntuacion:
+    """Lo que necesita el agente para puntuar una oferta guardada como lo haría el modelo de jobbot: las reglas de
+    puntuar con el perfil del CV predeterminado (sin datos de contacto) y la oferta envuelta como dato no confiable.
+    No llama al modelo ni sale a la red. Rechaza una oferta enviada o con CV y carta preparados."""
+    o = _puntuable(id)
+    cv = cvs.para_preparar(None)
+    return {"oferta": _resumen(o), "cv_id": cv["id"],
+            "mensaje": envolver_no_confiable("oferta_no_confiable", pipeline.texto_para_puntuar(o)),
+            "reglas": system_score(cv["datos"]), "formato": _FORMATO_PUNTUACION}
+
+
+def guardar_puntuacion(id: str, puntuacion: int, motivo: str, anios_requeridos: int | None = None,
+                       seniority: str = "unknown") -> Oferta:
+    """Guarda la nota que puso el agente y clasifica la oferta como «Analizar»: el filtro duro (título y años), el
+    umbral del usuario y si la descripción basta deciden si queda apta, falta descripción o descartada. No llama al
+    modelo ni sale a la red. Rechaza una oferta enviada, en preparación o con CV y carta preparados."""
+    o = _puntuable(id)
+    if not isinstance(seniority, str) or seniority not in SENIORITY:
+        raise ValueError(f"«seniority» debe ser uno de: {', '.join(SENIORITY)}.")
+    anios = None if anios_requeridos is None else _entero("anios_requeridos", anios_requeridos, 0, 60)
+    nota = {"puntuacion": _entero("puntuacion", puntuacion, 0, 100), "motivo": _texto("motivo", motivo, MAX_MOTIVO, 1),
+            "anios_requeridos": anios, "seniority": seniority}
+    if pipeline.preparando(o["huella"]):
+        raise ValueError("Esta oferta se está preparando: espera a que termine.")
+    return _detalle(pipeline.aplicar_puntuacion(o["huella"], nota))
 
 def preparar_oferta(id: str, cv_id: int | None = None, forzar: bool = False) -> TareaLanzada:
     """CV y carta con el modelo de jobbot (si hay uno configurado). Sin modelo: `contexto_adaptacion` y
