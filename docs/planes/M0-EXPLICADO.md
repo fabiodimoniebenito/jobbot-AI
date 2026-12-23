@@ -4,6 +4,9 @@ Este documento explica qué se hizo en la fase M0, por qué y cómo funciona por
 principio a fin sin haber seguido la conversación. El plan aprobado está en `PLAN-M0.md` y las decisiones, en
 `docs/DECISIONES.md` (D90 es el rumbo del MCP y D91, esta fase).
 
+Cuenta cómo estaban las cosas al acabar M0 (18-dic-2026). Lo que vino después está en `PLAN-M1.md` y `PLAN-M2.md`; por
+ejemplo, D93 añadió a la fachada `contexto_puntuacion` y `guardar_puntuacion` y subió el contrato a 2.
+
 ---
 
 ## 1. El punto de partida: qué es el MCP y por qué hacía falta M0
@@ -308,7 +311,7 @@ Pruebas nuevas que conviene conocer, porque son las que demuestran que **lo no p
    dentro del paquete), Primeros pasos ve Chromium y Ajustes sigue cerrado (403).
 3. **Hecho:** `revision-seguridad` (sus hallazgos, en 2.7). `revision-coderabbit` no se pasó: la CLI no está en este
    equipo y decidiste seguir sin ella.
-4. **Hecho:** commit `8dc24ba` en la rama `feat/m0-paquete-mcp`, sin fusionar con `main` ni subir.
+4. **Hecho:** commit `8dc24ba` en la rama `feat/m0-paquete-mcp`, fusionada en `main` (PR #18).
 
 ---
 

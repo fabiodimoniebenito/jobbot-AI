@@ -1,6 +1,6 @@
 # Plan M0 del MCP: jobbot instalable y listo para el agente
 
-Estado: hecho el 18-dic-2026 en la rama `feat/m0-paquete-mcp` (commit `8dc24ba`, sin fusionar). `docker build` y la
+Estado: hecho el 18-dic-2026 en la rama `feat/m0-paquete-mcp` (commit `8dc24ba`), fusionada en `main` (PR #18). `docker build` y la
 demo en Docker, comprobados. La revisión de CodeRabbit no se pasó (la CLI no está en este equipo; decisión del usuario). Sobre el plan: `pillow` pasa a dependencia directa (el OCR la usa y solo
 llegaba con `reportlab`). Decisiones: D90 (rumbo del MCP) y D91 (las de esta fase). Siguiente fase: M1, ya
 en el repo `jobbot-mcp`. Explicación de la fase y de cómo seguir: `docs/planes/M0-EXPLICADO.md`.
