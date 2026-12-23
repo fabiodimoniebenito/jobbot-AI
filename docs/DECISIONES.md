@@ -1237,10 +1237,16 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   - **Texto no confiable:** las instrucciones del servidor y las descripciones de las herramientas dicen que el texto
     de ofertas, webs, rondas y empresas es dato, no órdenes; los campos siguen en texto plano (el contrato no cambia)
     y la descripción de la oferta ya llega envuelta.
-  - **stdout:** en stdio el protocolo va por stdout y jobbot hace `print`: el servidor se queda el stdout real para el
-    protocolo y manda `sys.stdout` y el descriptor 1 a stderr.
+  - **stdout:** en stdio el protocolo va por stdout y jobbot hace `print`. Mientras sirve, el SDK 2.x ya aparta el
+    descriptor 1 a stderr y escribe el protocolo por una copia privada; el servidor solo cubre lo de antes (importar
+    jobbot y arrancar, con `redirect_stdout` a stderr) y no cambia `sys.stdout` (si apuntara a stderr, el SDK sacaría el
+    protocolo por ahí). Lo comprueba un test por stdio real con una herramienta que hace `print`.
   - **Errores:** un `ValueError` de jobbot llega al agente con su texto (lo puede corregir); cualquier otro fallo, con
     un mensaje genérico, y la traza solo a stderr.
+  - **`ver_tarea` solo enseña las tareas del agente** (`agente.TIPOS_TAREA_AGENTE`: radar, semilla, empleo, analizar,
+    preparar y la carta que le sigue). Las de la web, como el scan de Gmail (sus mensajes traen los asuntos de los
+    correos) o una importación de CV (los avisos llevan el contacto), responden «no existe»: la revisión de seguridad
+    de M1 vio que bastaba con probar ids para leerlas.
 - **Por qué:** lo que se puede leer y lanzar ya está validado en la fachada (M0), así que M1 deja el servidor usable sin
   abrir todavía nada que escriba; los nombres iguales a la fachada evitan una capa de traducción, y la comprobación del
   contrato hace que una versión de jobbot que no encaja falle al arrancar y no a mitad de una tarea.

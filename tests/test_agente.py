@@ -410,6 +410,24 @@ def test_guardar_adaptacion_no_guarda_una_oferta_cerrada(monkeypatch, pdf_simula
     assert _guardar(ident, _cv_confirmado(), forzar=True)["oferta"]["estado"] == "pendiente"
 
 
+def test_ver_tarea_solo_las_del_agente():
+    """El scan de Gmail (asuntos de tus correos) o una importación de CV (tu contacto en los avisos) son tareas de la
+    web: para el agente no existen, con el mismo mensaje que una que no existe (D92)."""
+    from jobbot.infra import db
+    from jobbot.services import tareas
+    gmail = tareas.lanzar("gmail", lambda informar: informar("Correo 1 de 1: Asunto privado") or {"correos": 1})
+    cv = tareas.lanzar("importar_cv", lambda informar: {"cv_id": 1, "avisos": ['"ana@example.com" (email) quitado']})
+    radar = tareas.lanzar("radar", lambda informar: [])
+    for t in (gmail, cv, radar):
+        tareas.esperar(t, 5)
+    for t in (gmail, cv):
+        with pytest.raises(db.NoEncontrado, match=f"No existe la tarea {t}"):
+            agente.ver_tarea(t)
+    with pytest.raises(db.NoEncontrado, match="No existe la tarea 999999"):
+        agente.ver_tarea(999999)
+    assert agente.ver_tarea(radar)["tipo"] == "radar"
+
+
 # --- puntúa el agente (D93) ----------------------------------------------------------------------------------------
 
 @pytest.fixture
