@@ -73,10 +73,13 @@ def perfil_para_puntuar(cv: dict | None = None) -> str:
 
 def cv_for_tailor(cv: dict | None = None) -> dict:
     """CV para el LLM: solo adyacentes verificadas y sin lo que la carta no usa (contacto, perfil duplicado):
-    menos texto de entrada = respuesta más rápida con modelos locales."""
+    menos texto de entrada = respuesta más rápida con modelos locales. La ubicación sí va: sin ella, quien redacta avisa
+    de que el CV no dice la ciudad en una oferta presencial."""
     base = _cv(cv)
     out = {k: v for k, v in base.items() if k not in ("perfil_base", "datos")}
     out["nombre"] = base.get("datos", {}).get("nombre", "")
+    if ubicacion := _real(base.get("datos", {}).get("ubicacion")):
+        out["ubicacion"] = ubicacion
     out["competencias_adyacentes"] = [{"nombre": n, "nivel": lvl} for n, lvl in adjacent_skills(base).values()]
     return out
 

@@ -158,7 +158,7 @@ Las dependencias van hacia dentro: `cli` → `services` → `infra`/`llm` → `d
   `falta descripción` (detalle con la nota si era baja) y **sin llamar al modelo de redacción** → si es `alta`: con
   `preparar=False` (`scan`) queda `apta`; con `preparar=True` (`add`, `completar`, comando `preparar`) `_adaptar()` genera
   PDF/carta → oferta `pendiente` (con carta, huecos y adaptación del CV). El modelo de redacción ve la descripción
-  recortada a `MAX_DESC_CARTA` y el CV sin datos de contacto (`cv_for_tailor`). Cada oferta se guarda al
+  recortada a `MAX_DESC_CARTA` y el CV sin datos de contacto, solo con nombre y ubicación (`cv_for_tailor`). Cada oferta se guarda al
   terminarla; si falla a medias, se reintenta. `completar()` repuntúa una oferta guardada con la descripción pegada,
   conservando su huella, empresa, puesto y enlace; como la eligió el usuario (`procesar_oferta(elegida=True)`), el
   filtro duro y el umbral no la descartan: queda `apta` con el aviso y sin preparar (D69). En la web,
