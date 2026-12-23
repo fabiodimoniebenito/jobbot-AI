@@ -122,6 +122,12 @@ la CPU ni cargan dos modelos a la vez. Una carta sola sigue tardando minutos en 
 **Propuesta.** Redactar con `qwen2.5:7b` (Ajustes > Modelo de redacción) o un proveedor aparte para la redacción
 (Anthropic para la carta, Ollama para puntuar).
 
+## 15. `guardar_adaptacion` no cuenta para el tope de tareas del agente (bajo, dic-2026)
+**Qué pasa.** Hace el PDF en la misma llamada (unos 10 s), no como tarea, así que no pasa por `MAX_TAREAS_AGENTE`. Un
+agente engañado puede encadenar muchas: cada una hace un PDF y visita la web de la oferta. No gasta el modelo de jobbot,
+solo se hacen 2 PDF a la vez por proceso (D84) y el cliente puede pedir aprobación (`destructive_hint`).
+**Propuesta.** Decidir en M2 (`planes/PLAN-M2.md`) entre lanzarla como tarea o ponerle un tope propio en la fachada.
+
 ## Orden sugerido
 1. Duplicados con empresa errónea (nº 1) y bloqueo de archivos (nº 3): afectan a la corrección de los datos.
 2. Info baja → sin carta automática (nº 2) y persistencia de la adaptación (nº 6): ahorran coste y trabajo.

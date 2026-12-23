@@ -30,7 +30,9 @@ jobs:
       # versiones fijas y hashes comprobados (D85): lo que se instala es exactamente lo que se probó
       - run: pip install --require-hashes -r requirements.txt -r requirements-dev.txt
       # vulnerabilidades conocidas en lo instalado (D85): si aparece una, el CI falla hasta actualizar pyproject.toml
-      - run: python -m pip_audit --skip-editable
+      # CVE-2026-137940 (Pillow 13.0.0, sin arreglo publicado): solo afecta a ImageMath, que ni jobbot ni sus librerías
+      # usan. Quitar la excepción cuando salga una versión corregida
+      - run: python -m pip_audit --skip-editable --ignore-vuln CVE-2026-137940
       # el Chromium sin ventana que usa el PDF del CV (test_pdf), como en la imagen de la demo
       - run: python -m playwright install --with-deps --only-shell chromium
       # sin red ni API: el modelo, las fuentes y el geocodificador se simulan (conftest.py). Los e2e se omiten porque

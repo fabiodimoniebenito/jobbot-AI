@@ -1,6 +1,14 @@
 # Plan M1 del MCP: repo jobbot-mcp con las herramientas de lectura y las tareas
 
-Estado: aprobado el 19-dic-2026; en curso. Repo `E:\jobbot-mcp` (rama `feat/m1-lectura-tareas`). Decisión: D92. Fase anterior: M0 (`PLAN-M0.md`).
+Estado: código hecho y fusionado en `main` de jobbot-mcp (PR #1, `f258a46`); aprobado el 19-dic-2026. El arreglo de
+`ver_tarea` que salió de la revisión de seguridad está en `main` de jobbot-AI (PR #21). Decisión: D92. Fase anterior: M0
+(`PLAN-M0.md`); siguiente: M2 (`PLAN-M2.md`).
+
+Falta de la verificación (punto 4): probar con Claude Desktop y terminar una preparación real. La del 19-dic-2026 falló
+porque la clave de Anthropic no era válida; con D93 se puede hacer sin clave (`/mcp__jobbot__preparar <id>`).
+
+Desde D93 el contrato es el 2 y hay 19 herramientas: lo de abajo (contrato 1, 15 herramientas, commit `edfc0f4`) es el
+plan de M1 tal como se aprobó.
 
 
 ## Context
