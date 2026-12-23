@@ -1,7 +1,7 @@
 # Plan M2 del MCP: las herramientas que escriben
 
-Estado: en curso. **Primera parte (D93), hecha:** en jobbot-AI está en `main` (PR #20); en jobbot-mcp, en la rama
-`claude/nice-lamport-orf0nc`, sin fusionar (23-dic-2026). **Segunda parte: borrador, sin aprobar.** Decisiones: D90
+Estado: en curso. **Primera parte (D93), hecha:** en `main` de jobbot-AI (PR #20) y de jobbot-mcp
+(23-dic-2026). **Segunda parte: borrador, sin aprobar.** Decisiones: D90
 (rumbo) y D93. Fase anterior: M1 (`PLAN-M1.md`).
 
 ## Contexto
@@ -16,7 +16,8 @@ lo que escribe. Se adelantó la parte que más se usa: que puntúe y redacte el 
   PDF y descarta una competencia inventada.
 - **CI:** `pip-audit` ignora CVE-2026-137940 de Pillow (sin versión corregida; solo afecta a `ImageMath`, que no se usa).
   Quitar la excepción cuando salga el arreglo.
-- **Falta:** fusionar la rama y probarlo con un agente de verdad en Claude Code y Claude Desktop.
+- **Probado** en Claude Code y Claude Desktop (23-dic-2026). Salió un aviso falso, «el CV no indica ciudad»: `cv_for_tailor`
+  quitaba la ubicación junto con el contacto. Ahora la deja; correo, enlaces y carné siguen fuera.
 
 ## M2.2 El resto de las herramientas — borrador
 Las funciones ya están en la fachada desde M0 (D91); falta exponerlas:

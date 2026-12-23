@@ -27,6 +27,17 @@ def test_adyacentes_sin_verificar_se_ignoran():
     assert valid_adjacent(["Python"]) == []
     assert cv_for_tailor()["competencias_adyacentes"] == []
     assert all("VERIFICAR" not in str(v) for v in cv_for_tailor()["competencias_adyacentes"])
+
+
+def test_cv_for_tailor_lleva_la_ubicacion_pero_no_el_contacto():
+    """Sin la ubicación, el agente avisaba de que «el CV no indica ciudad» en ofertas presenciales."""
+    datos = {"nombre": "Ana", "ubicacion": "Madrid, España", "email": "ana@example.com",
+             "linkedin": "linkedin.com/in/ana", "github": "github.com/ana", "carnet": "B"}
+    out = cv_for_tailor({"datos": datos, "competencias": {}})
+    assert out["ubicacion"] == "Madrid, España" and out["nombre"] == "Ana"
+    assert not any(datos[k] in str(out) for k in ("email", "linkedin", "github")) and "carnet" not in out
+    for vacia in ("", "COMPLETAR ciudad"):
+        assert "ubicacion" not in cv_for_tailor({"datos": {**datos, "ubicacion": vacia}, "competencias": {}})
     assert CV["competencias_adyacentes"]  # el original no se muta
 
 
