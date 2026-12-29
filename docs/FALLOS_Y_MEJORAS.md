@@ -128,6 +128,14 @@ agente engañado puede encadenar muchas: cada una hace un PDF y visita la web de
 solo se hacen 2 PDF a la vez por proceso (D84) y el cliente puede pedir aprobación (`destructive_hint`).
 **Propuesta.** Decidir en M2 (`planes/PLAN-M2.md`) entre lanzarla como tarea o ponerle un tope propio en la fachada.
 
+## 16. ~~El agente puede crear búsquedas y empresas sin límite~~ (resuelto, 29-dic-2026)
+**Qué pasaba.** `crear_busqueda`, `vigilar_empresa` y `vigilar_ronda` no tenían tope en la fachada, y `ejecutar_radar` las
+recorre todas en una sola tarea, así que `MAX_TAREAS_AGENTE` no lo frena. Un agente engañado puede crear cientos y
+agotar la cuota de Adzuna o Jooble del usuario (una petición por búsqueda y fuente). Comprobado por stdio: 150 seguidas.
+El cliente puede pedir aprobación de cada llamada, pero no si el usuario las permitió siempre.
+**Arreglo (D94).** En la fachada, como mucho 30 búsquedas y 50 empresas activas al crear y al reanudar, solo para el
+agente. Repetido el abuso por stdio: se para en 30 y en 50.
+
 ## Orden sugerido
 1. Duplicados con empresa errónea (nº 1) y bloqueo de archivos (nº 3): afectan a la corrección de los datos.
 2. Info baja → sin carta automática (nº 2) y persistencia de la adaptación (nº 6): ahorran coste y trabajo.
