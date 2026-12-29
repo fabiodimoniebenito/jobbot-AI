@@ -341,6 +341,39 @@ def test_carta_en_curso_sigue_ocupando_la_plaza_del_cv(monkeypatch, pdf_simulado
     assert tareas.esperar(agente._lanzar("prueba", lambda informar: None)["tarea_id"], 5)["estado"] == "hecha"
 
 
+@pytest.mark.parametrize("antes", ["apta", "descartada por mí"])
+def test_descartar_o_recuperar_mientras_se_escribe_la_carta_no_se_pierde(monkeypatch, pdf_simulado, antes):
+    """La carta acaba guardando `pendiente`: un cambio de estado hecho mientras tanto se perdería sin avisar. Se
+    rechaza, y el que se acepta después se queda."""
+    ident = _oferta()
+    accion = agente.descartar_oferta
+    if antes != "apta":
+        agente.descartar_oferta(ident)
+        accion = agente.recuperar_oferta
+    monkeypatch.setattr(pipeline, "adaptar_cv", lambda cv, idioma, empresa, puesto, desc, carpeta:
+                        pipeline.aplicar_adaptacion(cv, {}, carpeta))
+    escribiendo, soltar = threading.Event(), threading.Event()
+
+    def carta_en_pausa(*args):
+        escribiendo.set()
+        assert soltar.wait(10)
+        return {"carta": "Hola.", "avisos": []}
+    monkeypatch.setattr(pipeline, "escribir_carta", carta_en_pausa)
+    principal = agente.preparar_oferta(ident, forzar=True)["tarea_id"]
+    try:
+        assert escribiendo.wait(10)
+        with pytest.raises(ValueError, match="ya se está preparando"):
+            accion(ident)
+        assert storage.buscar(ident)["estado"] == antes
+    finally:
+        soltar.set()
+        carta = tareas.esperar(principal, 5)["resultado"]["tarea_carta"]
+        assert tareas.esperar(carta, 5)["estado"] == "hecha"
+    assert storage.buscar(ident)["estado"] == "pendiente"
+    assert agente.descartar_oferta(ident)["estado"] == "descartada por mí"
+    assert storage.buscar(ident)["estado"] == "descartada por mí"
+
+
 # --- el radar desde el agente ---------------------------------------------------------------------------------------
 
 def test_busquedas_validadas():

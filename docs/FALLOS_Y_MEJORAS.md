@@ -136,6 +136,12 @@ El cliente puede pedir aprobación de cada llamada, pero no si el usuario las pe
 **Arreglo (D94).** En la fachada, como mucho 30 búsquedas y 50 empresas activas al crear y al reanudar, solo para el
 agente. Repetido el abuso por stdio: se para en 30 y en 50.
 
+## 17. ~~Descartar una oferta mientras se prepara se perdía~~ (resuelto, dic-2026)
+**Qué pasaba.** `descartar` y `recuperar` no miraban la reserva de la oferta (D91): se aceptaban mientras se escribía la
+carta y, al acabar, esta guardaba `pendiente` encima, sin avisar. Pasaba igual desde la web, la CLI y el MCP.
+**Arreglo.** Toman la reserva, como `enviada_a_mano` y `enviar`: durante la preparación responden «ya se está
+preparando» y no cambian nada. Un test para la carta a medias, descarta, la reanuda y comprueba el estado.
+
 ## Orden sugerido
 1. Duplicados con empresa errónea (nº 1) y bloqueo de archivos (nº 3): afectan a la corrección de los datos.
 2. Info baja → sin carta automática (nº 2) y persistencia de la adaptación (nº 6): ahorran coste y trabajo.
