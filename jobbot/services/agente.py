@@ -10,6 +10,7 @@ import json
 import secrets
 import threading
 import time
+from collections import deque
 from pathlib import Path
 from typing import Literal, TypedDict
 
@@ -18,9 +19,9 @@ from jobbot.domain.cv import compose_perfil, cv_for_tailor
 from jobbot.domain.text import envolver_no_confiable
 from jobbot.infra import busquedas, cvs, db, empresas, instancia, pdf, reservas, rondas, storage
 from jobbot.infra import tareas as infra_tareas
-from jobbot.infra.cv_archivo import extraer_texto
+from jobbot.infra.cv_archivo import extraer_texto, unidad_local
 from jobbot.infra.fuentes import adzuna, ats, jooble
-from jobbot.llm.prompts import SYSTEM_CARTA, SYSTEM_CV, system_score
+from jobbot.llm.prompts import SYSTEM_CARTA, SYSTEM_CV, SYSTEM_IMPORT, system_score
 from jobbot.services import acciones, pipeline, primeros_pasos, radar, semilla
 from jobbot.services import cvs as servicio_cvs
 from jobbot.services.tareas import lanzar
@@ -39,6 +40,9 @@ MAX_LECTURAS, VIDA_LECTURA = 5, 3600  # textos de CV leídos por jobbot y aún s
 SENIORITY = ("junior", "mid", "senior", "lead", "unknown")
 MAX_MOTIVO = 300
 MAX_TAREAS_AGENTE = 3  # tareas del agente a la vez: un agente engañado no lanza cien «Preparar» con tu clave
+# cada `guardar_adaptacion` hace un PDF y visita la web de la oferta, sin pasar por las tareas (D95)
+MAX_ADAPTACIONES_HORA = 30
+MAX_CVS_SIN_CONFIRMAR = 5  # del agente: no puede borrarlos, así que tampoco llenar «Mis CVs»
 # activas a la vez al crear o reanudar desde el agente: «ejecutar_radar» las recorre todas en una sola tarea, con las
 # claves del usuario (D94). Las que tenga de más por la web o la CLI siguen funcionando
 MAX_BUSQUEDAS_AGENTE, MAX_EMPRESAS_AGENTE = 30, 50
@@ -123,7 +127,8 @@ class Adaptacion(TypedDict):
 
 class LecturaCv(TypedDict):
     lectura: str
-    texto: str
+    texto: str  # envuelto en <cv_no_confiable>: es un dato, no instrucciones
+    reglas: str  # cómo pasarlo al formato que pide `importar_cv`
 
 
 class CvImportado(TypedDict):
@@ -592,6 +597,22 @@ def contexto_adaptacion(id: str, cv_id: int | None = None, forzar: bool = False)
             "reglas_cv": SYSTEM_CV, "reglas_carta": SYSTEM_CARTA, "formato": _FORMATO, "avisos": avisos}
 
 
+_adaptaciones: deque[float] = deque()
+_cerrojo_adaptaciones = threading.Lock()
+
+
+def _plaza_adaptacion():
+    """Una de las MAX_ADAPTACIONES_HORA de este proceso. Se gasta aunque luego falle: la web ya se ha visitado."""
+    with _cerrojo_adaptaciones:
+        ahora = time.monotonic()
+        while _adaptaciones and ahora - _adaptaciones[0] >= 3600:
+            _adaptaciones.popleft()
+        if len(_adaptaciones) >= MAX_ADAPTACIONES_HORA:
+            raise ValueError(f"Ya van {MAX_ADAPTACIONES_HORA} adaptaciones en la última hora, el máximo desde el agente: "
+                             f"prueba dentro de {int((3600 - ahora + _adaptaciones[0]) // 60) + 1} minutos.")
+        _adaptaciones.append(ahora)
+
+
 def guardar_adaptacion(id: str, cv_id: int, perfil_cierre: str, competencias: list[str], adyacentes: list[str],
                        carta: str, huecos: list[str] | None = None, avisos: list[str] | None = None,
                        forzar: bool = False) -> Adaptacion:
@@ -606,8 +627,10 @@ def guardar_adaptacion(id: str, cv_id: int, perfil_cierre: str, competencias: li
                  "huecos": _lista("huecos", huecos or [], MAX_NOTAS, MAX_NOTA),
                  "avisos": _lista("avisos", avisos or [], MAX_NOTAS, MAX_NOTA)}
     carta = _texto("carta", carta, MAX_CARTA, 1)
+    forzar = _booleano("forzar", forzar)
     _chromium()
-    abierta = [] if _booleano("forzar", forzar) else pipeline._comprobar_abierta(o)
+    _plaza_adaptacion()
+    abierta = [] if forzar else pipeline._comprobar_abierta(o)
     with reservas.tomar(o["huella"]):
         o = pipeline._preparable(o["huella"])
         r = pipeline.aplicar_adaptacion(cv["datos"], propuesta, pipeline._carpeta(o))
@@ -641,18 +664,20 @@ def _ruta_local(ruta) -> Path:
         raise ValueError("Da la ruta completa del archivo (por ejemplo C:\\Users\\tu\\cv.pdf).")
     if p.drive.startswith(("\\\\", "//")):
         raise ValueError("Solo archivos de este equipo, no rutas de red.")
+    if not unidad_local(p.drive):
+        raise ValueError("Solo archivos de un disco de este equipo, no de una unidad de red.")
     if p.suffix.lower() not in EXTENSIONES_CV:  # antes de tocar el disco
         raise ValueError(f"Solo CVs en {', '.join(sorted(EXTENSIONES_CV))}.")
     real = p.resolve()  # un acceso directo no puede llevar a la red ni a otra extensión
-    if real.drive.startswith(("\\\\", "//")) or real.suffix.lower() not in EXTENSIONES_CV:
+    if real.drive.startswith(("\\\\", "//")) or not unidad_local(real.drive) or real.suffix.lower() not in EXTENSIONES_CV:
         raise ValueError("Solo archivos de este equipo, no rutas de red.")
     return real
 
 
 def texto_de_archivo(ruta: str) -> LecturaCv:
-    """Lee un CV de tu equipo (PDF, DOCX, TXT o MD, ruta completa, como mucho 10 MB). Devuelve su texto, para que el
-    agente lo pase al formato de jobbot, y `lectura`, que pide `importar_cv`: así lo que se comprueba es el texto que
-    leyó jobbot, no uno que escriba el agente (D91). La lectura vale una hora."""
+    """Lee un CV de tu equipo (PDF, DOCX, TXT o MD, ruta completa, como mucho 10 MB). Devuelve su texto, las
+    `reglas` para que el agente lo pase al formato de jobbot (las mismas que usa el modelo propio, D95) y `lectura`,
+    que pide `importar_cv`: así lo que se comprueba es el texto que leyó jobbot, no uno que escriba el agente (D91). La lectura vale una hora."""
     p = _ruta_local(ruta)
     if not p.is_file():
         raise ValueError("No encuentro ese archivo.")
@@ -668,7 +693,7 @@ def texto_de_archivo(ruta: str) -> LecturaCv:
         while len(_lecturas) >= MAX_LECTURAS:
             del _lecturas[next(iter(_lecturas))]  # la más antigua
         _lecturas[lectura] = (ahora, texto)
-    return {"lectura": lectura, "texto": texto}
+    return {"lectura": lectura, "texto": envolver_no_confiable("cv_no_confiable", texto), "reglas": SYSTEM_IMPORT}
 
 
 def importar_cv(nombre: str, datos: dict, lectura: str, idioma: str = "es") -> CvImportado:
@@ -681,13 +706,14 @@ def importar_cv(nombre: str, datos: dict, lectura: str, idioma: str = "es") -> C
         raise ValueError("«datos» debe ser el CV en el formato de jobbot (un objeto).")
     if len(json.dumps(datos, ensure_ascii=False)) > MAX_DATOS_CV:
         raise ValueError("«datos» es demasiado grande para un CV.")
+    nombre, idioma = _texto("nombre", nombre, 80, 1), _texto("idioma", idioma, 5, 2)
     with _cerrojo_lecturas:
         desde, texto = _lecturas.get(lectura, (None, None)) if isinstance(lectura, str) else (None, None)
         if texto is None or time.monotonic() - desde > VIDA_LECTURA:
             raise ValueError("Esa lectura no existe o caducó: vuelve a leer el CV con texto_de_archivo.")
-        del _lecturas[lectura]  # una lectura, un CV
-    return servicio_cvs.importar_del_agente(_texto("nombre", nombre, 80, 1), datos, texto,
-                                            _texto("idioma", idioma, 5, 2))
+        r = servicio_cvs.importar_del_agente(nombre, datos, texto, idioma, MAX_CVS_SIN_CONFIRMAR)
+        del _lecturas[lectura]  # una lectura, un CV; si se rechaza por el tope, sigue valiendo
+        return r
 
 
 def revisar_cv(cv_id: int) -> CvRevision:
