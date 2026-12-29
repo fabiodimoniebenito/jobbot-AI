@@ -1331,3 +1331,21 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
 - **Cuesta:** el texto del CV, con el contacto, pasa a la conversación del agente; uno engañado podría pedir otro PDF,
   DOCX, TXT o MD del equipo, y lo frena la aprobación del cliente. Que el usuario vea el CV antes de confirmarlo depende
   de la descripción y de esa aprobación: `importar_cv` ya devuelve la huella. Reiniciar el servidor pone a cero el tope.
+
+### D96. Solo se publica `jobbot-mcp`, con jobbot dentro (dic-2026)
+- **Decisión:** en PyPI va únicamente `jobbot-mcp` (plan en `docs/planes/PLAN-M3.md`); sustituye a lo que D90 decía de
+  publicar también `jobbot`. **Forma:**
+  - El paquete lleva una copia del código de jobbot, sin `jobbot/web/`, tomada al construirlo del commit fijo de
+    jobbot-AI (`[tool.jobbot-mcp]`). La copia no se guarda en ningún repo y `import jobbot` sigue igual.
+  - Las dependencias de jobbot se repiten en el `pyproject.toml` de jobbot-mcp; no se publica si no coinciden, si jobbot
+    no es el commit fijo o si hay un archivo que no esté en la lista cerrada de `.github/paquete.py`.
+  - Playwright va en versión exacta: con un rango, `uvx` la cambiaría sola y el Chromium instalado dejaría de servir.
+  - `jobbot-mcp instalar` y `jobbot-mcp cvs [borrar <id>]` son lo único de la terminal de jobbot que se ofrece: hacen
+    falta sin la web. Las usa la persona; el agente sigue sin herramientas que borren.
+  - Se publica desde GitHub Actions con Trusted Publishing, sin claves guardadas: `vX.Y.ZrcN` a TestPyPI y `vX.Y.Z` a
+    PyPI, con la aprobación del usuario.
+- **Por qué:** el usuario solo quiere publicar el MCP, y PyPI rechaza las dependencias por git.
+- **Descartado:** publicar los dos paquetes; instalar desde GitHub sin PyPI (pide Git y es menos cómodo); incluir la web.
+- **Cuesta:** el código de jobbot se distribuye igualmente, dentro del otro paquete; un cambio en jobbot no llega hasta
+  mover el commit y publicar otra versión; subir Playwright obliga a descargar otro Chromium; y chocaría con un paquete
+  `jobbot` instalado en el mismo entorno (con `uvx` no pasa: usa uno propio).

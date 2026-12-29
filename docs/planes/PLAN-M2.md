@@ -1,7 +1,7 @@
 # Plan M2 del MCP: las herramientas que escriben
 
 Estado: **hecha** (29-dic-2026), en `main` de los dos repos y probada con un agente real: 36 herramientas.
-Decisiones: D90 (rumbo), D93, D94 y D95. Fase anterior: M1 (`PLAN-M1.md`); siguiente: M3 (publicar), sin plan todavía.
+Decisiones: D90 (rumbo), D93, D94 y D95. Fase anterior: M1 (`PLAN-M1.md`); siguiente: M3 (`PLAN-M3.md`).
 
 ## Contexto
 M1 dejó un servidor que lee y lanza tareas, pero puntuar y preparar gastaban el modelo configurado en jobbot. M2 añade

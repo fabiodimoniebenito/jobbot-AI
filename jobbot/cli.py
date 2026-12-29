@@ -11,6 +11,7 @@ jobbot: pipeline semiautomático de candidaturas.
   migrar -> pasa los datos antiguos (JSON) a data/jobbot.db; una sola vez
   radar  -> ejecuta las búsquedas activas (Adzuna) o crea/lista búsquedas
   web    -> arranca la API en http://127.0.0.1:8000 (documentación en /docs)
+  cvs    -> lista los CVs guardados, o borra uno (cvs borrar <id>)
   instalar -> descarga el navegador (Chromium) con el que se hace el PDF del CV
 
 Nada se envía sin tu aprobación explícita en `review`.
@@ -22,7 +23,7 @@ from pathlib import Path
 
 from jobbot.config import CV_FILE, DB_FILE, LOG_FILE, MASTER_CV, MODO_DEMO, OFFERS_HTML, secretos_en_entorno
 from jobbot.domain.cv import CV
-from jobbot.infra import busquedas, empresas
+from jobbot.infra import busquedas, cvs, empresas
 from jobbot.infra.cvs import sincronizar_maestro
 from jobbot.infra.fuentes import adzuna, ats, jooble
 from jobbot.infra.gmail import GmailError
@@ -103,6 +104,18 @@ def instalar_chromium(sin_preguntar: bool = False):
     sys.exit(r.returncode or None)
 
 
+def borrar_cv(cv_id: int):
+    """Solo en la CLI y en la web: el agente no puede borrar (D90)."""
+    try:
+        cv = cvs.obtener(cv_id)
+        if input(f'¿Borrar el CV {cv_id}, "{cv["nombre"]}"? No se puede deshacer. [s/N] ').strip().lower() != "s":
+            sys.exit("No se ha borrado nada.")
+        cvs.borrar(cv_id)
+    except ValueError as ex:
+        sys.exit(str(ex))
+    print("CV borrado.")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -135,6 +148,9 @@ def main():
                     help="vigila la página de empleo de una empresa (Greenhouse, Lever, Ashby, Personio o Teamtailor)")
     ra.add_argument("--nombre", help="nombre de la empresa (con --empresa; si no, sale de la URL)")
     ra.add_argument("--ubicar", action="store_true", help="pone en el mapa las ofertas que solo traen ciudad en texto")
+    cv = sub.add_parser("cvs", help="lista los CVs guardados; `cvs borrar <id>` borra uno (pregunta antes)")
+    cv.add_argument("accion", nargs="?", choices=["listar", "borrar"], default="listar")
+    cv.add_argument("id", nargs="?", type=int, help="el número que enseña la lista")
     ins = sub.add_parser("instalar", help="descarga el Chromium con el que se hace el PDF del CV (unos 150 MB)")
     ins.add_argument("--si", action="store_true", help="sin preguntar antes de descargar")
     we = sub.add_parser("web", help="arranca la API y la interfaz")
@@ -147,9 +163,9 @@ def main():
     mi.add_argument("--forzar", action="store_true", help="vacía la base y vuelve a migrar (antes la copia)")
     args = ap.parse_args()
 
-    if args.cmd in ("scan", "add", "preparar", "completar", "review", "list", "radar", "web") and falta_migrar():
+    if args.cmd in ("scan", "add", "preparar", "completar", "review", "list", "radar", "cvs", "web") and falta_migrar():
         sys.exit("Hay datos en el formato antiguo (JSON) y la base está vacía. Ejecuta antes: py jobbot.py migrar")
-    if args.cmd in ("scan", "add", "preparar", "completar", "review", "list", "radar"):
+    if args.cmd in ("scan", "add", "preparar", "completar", "review", "list", "radar", "cvs"):
         if CV is not None:  # cv_base.json es el CV maestro de la tabla cvs; instalado puede no haberlo (D91)
             sincronizar_maestro(CV)
 
@@ -196,6 +212,16 @@ def main():
         print(f'\nBase: {DB_FILE}\nRegistro: {LOG_FILE}\nOfertas con enlace y puntuación: {OFFERS_HTML}')
     elif args.cmd == "radar":
         _radar(args)
+    elif args.cmd == "cvs":
+        if args.accion == "borrar":
+            if args.id is None:
+                sys.exit("Indica el id del CV: jobbot cvs borrar <id>.")
+            borrar_cv(args.id)
+        else:
+            for c in cvs.listar():
+                marcas = ["confirmado" if c["confirmado"] else "sin confirmar"]
+                marcas += ["predeterminado"] if c["por_defecto"] else []
+                print(f'{c["id"]:>4}  {c["nombre"]} ({", ".join(marcas)})')
     elif args.cmd == "instalar":
         instalar_chromium(args.si)
     elif args.cmd == "web":

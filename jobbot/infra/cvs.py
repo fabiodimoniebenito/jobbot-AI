@@ -57,7 +57,7 @@ def crear(nombre: str, datos: dict, idioma: str = "es", origen: str = "subido",
                 "SELECT COUNT(*) FROM cvs WHERE origen = ? AND confirmado = 0", (origen,)
         ).fetchone()[0] >= max_sin_confirmar:
             raise ValueError(f"Ya hay {max_sin_confirmar} CVs tuyos sin confirmar: el usuario tiene que confirmarlos o "
-                             "borrarlos (en la web, Mis CVs) antes de importar otro.")
+                             "borrarlos (`jobbot-mcp cvs borrar <id>`, o en la web, Mis CVs) antes de importar otro.")
         cur = con.execute("INSERT INTO cvs (nombre, idioma, datos, origen, confirmado, por_defecto) "
                           "VALUES (?, ?, ?, ?, 0, 0)",
                           (nombre, idioma, json.dumps(datos, ensure_ascii=False), origen))

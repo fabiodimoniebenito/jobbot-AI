@@ -9,8 +9,8 @@ Detalles de uso y funcionamiento: `README.md`. Fallos conocidos y propuestas: `d
   `py -m playwright install chromium`)
 - Dependencias (D85, D91): las directas van en `pyproject.toml` (núcleo y extra `[web]`) y `requirements-dev.in`; los
   `.txt` se generan con `py -m uv pip compile … --universal --python-version 3.13 --generate-hashes` (comando exacto en
-  la cabecera de `pyproject.toml` y de `requirements-dev.in`) y no se editan a mano. `py -m pip_audit --skip-editable` busca vulnerabilidades conocidas (también en el CI).
-- `py jobbot.py scan [--todos]`, `preparar <id>… | --todas [--forzar]`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … [--fuentes adzuna jooble] | --empresa URL [--nombre N] | --ubicar]`, `web [--puerto]`, `instalar [--si]` (descarga el Chromium del PDF, D91) (también `py -m jobbot ...`).
+  la cabecera de `pyproject.toml` y de `requirements-dev.in`) y no se editan a mano. `py -m pip_audit --skip-editable` busca vulnerabilidades conocidas (también en el CI). Las del núcleo se repiten en el `pyproject.toml` de jobbot-mcp, que lleva jobbot dentro (D96): al cambiarlas, cambiarlas también allí. Playwright va en versión exacta.
+- `py jobbot.py scan [--todos]`, `preparar <id>… | --todas [--forzar]`, `add <url|.txt|texto>`, `completar <id> <url|.txt|texto>`, `review`, `list`, `sync-cv [--aplicar]`, `migrar [--forzar]`, `radar [--lista | --nueva NOMBRE --palabras … [--fuentes adzuna jooble] | --empresa URL [--nombre N] | --ubicar]`, `web [--puerto]`, `cvs [borrar <id>]` (D96), `instalar [--si]` (descarga el Chromium del PDF, D91) (también `py -m jobbot ...`).
   Como paquete (D91): `py -m pip install .` o `".[web]"` da el comando `jobbot`; instalado, los datos van a
   `%LOCALAPPDATA%\jobbot` (o `~/.local/share/jobbot`) salvo `JOBBOT_DATA`. Nunca crear datos de prueba ahí.
 - Web: `py jobbot.py web` → http://127.0.0.1:8000 (interfaz) y `/docs` (API); solo en este equipo y sin login (D72: solo se despliega la demo; el uso real será de escritorio).

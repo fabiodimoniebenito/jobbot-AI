@@ -18,7 +18,7 @@ dependencies = [
     "anthropic>=2.21.0,<3",
     "cryptography>=51.0.1,<52",
     "jinja2>=3.1.6,<4",
-    "playwright>=1.66.0,<2",
+    "playwright==1.66.1",  # exacta (D96): cada versión pide su propio Chromium, y con un rango uvx la cambiaría sola
     "pypdf>=7.4.0,<8",
     "pillow>=13.0.0,<14",  # pypdfium2 la usa para el OCR de un CV escaneado (to_pil, D49)
     "pypdfium2>=5.15.2,<6",

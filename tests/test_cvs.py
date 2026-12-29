@@ -216,3 +216,34 @@ def test_ocr_informa_y_lee_varias_paginas_en_paralelo():
     texto = cv_archivo.extraer_texto("cv.pdf", pdf, lambda m=None, progreso=None: fases.append(m))
     assert "Pagina 0" in texto and "Pagina 1" in texto and texto.index("Pagina 0") < texto.index("Pagina 1")
     assert any("OCR" in f for f in fases)
+
+
+def _cli(monkeypatch, *args, respuesta="s"):
+    from jobbot import cli
+
+    monkeypatch.setattr("sys.argv", ["jobbot", *args])
+    monkeypatch.setattr("builtins.input", lambda _="": respuesta)
+    monkeypatch.setattr(cli, "falta_migrar", lambda: False)
+    cli.main()
+
+
+def test_cli_lista_y_borra_cvs(monkeypatch, capsys):
+    """Sin la web (D96), `jobbot cvs` es donde el usuario borra los CVs que dejó el agente."""
+    cv_id = cvs.crear("De prueba", {"datos": {}}, origen="agente")
+    _cli(monkeypatch, "cvs")
+    assert "De prueba (sin confirmar)" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="No se ha borrado nada"):
+        _cli(monkeypatch, "cvs", "borrar", str(cv_id), respuesta="")
+    assert cvs.obtener(cv_id)
+    _cli(monkeypatch, "cvs", "borrar", str(cv_id))
+    assert cv_id not in [c["id"] for c in cvs.listar()]
+
+
+def test_cli_no_borra_el_maestro_ni_uno_que_no_existe(monkeypatch):
+    maestro = cvs.sincronizar_maestro({"datos": {}})
+    with pytest.raises(SystemExit, match="maestro no se puede borrar"):
+        _cli(monkeypatch, "cvs", "borrar", str(maestro))
+    with pytest.raises(SystemExit, match="No existe"):
+        _cli(monkeypatch, "cvs", "borrar", "999")
+    with pytest.raises(SystemExit, match="Indica el id"):
+        _cli(monkeypatch, "cvs", "borrar")

@@ -8,7 +8,7 @@ from pathlib import Path
 from jobbot.config import TEMPLATE_DIR
 
 FALTA_CHROMIUM = ("Falta el navegador con el que jobbot hace el PDF del CV (Chromium, unos 150 MB): "
-                  "ejecuta `jobbot instalar` (o `py -m playwright install chromium`) y vuelve a intentarlo.")
+                  "ejecuta `jobbot instalar` (con uvx, `uvx jobbot-mcp instalar`) y vuelve a intentarlo.")
 
 MAX_PERFIL = 650  # caracteres; el CV modelo ocupa una página y el perfil mide ~560
 SECCIONES_COMP = [("backend", "Backend"), ("bases_de_datos", "Bases de datos"), ("testing", "Testing"),

@@ -61,7 +61,7 @@ def comprobar() -> dict:
     chromium = pdf.chromium_disponible()  # sin él no sale el PDF del CV (D91)
     pasos.append(_paso("navegador", "hay" if chromium else "falta", "Navegador para el PDF", chromium,
                        "Chromium instalado: jobbot puede hacer el PDF del CV." if chromium else
-                       "Falta Chromium (unos 150 MB): ejecuta `jobbot instalar` (o `py -m playwright install chromium`).",
+                       pdf.FALTA_CHROMIUM,
                        "/guia", esencial=True))
 
     hay_fuente = adzuna.configurada() or jooble.configurada() or bool(
