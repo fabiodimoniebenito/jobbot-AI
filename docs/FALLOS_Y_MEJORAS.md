@@ -143,6 +143,12 @@ carta y, al acabar, esta guardaba `pendiente` encima, sin avisar. Pasaba igual d
 **Arreglo.** Toman la reserva, como `enviada_a_mano` y `enviar`: durante la preparación responden «ya se está
 preparando» y no cambian nada. Un test para la carta a medias, descarta, la reanuda y comprueba el estado.
 
+## 18. Recuperar una oferta sin puntuar la deja como `apta` (bajo, dic-2026)
+**Qué pasa.** `acciones.recuperar` (D69) da `apta` a cualquier oferta con la descripción completa, aunque nunca se haya
+puntuado: en la prueba de M2, una `nueva` con encaje 10 volvió como `apta`. No se pierde nada, pero parece que ha pasado
+el filtro.
+**Propuesta.** Si no tiene puntuación ni está analizada, devolverla a `nueva`, sea cual sea su descripción.
+
 ## Orden sugerido
 1. Duplicados con empresa errónea (nº 1) y bloqueo de archivos (nº 3): afectan a la corrección de los datos.
 2. Info baja → sin carta automática (nº 2) y persistencia de la adaptación (nº 6): ahorran coste y trabajo.
