@@ -122,11 +122,12 @@ la CPU ni cargan dos modelos a la vez. Una carta sola sigue tardando minutos en 
 **Propuesta.** Redactar con `qwen2.5:7b` (Ajustes > Modelo de redacción) o un proveedor aparte para la redacción
 (Anthropic para la carta, Ollama para puntuar).
 
-## 15. `guardar_adaptacion` no cuenta para el tope de tareas del agente (bajo, dic-2026)
-**Qué pasa.** Hace el PDF en la misma llamada (unos 10 s), no como tarea, así que no pasa por `MAX_TAREAS_AGENTE`. Un
+## 15. ~~`guardar_adaptacion` no cuenta para el tope de tareas del agente~~ (resuelto, 29-dic-2026)
+**Qué pasaba.** Hace el PDF en la misma llamada (unos 10 s), no como tarea, así que no pasa por `MAX_TAREAS_AGENTE`. Un
 agente engañado puede encadenar muchas: cada una hace un PDF y visita la web de la oferta. No gasta el modelo de jobbot,
 solo se hacen 2 PDF a la vez por proceso (D84) y el cliente puede pedir aprobación (`destructive_hint`).
-**Propuesta.** Decidir en M2 (`planes/PLAN-M2.md`) entre lanzarla como tarea o ponerle un tope propio en la fachada.
+**Arreglo (D95).** Tope propio en la fachada: 30 por hora y proceso. `contexto_adaptacion` también visita la web de la
+oferta y sigue sin tope (no hace PDF ni gasta el modelo).
 
 ## 16. ~~El agente puede crear búsquedas y empresas sin límite~~ (resuelto, 29-dic-2026)
 **Qué pasaba.** `crear_busqueda`, `vigilar_empresa` y `vigilar_ronda` no tenían tope en la fachada, y `ejecutar_radar` las

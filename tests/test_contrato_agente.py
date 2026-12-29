@@ -56,7 +56,7 @@ RESULTADOS = {
     "ContextoPuntuacion": ['cv_id', 'formato', 'mensaje', 'oferta', 'reglas'],
     "CvImportado": ['avisos', 'cv_id', 'huella'],
     "CvResumen": ['confirmado', 'cv_id', 'idioma', 'nombre', 'origen', 'por_defecto'],
-    "LecturaCv": ['lectura', 'texto'],
+    "LecturaCv": ['lectura', 'reglas', 'texto'],
     "CvRevision": ['confirmado', 'cv_id', 'datos', 'huella', 'idioma', 'nombre', 'por_defecto'],
     "Oferta": ['avisos', 'carta', 'ciudad', 'competencias', 'descripcion_no_confiable', 'empresa', 'encaje', 'estado', 'fuente', 'huecos', 'id', 'modalidad', 'motivo', 'pais', 'pdf', 'puesto', 'puntuacion', 'tiene_borrador', 'url'],
     "OfertaResumen": ['ciudad', 'empresa', 'encaje', 'estado', 'fuente', 'id', 'modalidad', 'pais', 'puesto', 'puntuacion', 'tiene_borrador', 'url'],

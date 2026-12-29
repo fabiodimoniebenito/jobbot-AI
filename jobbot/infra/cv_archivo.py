@@ -3,6 +3,7 @@ import io
 import re
 import shutil
 import subprocess
+import sys
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -95,6 +96,17 @@ def _ocr_imagen(datos: bytes) -> str:
 
 
 EXTENSIONES = {"pdf", "docx", "png", "jpg", "jpeg", "txt", "md", ""}
+
+
+def unidad_local(unidad: str) -> bool:
+    """Si la letra (`Z:`) es de un disco de este equipo. Una unidad de red tiene la misma pinta y abrirla se conecta a su
+    servidor; `GetDriveTypeW` lo sabe sin abrirla. Fuera de Windows no hay letras."""
+    if sys.platform != "win32" or not unidad:
+        return True
+    import ctypes
+
+    ctypes.windll.kernel32.GetDriveTypeW.argtypes = [ctypes.c_wchar_p]
+    return ctypes.windll.kernel32.GetDriveTypeW(unidad + "\\") in (2, 3, 5, 6)  # extraíble, fijo, CD y disco en memoria
 
 
 def extension(nombre: str) -> str:

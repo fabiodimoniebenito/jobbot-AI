@@ -1311,3 +1311,22 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
 - **Cuesta:** más peticiones de aprobación en el cliente; 31 herramientas ocupan más contexto del agente; quien tenga
   ya 30 búsquedas activas no puede añadir otra desde el agente sin pausar alguna; el cerrojo del tope es por proceso, así
   que dos servidores a la vez podrían pasarse por alguna.
+
+### D95. El CV se da de alta desde el agente (dic-2026)
+- **Decisión:** M2.2b (plan en `docs/planes/PLAN-M2.md`). **Forma:**
+  - **jobbot-mcp:** `listar_cvs` y `revisar_cv` (lectura), `texto_de_archivo`, `importar_cv` y `confirmar_cv`; y `cv_id`
+    opcional en `preparar_oferta` y `contexto_adaptacion`. `confirmar_cv` lleva `destructive_hint`: no borra nada, pero
+    da por bueno un CV en nombre del usuario y el cliente debe pedirle permiso. `texto_de_archivo` va **sin**
+    `read_only_hint` (guarda la lectura en memoria): un cliente que apruebe solo lo de lectura no abrirá archivos sin
+    preguntar.
+  - **jobbot:** `texto_de_archivo` devuelve además `reglas` (`SYSTEM_IMPORT`, las del modelo propio) y el texto envuelto
+    en `<cv_no_confiable>`. Rechaza las unidades de red con letra (`cv_archivo.unidad_local`, `GetDriveTypeW`) antes de
+    tocarlas: D91 solo veía las rutas `\\servidor`. Topes: `MAX_ADAPTACIONES_HORA` (30, por proceso) y
+    `MAX_CVS_SIN_CONFIRMAR` (5, solo los del agente). El contrato sigue en el 2: una clave más y ninguna menos.
+- **Por qué:** sin las reglas, el agente adivinaba el formato y `normalizar` tiraba lo que no reconocía. El tope por hora,
+  y no una tarea, deja que el agente reciba al momento lo que jobbot descartó.
+- **Descartado:** `guardar_adaptacion` como tarea; quitar el contacto de `revisar_cv` (el usuario tiene que ver el CV
+  entero antes de confirmarlo).
+- **Cuesta:** el texto del CV, con el contacto, pasa a la conversación del agente; uno engañado podría pedir otro PDF,
+  DOCX, TXT o MD del equipo, y lo frena la aprobación del cliente. Que el usuario vea el CV antes de confirmarlo depende
+  de la descripción y de esa aprobación: `importar_cv` ya devuelve la huella. Reiniciar el servidor pone a cero el tope.
