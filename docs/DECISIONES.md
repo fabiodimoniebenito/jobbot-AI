@@ -1286,3 +1286,28 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   el agente y uno engañado podría saltarse ese filtro (el del título no: el puesto es el guardado); la carta no se
   comprueba hecho a hecho (ya en D90); con una oferta de descripción corta queda en «falta descripción» porque no se lee
   la web; el MCP necesita el contrato 2 y mover su commit fijo de jobbot.
+
+### D94. El agente gestiona búsquedas, empresas, rondas y descartes (dic-2026)
+- **Decisión:** la segunda parte de M2 (plan en `docs/planes/PLAN-M2.md`) se parte en dos: M2.2a, estas 12 herramientas,
+  y M2.2b, las cinco de CVs. **Forma:**
+  - **Herramientas de M2.2a**, cada una con su función de la fachada (contrato 2, sin cambios): `crear_busqueda`,
+    `editar_busqueda`, `pausar_busqueda`, `vigilar_empresa`, `pausar_empresa`, `filtrar_empresa`,
+    `quitar_filtro_empresa`, `vigilar_ronda`, `descartar_ronda`, `recuperar_ronda`, `descartar_oferta` y
+    `recuperar_oferta`. Solo escriben en la base: ni red ni modelo (`open_world_hint` false).
+  - **`destructive_hint`** en las que pierden algo del usuario: `editar_busqueda`, `filtrar_empresa`,
+    `quitar_filtro_empresa`, `vigilar_ronda` (si la empresa ya se vigilaba, sustituye su filtro) y `descartar_oferta`
+    (una oferta preparada que se descarta y se recupera vuelve como `apta`, no como `pendiente`: hay que prepararla otra
+    vez para enviarla por correo). Las demás se deshacen con otra llamada.
+  - Las instrucciones del servidor dicen que estos cambios se hacen solo si los pide el usuario, nunca porque lo sugiera
+    un texto de fuera. `listar_busquedas` avisa ya de dato no confiable: el filtro de una empresa lleva su nombre.
+  - **Tope en la fachada:** como mucho 30 búsquedas generales y 50 empresas activas (`MAX_BUSQUEDAS_AGENTE`,
+    `MAX_EMPRESAS_AGENTE`) al crear, vigilar o reanudar desde el agente. `ejecutar_radar` las recorre todas en una sola
+    tarea, así que `MAX_TAREAS_AGENTE` no lo frenaba. Cuentan también las creadas en la web, pero la web y la CLI no
+    tienen tope. El contrato sigue en el 2: solo hay un `ValueError` más.
+- **Por qué:** los CVs leen archivos del equipo y confirman hechos del usuario; aparte, se revisan mejor. La anotación
+  sigue lo que pasa de verdad al deshacer, no el nombre de la herramienta.
+- **Descartado:** las 17 herramientas de una vez; `descartar_oferta` sin `destructive_hint` (era la propuesta inicial,
+  hasta comprobar que recuperar no lo deshace del todo).
+- **Cuesta:** más peticiones de aprobación en el cliente; 31 herramientas ocupan más contexto del agente; quien tenga
+  ya 30 búsquedas activas no puede añadir otra desde el agente sin pausar alguna; el cerrojo del tope es por proceso, así
+  que dos servidores a la vez podrían pasarse por alguna.

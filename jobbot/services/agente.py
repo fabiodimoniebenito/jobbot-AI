@@ -39,6 +39,9 @@ MAX_LECTURAS, VIDA_LECTURA = 5, 3600  # textos de CV leídos por jobbot y aún s
 SENIORITY = ("junior", "mid", "senior", "lead", "unknown")
 MAX_MOTIVO = 300
 MAX_TAREAS_AGENTE = 3  # tareas del agente a la vez: un agente engañado no lanza cien «Preparar» con tu clave
+# activas a la vez al crear o reanudar desde el agente: «ejecutar_radar» las recorre todas en una sola tarea, con las
+# claves del usuario (D94). Las que tenga de más por la web o la CLI siguen funcionando
+MAX_BUSQUEDAS_AGENTE, MAX_EMPRESAS_AGENTE = 30, 50
 # las tareas que puede lanzar el agente (y la carta que sigue a «Preparar», D68): ver_tarea no enseña otras, como el
 # scan de Gmail (trae asuntos de tus correos) o una importación de CV (sus avisos llevan tu contacto) (D92)
 TIPOS_TAREA_AGENTE = {"radar", "semilla", "empleo", "analizar", "preparar", "carta"}
@@ -343,13 +346,30 @@ def listar_cvs() -> list[CvResumen]:
 
 # --- radar: búsquedas, empresas y Semilla -----------------------------------------------------------------------------
 
+_cerrojo_radar = threading.Lock()  # contar y crear van juntos: dos llamadas a la vez no se saltan el tope
+
+
+def _hueco_busqueda():
+    if len(busquedas.listar(solo_activas=True, generales=True)) >= MAX_BUSQUEDAS_AGENTE:
+        raise ValueError(f"Ya hay {MAX_BUSQUEDAS_AGENTE} búsquedas activas o más, el máximo desde el agente: pausa "
+                         "alguna antes (pausar_busqueda).")
+
+
+def _hueco_empresa():
+    if len(empresas.listar(solo_activas=True)) >= MAX_EMPRESAS_AGENTE:
+        raise ValueError(f"Ya hay {MAX_EMPRESAS_AGENTE} empresas vigiladas activas o más, el máximo desde el agente: "
+                         "pausa alguna antes (pausar_empresa).")
+
+
 def crear_busqueda(nombre: str, palabras: str, pais: str = "es", lugar: str | None = None,
                    radio_km: int | None = None, remoto: bool = False, fuentes: list[str] | None = None) -> dict:
     datos = {"nombre": _texto("nombre", nombre, 80, 1), "palabras": _texto("palabras", palabras, 200, 1),
              "pais": _pais(pais), "lugar": _opcional("lugar", lugar, 120),
              "radio_km": None if radio_km is None else _entero("radio_km", radio_km, 0, 200),
              "remoto": _booleano("remoto", remoto), "fuentes": _fuentes(fuentes or ["adzuna"]), "activa": True}
-    return busquedas.obtener(busquedas.crear(datos))
+    with _cerrojo_radar:
+        _hueco_busqueda()
+        return busquedas.obtener(busquedas.crear(datos))
 
 
 def editar_busqueda(busqueda_id: int, nombre: str | None = None, palabras: str | None = None,
@@ -375,7 +395,12 @@ def editar_busqueda(busqueda_id: int, nombre: str | None = None, palabras: str |
 
 
 def pausar_busqueda(busqueda_id: int, activa: bool) -> dict:
-    return busquedas.actualizar(_entero("busqueda_id", busqueda_id, 1, 2**53), {"activa": _booleano("activa", activa)})
+    busqueda_id, activa = _entero("busqueda_id", busqueda_id, 1, 2**53), _booleano("activa", activa)
+    with _cerrojo_radar:
+        b = busquedas.obtener(busqueda_id)
+        if activa and not b["activa"] and not b["empresa_id"]:  # la propia de una empresa cuenta con su empresa
+            _hueco_busqueda()
+        return busquedas.actualizar(busqueda_id, {"activa": activa})
 
 
 def ejecutar_busqueda(busqueda_id: int) -> TareaLanzada:
@@ -396,11 +421,17 @@ def vigilar_empresa(url: str, nombre: str | None = None) -> dict:
     otra web (D91). Una web de Teamtailor con dominio propio (D88) se añade desde la web de jobbot."""
     plataforma, token = ats.detectar(_texto("url", url, 300, 8))
     nombre = _opcional("nombre", nombre, 80) or ats.nombre_sugerido(plataforma, token)
-    return empresas.obtener(empresas.crear({"nombre": nombre, "ats": plataforma, "token": token}))
+    with _cerrojo_radar:
+        _hueco_empresa()
+        return empresas.obtener(empresas.crear({"nombre": nombre, "ats": plataforma, "token": token}))
 
 
 def pausar_empresa(empresa_id: int, activa: bool) -> dict:
-    return empresas.actualizar(_entero("empresa_id", empresa_id, 1, 2**53), {"activa": _booleano("activa", activa)})
+    empresa_id, activa = _entero("empresa_id", empresa_id, 1, 2**53), _booleano("activa", activa)
+    with _cerrojo_radar:
+        if activa and not empresas.obtener(empresa_id)["activa"]:
+            _hueco_empresa()
+        return empresas.actualizar(empresa_id, {"activa": activa})
 
 
 def _filtro(palabras: str, pais: str | None, remoto: bool) -> dict:
@@ -440,7 +471,13 @@ def buscar_empleo_ronda(ronda_id: str) -> TareaLanzada:
 def vigilar_ronda(ronda_id: str, palabras: str | None = None, pais: str | None = None, remoto: bool = False) -> dict:
     """Vigila la empresa de una ronda: sin `palabras`, todas sus ofertas; con ellas, solo las que encajen (D89)."""
     filtro = None if palabras is None and pais is None and not remoto else _filtro(palabras or "", pais, remoto)
-    return semilla.vigilar(_texto("ronda_id", ronda_id, 80, 1), filtro)
+    ronda_id = _texto("ronda_id", ronda_id, 80, 1)
+    with _cerrojo_radar:
+        r = rondas.obtener(ronda_id)
+        ya = any((e["ats"], e["token"]) == (r["ats"], r["ats_token"]) for e in empresas.listar())
+        if r["ats"] and not ya:  # si ya se vigila, solo cambia su filtro
+            _hueco_empresa()
+        return semilla.vigilar(ronda_id, filtro)
 
 
 def descartar_ronda(ronda_id: str) -> dict:

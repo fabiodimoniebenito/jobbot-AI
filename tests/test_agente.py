@@ -8,7 +8,7 @@ import pytest
 
 from jobbot.domain.cv import CV
 from jobbot.domain.text import huella
-from jobbot.infra import cv_archivo, cvs, db, pdf, reservas, storage
+from jobbot.infra import busquedas, cv_archivo, cvs, db, pdf, reservas, rondas, storage
 from jobbot.services import acciones, agente, pipeline, tareas
 
 DESCRIPCION = "Buscamos backend junior con Java y Spring Boot. " + "Requisito. " * 40
@@ -353,6 +353,65 @@ def test_busquedas_validadas():
             agente.crear_busqueda(**{"nombre": "n", "palabras": "p", **mal})
     with pytest.raises(ValueError):
         agente.pausar_busqueda(b["id"], "no")  # nada de valores «parecidos» a un booleano
+
+
+def test_tope_de_busquedas_activas(monkeypatch):
+    """Un agente engañado no llena el radar para gastar la cuota de las fuentes: ni creando ni reanudando (D94)."""
+    monkeypatch.setattr(agente, "MAX_BUSQUEDAS_AGENTE", 2)
+    a, _ = [agente.crear_busqueda(f"b{i}", "java") for i in range(2)]
+    with pytest.raises(ValueError, match="2 búsquedas activas"):
+        agente.crear_busqueda("otra", "java")
+    assert len(agente.listar_busquedas()) == 2
+    assert agente.pausar_busqueda(a["id"], True)["activa"]  # ya activa: no ocupa otra plaza
+    agente.pausar_busqueda(a["id"], False)
+    agente.crear_busqueda("cabe", "java")
+    with pytest.raises(ValueError, match="búsquedas activas"):
+        agente.pausar_busqueda(a["id"], True)
+    assert not busquedas.obtener(a["id"])["activa"]
+    assert agente.editar_busqueda(a["id"], palabras="kotlin")["palabras"] == "kotlin"
+
+
+def test_tope_de_empresas_activas(monkeypatch):
+    """Por URL, desde una ronda o reanudando; cambiar el filtro de una ya vigilada sigue valiendo con el tope lleno."""
+    monkeypatch.setattr(agente, "MAX_EMPRESAS_AGENTE", 1)
+    rondas.guardar_lote([{"id": i, "empresa": i, "empresa_id": i, "etapa": "Seed", "fecha": "2026-12-01",
+                          "pais": "Spain", "url": f"https://tech.eu/{i}"}
+                         for i in ("R1", "R2")])
+    for i in ("R1", "R2"):
+        rondas.guardar_empleo(i, f"https://{i}.example", "lever", i.lower())
+    e = agente.vigilar_ronda("R1")
+    for otra in (lambda: agente.vigilar_ronda("R2"), lambda: agente.vigilar_empresa("https://jobs.lever.co/acme")):
+        with pytest.raises(ValueError, match="1 empresas vigiladas"):
+            otra()
+    assert len(agente.listar_empresas()) == 1
+    assert agente.vigilar_ronda("R1", palabras="java")["filtro"]["palabras"] == "java"
+    # la búsqueda propia de una empresa no gasta plaza de las generales
+    monkeypatch.setattr(agente, "MAX_BUSQUEDAS_AGENTE", 0)
+    propia = busquedas.de_empresa(e["id"])[0]["id"]
+    agente.pausar_busqueda(propia, False)
+    assert agente.pausar_busqueda(propia, True)["activa"]
+    agente.pausar_empresa(e["id"], False)
+    agente.vigilar_empresa("https://jobs.lever.co/acme")
+    with pytest.raises(ValueError, match="empresas vigiladas"):
+        agente.pausar_empresa(e["id"], True)
+
+
+def test_el_tope_aguanta_llamadas_a_la_vez(monkeypatch):
+    monkeypatch.setattr(agente, "MAX_BUSQUEDAS_AGENTE", 3)
+    salida, errores = threading.Barrier(10), []
+
+    def crear(i):
+        salida.wait(10)
+        try:
+            agente.crear_busqueda(f"b{i}", "java")
+        except ValueError as ex:
+            errores.append(str(ex))
+    hilos = [threading.Thread(target=crear, args=(i,)) for i in range(10)]
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join(20)
+    assert len(agente.listar_busquedas()) == 3 and len(errores) == 7
 
 
 def test_listar_ofertas_acotado():
