@@ -708,14 +708,12 @@ def importar_cv(nombre: str, datos: dict, lectura: str, idioma: str = "es") -> C
         raise ValueError("«datos» es demasiado grande para un CV.")
     nombre, idioma = _texto("nombre", nombre, 80, 1), _texto("idioma", idioma, 5, 2)
     with _cerrojo_lecturas:
-        if sum(c["origen"] == "agente" and not c["confirmado"] for c in cvs.listar()) >= MAX_CVS_SIN_CONFIRMAR:
-            raise ValueError(f"Ya hay {MAX_CVS_SIN_CONFIRMAR} CVs tuyos sin confirmar: el usuario tiene que confirmarlos o "
-                             "borrarlos (en la web, Mis CVs) antes de importar otro.")
         desde, texto = _lecturas.get(lectura, (None, None)) if isinstance(lectura, str) else (None, None)
         if texto is None or time.monotonic() - desde > VIDA_LECTURA:
             raise ValueError("Esa lectura no existe o caducó: vuelve a leer el CV con texto_de_archivo.")
-        del _lecturas[lectura]  # una lectura, un CV
-        return servicio_cvs.importar_del_agente(nombre, datos, texto, idioma)
+        r = servicio_cvs.importar_del_agente(nombre, datos, texto, idioma, MAX_CVS_SIN_CONFIRMAR)
+        del _lecturas[lectura]  # una lectura, un CV; si se rechaza por el tope, sigue valiendo
+        return r
 
 
 def revisar_cv(cv_id: int) -> CvRevision:

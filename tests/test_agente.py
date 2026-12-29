@@ -345,6 +345,35 @@ def test_tope_de_cvs_sin_confirmar(tmp_path, monkeypatch):
     assert agente.importar_cv("Dos", datos, lectura)["cv_id"]
 
 
+def test_el_tope_de_cvs_cuenta_los_de_otro_proceso(tmp_path, monkeypatch):
+    """Otro servidor MCP está guardando el CV que llena el cupo: se espera a que acabe y se cuenta también ese. El
+    cerrojo de la fachada es de un solo proceso; el recuento va en la transacción que inserta."""
+    monkeypatch.setattr(agente, "MAX_CVS_SIN_CONFIRMAR", 1)
+    datos = {"datos": {"nombre": "Ana Prueba"}, "perfil_base": "Backend.", "competencias": {"backend": ["Java"]}}
+    lectura = _leer(tmp_path)
+    cvs.crear("Subido en la web", datos)  # sin confirmar, pero no es del agente: no cuenta
+    errores = []
+
+    def importar():
+        try:
+            agente.importar_cv("Dos", datos, lectura)
+        except ValueError as ex:
+            errores.append(str(ex))
+    hilo = threading.Thread(target=importar)
+    with db.transaccion() as con:  # el otro proceso, a medias
+        con.execute("INSERT INTO cvs (nombre, idioma, datos, origen, confirmado, por_defecto) "
+                    "VALUES ('Uno', 'es', '{}', 'agente', 0, 0)")
+        hilo.start()
+        hilo.join(0.5)
+        assert hilo.is_alive()  # espera el bloqueo de escritura
+    hilo.join(10)
+    assert len(errores) == 1 and "sin confirmar" in errores[0]
+    assert sum(c["origen"] == "agente" for c in cvs.listar()) == 1
+    with db.transaccion() as con:
+        con.execute("DELETE FROM cvs WHERE nombre = 'Uno'")
+    assert agente.importar_cv("Dos", datos, lectura)["cv_id"]  # el rechazo no gastó la lectura
+
+
 def test_tope_de_adaptaciones_por_hora(monkeypatch, pdf_simulado):
     """Cada una hace un PDF y visita la web de la oferta: un agente engañado no puede encadenarlas sin fin (D95)."""
     monkeypatch.setattr(agente, "MAX_ADAPTACIONES_HORA", 2)

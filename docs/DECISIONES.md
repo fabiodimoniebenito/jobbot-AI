@@ -1322,7 +1322,8 @@ qué cuesta. Las nuevas van al final; si una decisión se revisa, se marca como 
   - **jobbot:** `texto_de_archivo` devuelve además `reglas` (`SYSTEM_IMPORT`, las del modelo propio) y el texto envuelto
     en `<cv_no_confiable>`. Rechaza las unidades de red con letra (`cv_archivo.unidad_local`, `GetDriveTypeW`) antes de
     tocarlas: D91 solo veía las rutas `\\servidor`. Topes: `MAX_ADAPTACIONES_HORA` (30, por proceso) y
-    `MAX_CVS_SIN_CONFIRMAR` (5, solo los del agente). El contrato sigue en el 2: una clave más y ninguna menos.
+    `MAX_CVS_SIN_CONFIRMAR` (5, solo los del agente; se cuentan en la misma transacción que inserta, así que vale
+    entre procesos). El contrato sigue en el 2: una clave más y ninguna menos.
 - **Por qué:** sin las reglas, el agente adivinaba el formato y `normalizar` tiraba lo que no reconocía. El tope por hora,
   y no una tarea, deja que el agente reciba al momento lo que jobbot descartó.
 - **Descartado:** `guardar_adaptacion` como tarea; quitar el contacto de `revisar_cv` (el usuario tiene que ver el CV

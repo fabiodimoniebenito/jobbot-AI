@@ -48,9 +48,16 @@ def listar() -> list[dict]:
     return [_dict(f) for f in filas]
 
 
-def crear(nombre: str, datos: dict, idioma: str = "es", origen: str = "subido") -> int:
-    """Un CV nuevo entra sin confirmar (D29): no se puede usar hasta que el usuario lo revise."""
+def crear(nombre: str, datos: dict, idioma: str = "es", origen: str = "subido",
+          max_sin_confirmar: int | None = None) -> int:
+    """Un CV nuevo entra sin confirmar (D29): no se puede usar hasta que el usuario lo revise. `max_sin_confirmar`:
+    cuántos de ese `origen` puede haber; se cuenta en la transacción que inserta, para que dos procesos no lo pasen."""
     with db.transaccion() as con:
+        if max_sin_confirmar is not None and con.execute(
+                "SELECT COUNT(*) FROM cvs WHERE origen = ? AND confirmado = 0", (origen,)
+        ).fetchone()[0] >= max_sin_confirmar:
+            raise ValueError(f"Ya hay {max_sin_confirmar} CVs tuyos sin confirmar: el usuario tiene que confirmarlos o "
+                             "borrarlos (en la web, Mis CVs) antes de importar otro.")
         cur = con.execute("INSERT INTO cvs (nombre, idioma, datos, origen, confirmado, por_defecto) "
                           "VALUES (?, ?, ?, ?, 0, 0)",
                           (nombre, idioma, json.dumps(datos, ensure_ascii=False), origen))
