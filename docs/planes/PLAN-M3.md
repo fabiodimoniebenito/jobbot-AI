@@ -1,6 +1,6 @@
 # Plan M3 del MCP: publicar `jobbot-mcp` en PyPI
 
-Estado: **fases 1 y 2 hechas, sin publicar** (29-dic-2026). Decisión: D96. Fase anterior: M2 (`PLAN-M2.md`); siguiente:
+Estado: **ensayo publicado en TestPyPI** (`0.1.0rc1`, 29-dic-2026); falta la versión definitiva en PyPI. Decisión: D96. Fase anterior: M2 (`PLAN-M2.md`); siguiente:
 M4, la extensión `.mcpb`.
 
 ## Contexto
@@ -19,8 +19,7 @@ git, así que el paquete lleva dentro el código de jobbot, **sin la interfaz we
 - [x] `.github/paquete.py`: copia jobbot desde el commit fijo, construye y comprueba el contenido con una lista cerrada.
 - [x] `.github/workflows/publicar.yml`: al subir una etiqueta; Trusted Publishing, sin claves; acciones fijadas por SHA.
 - [x] README con `uvx` para Claude Code y Claude Desktop, y `JOBBOT_DATA` fuera de `AppData`.
-- [ ] Mover el commit fijo al de jobbot-AI con la fase 1. **Hasta entonces el CI de jobbot-mcp falla a propósito:** las
-  dependencias de los dos no coinciden.
+- [x] Commit fijo movido a `2de4efc`, el de jobbot-AI con la fase 1 (PR #27). En `main` de jobbot-mcp, PR #6.
 
 ## Fase 3. Publicar
 | Paso | Quién |
@@ -39,5 +38,9 @@ reemplazar: si sale mal, se retira (*yank*) y se sube la siguiente.
 - [x] El wheel, con `uvx`, sin los repos y con datos temporales: descargó Chromium, 36 herramientas por stdio, CV dado de
   alta y confirmado, y un PDF real.
 - [x] No se publica con un archivo no previsto, otra etiqueta, otro commit de jobbot o dependencias distintas.
-- [ ] El ensayo en TestPyPI: es lo único que prueba el workflow de verdad y cómo se ve el README.
-- [ ] Claude Code y Claude Desktop con `uvx jobbot-mcp`: en Desktop, mirar en el disco dónde quedan los datos.
+- [x] Ensayo en TestPyPI con la etiqueta `v0.1.0rc1`: el workflow pasó entero y se saltó PyPI. El wheel descargado, con su
+  hash comprobado, lleva lo mismo que el construido en local y repite el recorrido de arriba.
+- [x] Claude Desktop y Claude Code con `uvx` y el paquete de TestPyPI (29-dic-2026), con la base de prueba: en Desktop, el
+  agente preparó una oferta con CV en PDF y carta, solo con hechos del CV; en Claude Code se consultó «Para enviar». Los
+  datos quedaron en `JOBBOT_DATA` y nada en `AppData`. No se repitió ahí el alta de un CV (sí por stdio).
+- [ ] `uvx jobbot-mcp` desde PyPI, tras publicar la `0.1.0`.
