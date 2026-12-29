@@ -95,6 +95,7 @@ el repositorio todo sigue como arriba (`data/`, `.env`, `cv_base.json`).
 | `py jobbot.py radar --nueva "Java Madrid" --palabras "java junior" --lugar Madrid --radio 30` | Crea una búsqueda del radar (`--fuentes adzuna jooble`, `--pais es/ie/ch…`, `--remoto`). |
 | `py jobbot.py radar --empresa https://jobs.lever.co/empresa` | Vigila la página de empleo de una empresa (Greenhouse, Lever, Ashby, Personio o Teamtailor); sus ofertas entran si cumplen alguna búsqueda activa o su propio filtro (en Empresas). |
 | `py jobbot.py radar` | Ejecuta las búsquedas activas: trae ofertas con ubicación y las puntúa sin modelo (encaje rápido). `--lista` las enseña; `--ubicar` sitúa en el mapa las de otras fuentes. |
+| `py jobbot.py cvs` / `cvs borrar <id>` | Lista los CVs guardados o borra uno (pregunta antes). No borra el maestro ni uno que ya se use en una oferta o búsqueda. |
 | `py jobbot.py web` | Arranca la web en http://127.0.0.1:8000: lista y mapa de ofertas, ficha de cada una, Para enviar (las que tienen el CV preparado), Semilla (empresas que acaban de cerrar una ronda Pre-Seed o Seed, de Tech.eu Funding Explorer, con su página de empleo para vigilarla), Mis CVs y Herramientas (Primeros pasos, búsquedas, empresas, Gmail, Ajustes), en español o en inglés. La API está en `/api` y su documentación en `/docs`. |
 | `py jobbot.py migrar [--forzar]` | Una sola vez: pasa los JSON antiguos a `data/jobbot.db` (ver abajo). |
 
