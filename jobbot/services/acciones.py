@@ -40,15 +40,24 @@ def guardar_carta(prefijo: str, texto: str) -> dict:
 
 
 def descartar(prefijo: str) -> dict:
-    o = _abierta(prefijo)
-    log("descartada por mí", o)
-    return o
+    """Con la reserva (D91): si se está preparando, ValueError; al acabar, la carta la devolvería a `pendiente`."""
+    h = buscar(prefijo)["huella"]
+    with reservas.tomar(h):
+        o = _abierta(h)
+        log("descartada por mí", o)
+        return o
 
 
 def recuperar(prefijo: str) -> dict:
     """Devuelve una oferta descartada a la lista (D69): `apta` si ya tiene descripción, `nueva` si es del radar y no
-    se ha analizado, y si no `falta descripción`. No llama al modelo."""
-    o = buscar(prefijo)
+    se ha analizado, y si no `falta descripción`. No llama al modelo. Con la reserva, como `descartar`."""
+    h = buscar(prefijo)["huella"]
+    with reservas.tomar(h):
+        return _recuperar(h)
+
+
+def _recuperar(h: str) -> dict:
+    o = buscar(h)
     if not o["estado"].startswith("descartada"):
         raise ValueError(f'"{o["puesto"]} @ {o["empresa"]}" no está descartada.')
     if o.get("info") == "alta" and o.get("descripcion") and o.get("empresa"):

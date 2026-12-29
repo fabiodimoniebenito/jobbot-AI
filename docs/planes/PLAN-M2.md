@@ -22,7 +22,7 @@ lo que escribe. Se adelantó la parte que más se usa: que puntúe y redacte el 
 
 ## M2.2a Búsquedas, empresas, rondas y ofertas (D94) — escrita, sin fusionar
 Las funciones ya estaban en la fachada desde M0 (D91); en jobbot-mcp se exponen 12 (31 herramientas en total) y el
-commit fijo de jobbot pasa a `61c3fb8`, que trae el arreglo de la ubicación del CV. El contrato sigue en el 2.
+commit fijo de jobbot pasa a `0eacc43`, que trae la ubicación del CV y el tope del agente. El contrato sigue en el 2.
 - **Búsquedas:** `crear_busqueda`, `editar_busqueda`, `pausar_busqueda`.
 - **Empresas:** `vigilar_empresa`, `pausar_empresa`, `filtrar_empresa`, `quitar_filtro_empresa`.
 - **Semilla:** `vigilar_ronda`, `descartar_ronda`, `recuperar_ronda`.
@@ -32,8 +32,8 @@ commit fijo de jobbot pasa a `61c3fb8`, que trae el arreglo de la ubicación del
 y con herramienta prohibida, import fuera de la fachada, anotación cambiada o contrato distinto, los tests fallan.
 La revisión de seguridad encontró que el agente podía crear búsquedas y empresas sin límite: la fachada pone ahora un
 tope (30 y 50 activas; `../FALLOS_Y_MEJORAS.md`, nº 16).
-**Falta:** fusionar el tope en `main` de jobbot-AI y mover a ese commit el fijo de jobbot-mcp **antes** de fusionar allí
-las herramientas, y una prueba con un agente de verdad sobre `data\prueba`.
+La revisión del PR vio que descartar una oferta mientras se prepara se perdía: arreglado en jobbot (nº 17).
+**Falta:** mover el commit fijo de jobbot-mcp al `main` que traiga ese arreglo, fusionar las herramientas en `main` de jobbot-mcp y una prueba con un agente de verdad sobre `data\prueba`.
 
 ## M2.2b Los CVs — pendiente
 - **CVs:** `listar_cvs`, `texto_de_archivo`, `importar_cv`, `revisar_cv` y `confirmar_cv`. Con ellas entra `cv_id` en
